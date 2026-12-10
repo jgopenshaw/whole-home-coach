@@ -221,12 +221,12 @@
 .hh-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hh-item small{display:block;color:var(--muted);font-size:12.5px}`;
   function css() { if (document.getElementById('hhcss')) return ''; const s = document.createElement('style'); s.id = 'hhcss'; s.textContent = CSS; document.head.appendChild(s); return '' }
   function fieldHTML(m, f, d) {
-    const v = d[f.k], lab = `${E(f.l)}${f.u ? ` <span class="muted" style="font-weight:500">(${E(f.u)})</span>` : ''}`;
+    const v = d[f.k], ak = 'hh|' + ukey(m) + '|' + f.k, AF = fn => window.AutoFill ? AutoFill[fn](ak) : '', lab = `${E(f.l)}${f.u ? ` <span class="muted" style="font-weight:500">(${E(f.u)})</span>` : ''} ${AF('badge')}`;
     const id = `hh-${m}-${f.k}`;
-    if (f.t === 'num') return `<div class="q"><label class="q-label" for="${id}"><span>${lab}</span></label><input class="input mono" id="${id}" type="number" inputmode="decimal" step="any" data-hhf="${m}" data-k="${f.k}" value="${E(v ?? '')}"></div>`;
-    if (f.t === 'sel') return `<div class="q"><label class="q-label" for="${id}"><span>${lab}</span></label><select class="select input" id="${id}" data-hhf="${m}" data-k="${f.k}"><option value="">Choose…</option>${f.o.map(o => `<option value="${E(o.v)}" ${v === o.v ? 'selected' : ''}>${E(o.l)}</option>`).join('')}</select></div>`;
-    if (f.t === 'seg') return `<div class="q"><div class="q-label"><span>${lab}</span></div><div class="chips">${f.o.map(o => `<button type="button" class="${v === o.v ? 'on' : ''}" aria-pressed="${v === o.v}" data-hh="pick" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>`).join('')}</div></div>`;
-    if (f.t === 'flags') return `<div class="q"><div class="q-label"><span>${lab}</span><span class="muted" style="font-size:12px">Tap what you see</span></div><div class="chips">${f.o.map(o => { const on = Array.isArray(v) && v.includes(o.v); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-hh="flag" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>` }).join('')}</div></div>`;
+    if (f.t === 'num') return `<div class="q"><label class="q-label" for="${id}"><span>${lab}</span></label><input class="input mono" id="${id}" type="number" inputmode="decimal" step="any" data-hhf="${m}" data-k="${f.k}" value="${E(v ?? '')}">${AF('sugg')}</div>`;
+    if (f.t === 'sel') return `<div class="q"><label class="q-label" for="${id}"><span>${lab}</span></label><select class="select input" id="${id}" data-hhf="${m}" data-k="${f.k}"><option value="">Choose…</option>${f.o.map(o => `<option value="${E(o.v)}" ${v === o.v ? 'selected' : ''}>${E(o.l)}</option>`).join('')}</select>${AF('sugg')}</div>`;
+    if (f.t === 'seg') return `<div class="q"><div class="q-label"><span>${lab}</span></div><div class="chips">${f.o.map(o => `<button type="button" class="${v === o.v ? 'on' : ''}" aria-pressed="${v === o.v}" data-hh="pick" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>`).join('')}</div>${AF('sugg')}</div>`;
+    if (f.t === 'flags') return `<div class="q"><div class="q-label"><span>${lab}</span><span class="muted" style="font-size:12px">Tap what you see</span></div><div class="chips">${f.o.map(o => { const on = Array.isArray(v) && v.includes(o.v); return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-hh="flag" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>` }).join('')}</div>${AF('sugg')}</div>`;
     return '';
   }
   function unitsHTML(m) {
@@ -380,6 +380,6 @@
   document.addEventListener('input', e => { if (e.target.tagName !== 'SELECT') onInput(e, false) });
   document.addEventListener('change', e => { onInput(e, true) });
 
-  window.HH = { MODS, SPECIAL, ALL, ORDER, step, stepHTML, done, demoFill, TX, builderHTML, libraryHTML, adminHTML, pricing, receivePricing, scores, overall, catName, bundle, units, delAsk: false, sent: 0,
+  window.HH = { fieldsOf, bag, ukey, home: () => st().home, MODS, SPECIAL, ALL, ORDER, step, stepHTML, done, demoFill, TX, builderHTML, libraryHTML, adminHTML, pricing, receivePricing, scores, overall, catName, bundle, units, delAsk: false, sent: 0,
     summary() { if (!hasF() || !F.data.__hh) return null; const sc = scores(), ov = overall(sc); return { score: ov, systems: units().length, cats: Object.keys(sc).map(k => ({ n: catName(k), s: sc[k].s, top: sc[k].f[0] ? sc[k].f[0].t : '' })) } } };
 })();

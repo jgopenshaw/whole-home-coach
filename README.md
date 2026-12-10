@@ -37,6 +37,12 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Answers from the conversation (new in 0.2.0)
+
+`field-app/js/autofill.js` reads every transcribed line (on-device speech, browser speech or the demo) against the questions on the current step and fills the answer boxes: numbers with their units (years, grains, ppm, microfarads, amps, inches, square feet, tons), choices said out loud (heat pump, R-410A, two story, no surge protector), checklist findings (weak airflow, popping, lights dim), pass or fail on checks, dates and times, and the homeowner's own words for notes fields. Each filled answer shows a "Heard" tag with the words it came from, and the transcript notes what was filled.
+
+Typing always works. Settings > Answers from the conversation: **Fill automatically**, **Suggest, I confirm** (each heard answer waits under its question with Use and Skip; good for the first weeks) or **Off, I'll type**. An answer the tech typed or tapped is never overwritten by the conversation. Tested by `tests/browser/autofill-e2e.mjs`.
+
 ## Status (foundation: Pod Coach v0.6, December 2026)
 
 - Without backend settings both apps run the demo exactly as before (sample data, nothing saved).

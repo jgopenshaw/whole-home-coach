@@ -53,7 +53,7 @@ function stepHTML(){
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety?`<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>`:''}
-    <div class="goal"><b>Goal of this step${s.time?` · ${esc(s.time)}`:''}</b>${esc(s.goal)}</div>
+    <div class="goal"><b>Goal of this step${s.time?` · ${esc(s.time)}`:''}</b>${esc(s.goal)}</div>${F.consent==='yes'&&(s.fields.some(f=>f.type!=='photo'&&f.type!=='task')||s.special==='hh')?AF('strip'):''}
     ${s.coach?`<div class="coachtip"><b>Coach tip.</b> ${esc(s.coach)}</div>`:''}
     ${s.id==='s_equip'&&F.data.f_systype?`<div class="banner pass">${hidden.length?`Skipping ${hidden.map(x=>esc(x.title)).join(', ')} for this system type.`:'All conditional steps apply to this system.'}</div>`:''}
     ${special}
@@ -70,6 +70,7 @@ function photosHTML(f,v){
     <button class="addphoto" data-act="mockphoto" data-fid="${f.id}">+ Photo</button>
     <label class="addphoto" style="cursor:pointer" for="file-${f.id}">Upload</label><input class="filehide" type="file" accept="image/*" id="file-${f.id}" data-file="${f.id}"></div>`;
 }
+const AF=(fn,k)=>window.AutoFill?AutoFill[fn](k):'';
 function fieldHTML(f){
   const v=F.data[f.id];const star=f.required?'<span class="star" title="Required">*</span>':'';
   const help=f.help?`<div class="q-help">${esc(f.help)}</div>`:'';
@@ -77,7 +78,7 @@ function fieldHTML(f){
     const d=v||{};const oor=f.unit&&outOfRange(f,d.v);
     const rng=f.unit?(f.min!=null&&f.max!=null&&f.min>0?`${f.min} to ${f.max} ${f.unit}`:f.max!=null?`max ${f.max} ${f.unit}`:f.min!=null?`min ${f.min} ${f.unit}`:''):'';
     return `<div class="q ${d.r==='fail'?'failed':d.r==='pass'?'passed':''}">
-      <div class="q-label"><span>${esc(f.label)} ${star}</span>${d.r==='fail'?'<span class="pill fail">Finding</span>':''}</div>${help}
+      <div class="q-label"><span>${esc(f.label)} ${star}</span><span>${AF('badge',f.id)}${d.r==='fail'?'<span class="pill fail">Finding</span>':''}</span></div>${AF('sugg',f.id)}${help}
       ${f.unit?`<div class="reading"><input class="input" inputmode="decimal" id="cv-${f.id}" data-cv="${f.id}" value="${d.v??''}" placeholder="Reading"><span class="mono">${esc(f.unit)}</span><span class="range">${rng?'Pass '+rng:''}${oor?' · <b style="color:var(--fail)">out of range</b>':''}</span></div>`:''}
       <div class="seg"><button data-act="chk" data-fid="${f.id}" data-r="pass" class="${d.r==='pass'?'on-pass':''}">Pass</button><button data-act="chk" data-fid="${f.id}" data-r="fail" class="${d.r==='fail'?'on-fail':''}">Fail</button><button data-act="chk" data-fid="${f.id}" data-r="na" class="${d.r==='na'?'on-na':''}">N/A</button></div>
       ${d.r==='fail'||d.r==='na'?`<input class="input" id="cn-${f.id}" data-cn="${f.id}" value="${esc(d.note||'')}" placeholder="${d.r==='fail'?'What did you find?':'Why not applicable?'}">`:''}
@@ -92,7 +93,7 @@ function fieldHTML(f){
   if(f.type==='pick')ctl=`<div class="chips">${(f.options||[]).map(o=>`<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v===o?'on':''}">${esc(o)}</button>`).join('')}</div>`;
   if(f.type==='multi')ctl=`<div class="chips">${(f.options||[]).map(o=>`<button data-act="multi" data-fid="${f.id}" data-o="${esc(o)}" class="${Array.isArray(v)&&v.includes(o)?'on':''}">${esc(o)}</button>`).join('')}</div>`;
   if(f.type==='photo')ctl=photosHTML(f,v);
-  return `<div class="q"><div class="q-label"><span>${esc(f.label)} ${star}</span></div>${help}${ctl}</div>`;
+  return `<div class="q"><div class="q-label"><span>${esc(f.label)} ${star}</span>${AF('badge',f.id)}</div>${AF('sugg',f.id)}${help}${ctl}</div>`;
 }
 function findingsHTML(){
   const ch=allChecks();const p=ch.filter(x=>x.d&&x.d.r==='pass').length;const fs=findings().sort((a,b)=>CATORDER[a.rec.cat]-CATORDER[b.rec.cat]);

@@ -91,6 +91,7 @@ function renderSettings(){
    <header class="pagehead"><h1 class="hello" style="margin:0">Settings</h1></header>
    ${accountCard()}
    ${window.SoundCheck?SoundCheck.cardHTML(renderSettings.mic):''}
+   ${window.AutoFill?AutoFill.modeHTML():''}
    <div class="card set">
     <h3>You</h3>
     <label class="lbl"><span>Your name</span><input class="input" id="techName" value="${esc(techName())}" autocomplete="name"></label>

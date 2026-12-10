@@ -313,6 +313,7 @@ function playStep(){
   const lines=linesFor(s);let i=0;const myF=F;
   const go=()=>{if(F!==myF||i>=lines.length)return;const [sp,text,o={}]=lines[i++];
     F.tx.push({at:clock(),sp,text,o,step:s.title,si:s.id});
+    if(window.AutoFill)AutoFill.line(text,s);
     if(o.fill)for(const k in o.fill){const v=F.data[k];if(v===undefined||v===''||(Array.isArray(v)&&!v.length)){F.data[k]=Array.isArray(o.fill[k])?o.fill[k].slice():o.fill[k];F.heard[k]=true}}
     if(o.cue){F.cue={text:o.cue,ask:o.ask,signal:o.signal,at:clock()};F.tx.push({cue:o.cue,at:clock()})}
     if(o.signal)F.signals.push(text);
@@ -407,6 +408,7 @@ function micLine(text,meta){
   const o=tp.length?{tp}:{};if(meta&&meta.tone)o.tone=meta.tone;
   F.tx.push({at:clock(),sp:'M',text,o,step:curStep()?curStep().title:'',si:curStep()?curStep().id:'',sec:meta&&meta.sec||null,
     ms:meta&&meta.ms!=null?meta.ms:window.Rec&&Rec.active()?Math.max(0,Rec.elapsedMs()-Math.round((meta&&meta.sec||2)*1000)):(F.t0?Date.now()-F.t0:0),rid:window.Rec&&Rec.active()?Rec.info().id:null});
+  if(window.AutoFill)AutoFill.line(text);
   if(tp.length){const pr=priorities();const top=pr[0];if(top&&top.mentions>=2&&tp.includes(top.key))F.cue={text:`"${TOPICS[top.key].label}" has come up ${top.mentions} times. Keep it in mind when you present.`,at:clock()}}
   refresh();
 }
