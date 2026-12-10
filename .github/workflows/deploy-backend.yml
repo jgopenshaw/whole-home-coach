@@ -1,0 +1,50 @@
+# Deploys the database changes and the recording function to Supabase.
+# Runs when backend/ changes on main, or by hand (Actions > deploy-backend > Run workflow).
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_ACCESS_TOKEN  supabase.com > Account > Access Tokens > Generate new token
+#   SUPABASE_PROJECT_REF   the project's id (the part before .supabase.co in the project URL)
+#   SUPABASE_DB_PASSWORD   the database password chosen when the project was created
+#   DEEPGRAM_API_KEY       optional: transcription with speaker labels (console.deepgram.com > API Keys)
+name: deploy-backend
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      # Check the secrets first, so nothing is downloaded and the run passes (with a note) until Supabase is set up.
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$PROJECT_REF" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::notice::Supabase secrets are not set yet; skipping deploy."; echo "skip=1" >> "$GITHUB_ENV"; fi
+      - uses: actions/checkout@v4
+        if: env.skip != '1'
+      # A fixed CLI version: "latest" asks the GitHub API each run and can fail on its rate limit.
+      - uses: supabase/setup-cli@v1
+        if: env.skip != '1'
+        with: { version: 3.5.0 }
+      - name: Link project
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
+      - name: Apply database migrations
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase db push -p "$SUPABASE_DB_PASSWORD"
+      - name: Deploy the recording function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy recording --no-verify-jwt --project-ref "$PROJECT_REF"
+      - name: Transcription key
+        if: env.skip != '1' && env.DG != ''
+        working-directory: backend
+        env: { DG: "${{ secrets.DEEPGRAM_API_KEY }}" }
+        run: supabase secrets set DEEPGRAM_API_KEY="$DG" LIVE_TRANSCRIBE=off --project-ref "$PROJECT_REF"

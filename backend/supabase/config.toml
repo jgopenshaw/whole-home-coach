@@ -1,0 +1,16 @@
+# Used by the Supabase CLI (supabase link / db push / functions deploy).
+project_id = "pod-coach"
+
+[functions.recording]
+# Phones upload chunks with a per-recording token (screen off, no fresh sign-in), so the
+# function checks auth itself: a user token for start/retranscribe, the upload token for chunks.
+verify_jwt = false
+
+[auth]
+site_url = "https://YOUR-CONSOLE.netlify.app"
+additional_redirect_urls = ["capacitor://localhost", "https://localhost"]
+
+[auth.email]
+enable_signup = true
+otp_length = 6
+otp_expiry = 900

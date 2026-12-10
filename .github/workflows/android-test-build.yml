@@ -1,0 +1,90 @@
+# Android test build for the pilot: a signed APK that installs directly on the techs' phones
+# (no Google Play needed). Every build is signed with the same key, so a new build installs over
+# the old one and keeps the phone signed in.
+#
+# Runs on every push to main that changes the apps, or by hand (Actions > android-test-build > Run workflow).
+# The APK is attached to the GitHub release "android-test" (always the newest) and to the run's Artifacts.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_SIGNING_KEY   the signing key as one value, "<password>|<base64 of the .jks file>", key alias podcoach
+#     (without it the build is debug-signed: it installs, but updates need an uninstall first)
+#   SUPABASE_URL, SUPABASE_ANON_KEY   optional: without them the app opens in demo mode
+name: android-test-build
+on:
+  push:
+    branches: [main]
+    paths: ["field-app/**", "mobile/**", ".github/workflows/android-test-build.yml"]
+  pull_request:          # builds the APK for review (download from the run's Artifacts); publishes only from main
+    paths: ["field-app/**", "mobile/**", ".github/workflows/android-test-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      SIGNING: ${{ secrets.ANDROID_SIGNING_KEY }}
+      SB_URL: ${{ secrets.SUPABASE_URL }}
+      SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Point the app at the database
+        run: |
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            sed -i "s#SUPABASE_URL: ''#SUPABASE_URL: '$SB_URL'#; s#SUPABASE_ANON_KEY: ''#SUPABASE_ANON_KEY: '$SB_KEY'#" field-app/js/config.js
+            grep -q "$SB_URL" field-app/js/config.js || { echo "::error::Could not set SUPABASE_URL in config.js"; exit 1; }
+          else
+            echo "::warning::SUPABASE_URL / SUPABASE_ANON_KEY not set: this build opens in demo mode."
+          fi
+      - name: Install and sync
+        working-directory: mobile
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync android
+          node scripts/patch-native.mjs
+      - name: Signing key
+        run: |
+          if [ -z "$SIGNING" ]; then
+            echo "::warning::No signing key secrets yet: building a debug-signed APK. It installs, but the next build will not install over it."
+            echo "BUILD=debug" >> "$GITHUB_ENV"
+          else
+            PW="${SIGNING%%|*}"; echo "::add-mask::$PW"
+            printf '%s' "${SIGNING#*|}" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "BUILD=release" >> "$GITHUB_ENV"
+          fi
+      - name: Build signed APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEY_ALIAS: podcoach
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export ANDROID_VERSION_NAME="$(grep -o "APP_VERSION: '[^']*'" ../../field-app/js/config.js | cut -d"'" -f2)-b${{ github.run_number }}"
+          if [ "$BUILD" = release ]; then ./gradlew --no-daemon assembleRelease; APK=app/build/outputs/apk/release/app-release.apk
+          else ./gradlew --no-daemon assembleDebug; APK=app/build/outputs/apk/debug/app-debug.apk; fi
+          test -f "$APK"
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -3
+          cp "$APK" "$GITHUB_WORKSPACE/pod-coach-field.apk"
+          echo "VNAME=$ANDROID_VERSION_NAME" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pod-coach-field-apk
+          path: pod-coach-field.apk
+      - name: Publish to the android-test release
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          MODE=demo; [ -n "$SB_URL" ] && MODE=live; [ "$BUILD" = debug ] && MODE="$MODE, debug-signed"
+          gh release delete android-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-test pod-coach-field.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Android test build $VNAME" \
+            --notes "Whole-Home Coach field app for Android, version $VNAME ($MODE mode). Install: open this page on the phone, tap pod-coach-field.apk, allow installs from this source, tap Install."

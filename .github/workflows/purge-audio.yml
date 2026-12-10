@@ -1,0 +1,17 @@
+# Every night: delete raw audio older than each company's retention period (tenants.retention_days_audio).
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; does nothing until they are set.
+name: purge-audio
+on:
+  schedule: [{ cron: "17 10 * * *" }]
+  workflow_dispatch:
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete expired audio
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::secrets not set; skipping"; exit 0; fi
+          curl -sf -X POST "$URL/functions/v1/recording?action=purge" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'

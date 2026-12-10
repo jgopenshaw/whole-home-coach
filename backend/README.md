@@ -1,0 +1,61 @@
+# Whole-Home Coach backend (Supabase)
+
+One Supabase project holds everything: the Postgres database, sign-in, audio storage, realtime updates, and the `recording` function that receives audio from the phones and makes transcripts.
+
+```
+backend/
+  supabase/migrations/20261209000001_pod_core.sql        tables, security (Row Level Security), event feed
+  supabase/migrations/20261209000002_learning_store.sql  customer data separation, redaction, learning store, audio retention
+  supabase/functions/recording/                          audio intake, joining chunks, transcription, retention purge
+  supabase/seed/pilot_company.sql                        the pilot company, its two pods and people (fill in names)
+  tests/                                                 security and privacy tests (run on every pull request)
+```
+
+Read next: [AI integration](../docs/AI_INTEGRATION.md) · [Customer data and AI training](../docs/DATA_PRIVACY.md) · [Recording and consent](../docs/RECORDING_AND_CONSENT.md)
+
+## One-time setup (about 20 minutes, Garrett)
+
+1. **Create the project.** supabase.com > New project. Name `pod-coach`, region US West (or nearest), a strong database password (save it). Plan: Pro ($25/month) for the pilot, so the project never pauses and backups are on.
+2. **Email sign-in with a code.** Authentication > Emails > Templates. In both **Magic Link** and **Confirm signup**, make the body:
+   ```
+   <h2>Your Whole-Home Coach code</h2><p>Enter this code in the app: <b>{{ .Token }}</b></p><p>It expires in 15 minutes.</p>
+   ```
+   Then Authentication > Emails > SMTP: connect a sender (for example Resend, free for this volume). Supabase's built-in sender only allows a few emails an hour.
+3. **Tell GitHub how to deploy.** In the GitHub repository: Settings > Secrets and variables > Actions > New repository secret, add:
+   - `SUPABASE_ACCESS_TOKEN`: supabase.com > your avatar > Access Tokens > Generate
+   - `SUPABASE_PROJECT_REF`: the id in the project URL (`https://<this part>.supabase.co`)
+   - `SUPABASE_DB_PASSWORD`: from step 1
+   - `DEEPGRAM_API_KEY` (optional but recommended): console.deepgram.com > API Keys. New accounts get $200 of free credit
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API): only for the daily audio clean-up
+   Then Actions > **deploy-backend** > Run workflow. It creates every table and deploys the recording function. It runs again by itself whenever the backend changes.
+4. **Add the company and pods.** Supabase > SQL Editor: paste `supabase/seed/pilot_company.sql` with the real names, emails and states filled in, and run it once. Later, leaders add people from the console's Team tab.
+5. **Send Claude the Project URL and the anon public key** (Project Settings > API). They are safe to put in the apps (the database decides who sees what) and go into `field-app/js/config.js` and `leader-console/js/config.js`.
+
+## Costs at pilot size
+
+Two pods of about 6 people, about 4 recorded hours per person per working day, roughly 1,000 recorded hours a month:
+
+| Item | Estimate |
+|---|---|
+| Supabase Pro | $25/month base; ~15 GB of new audio a month is inside the 100 GB included for the first months, then $0.021/GB |
+| Full transcript with speakers (Deepgram Nova-3, $0.0043/min list price, Dec 2026) | about $260/month |
+| Live server text while the screen is off (same rate, each chunk) | off by default (pilot keeps costs down). `supabase secrets set LIVE_TRANSCRIBE=on` adds about another $260/month; the leader then also sees text within a minute while the phone screen is off |
+| AI cleanup of background lines (optional, `ANTHROPIC_API_KEY`) | off unless the key is set; roughly $0.05-0.10 per hour-long visit |
+
+Planning numbers from list prices, not quotes. Usage at your volume can be lower: many visits are shorter than 4 hours a day.
+
+## How audio flows
+
+1. The phone records AAC audio (16 kHz mono, about 14 MB an hour) in 30-second pieces and saves each one on the phone.
+2. `POST /functions/v1/recording?action=start` (signed in) registers the recording with a one-time upload token, queued on the phone so recording can start with no signal.
+3. `PUT ?action=chunk` uploads each piece with the token, in order, retrying until the server confirms. With the screen locked too.
+4. `POST ?action=finish` gives the total. When every piece is in, the function joins them into `full.aac`, transcribes the whole call with speaker labels, writes `transcript_segments` (`server_final`), and fires `transcript.final_ready`.
+5. Completing the visit and finishing the transcript each copy a de-identified version to the learning store automatically.
+
+## Daily audio clean-up
+
+`POST /functions/v1/recording?action=purge` with `Authorization: Bearer <service role key>` deletes raw audio older than each company's `retention_days_audio`. The `purge-audio` GitHub workflow calls it every night once the two secrets above are set.
+
+## Tests
+
+`tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) and `tests/learning_test.sql` (no customer data in the learning store, useful data kept) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.

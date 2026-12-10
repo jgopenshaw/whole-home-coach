@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Whole-Home Coach</string>
+    <string name="title_activity_main">Whole-Home Coach</string>
+    <string name="package_name">com.wholehomecoach.field</string>
+    <string name="custom_url_scheme">com.wholehomecoach.field</string>
+</resources>

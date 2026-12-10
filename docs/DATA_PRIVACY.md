@@ -1,0 +1,50 @@
+# Customer data and AI training
+
+**Rule: no customer data reaches AI training. Everything else about the visit does.**
+
+## Where each kind of data lives
+
+| Data | Where | Goes to AI training? |
+|---|---|---|
+| Customer name, address, phone, email, ServiceTitan customer id | `customers` table, inside the company's own data area (silo) | **Never** |
+| Raw audio | Storage bucket `recordings`, company silo; deleted after the retention period (`tenants.retention_days_audio`, default 730 days) | **Never** |
+| Raw transcript | `transcript_segments`, company silo (the leader and the employee use it for coaching) | Only as a **redacted copy** |
+| Names of people who agreed to recording | `consent_events`, company silo (legal record) | **Never** |
+| Checklist results, readings, equipment, process steps hit or missed, objections, options shown and chosen, prices, outcome, scores, coach events, customer priorities | company silo | Yes, with any free text redacted |
+| Place and time | company silo (full) | Only the first 3 digits of the ZIP code (or the state) and the month |
+| Who the employee is | `members`, company silo | Only a random pseudonym and the role |
+
+Visits (`interactions`) point to the customer only by an internal id. The phone writes the customer to `customers` and keeps names and addresses out of the visit record itself.
+
+## The learning store
+
+A separate database schema, `learning`, that the apps cannot read or write (no API access, no policies). Only the AI service, with the server key, reads it. A visit is copied there automatically when it is completed, and again when its full transcript with speakers is ready, **only** if the company's agreement allows it (`tenants.ai_tenant_coach` for the company's own coach; `tenants.ai_shared_learning` for the shared model, marked per row as `shared_ok`).
+
+What the copy contains: `learning.interactions` (track, month, ZIP3 region, process version, outcome, sold amount, length, employee pseudonym and role, consent status), `learning.transcript` (redacted, speaker roles only: employee / customer), `learning.checklist`, `learning.steps`, `learning.options`, `learning.scores`, `learning.coach`, `learning.priorities`. All ids are random pseudonyms made with a secret per company, so rows cannot be traced back without that company's secret, and each company's data stays separable for its own coach.
+
+Transcript text is only copied when recording consent was given, and only up to the moment a customer asked to stop.
+
+## Redaction
+
+Every transcript line and every free-text answer is passed through `learning.redact`, which replaces:
+
+| Found | Becomes |
+|---|---|
+| The customer's name, every person who agreed to recording, every staff member's name, the company name | `[NAME]`, `[EMPLOYEE]`, `[COMPANY]` |
+| Names introduced in speech ("my daughter Melissa", "Mrs. Ortiz", "my name is Dana") | `[NAME]` |
+| Phone numbers, emails | `[PHONE]`, `[EMAIL]` |
+| Street addresses, apartment or suite numbers, ZIP codes said out loud | `[ADDRESS]`, `[UNIT]`, `[ZIP]` |
+| Card numbers, Social Security numbers, account, policy, invoice numbers | `[CARD]`, `[SSN]`, `[ID]` |
+
+Kept: equipment sizes and ages, model details, prices, technical readings, the conversation itself. Tested example (`backend/tests/learning_test.sql`):
+
+> Hi [NAME], I'm [EMPLOYEE] from [COMPANY]. Is [NAME] home too? | Yes. Call me at [PHONE] or email [EMAIL], we live at [ADDRESS], zip code [ZIP]. | My card is [CARD] and my daughter [NAME] has allergies. Mrs. [NAME] next door replaced hers. | Your 36000 BTU unit is 14 years old; the 16 SEER2 option is $12,400.
+
+**Limits.** Pattern-based redaction catches the identifiers above but cannot catch every possible one (for example an unusual name said in passing with no cue words). Two safeguards:
+1. Every export gets a `review_score`; anything suspicious left (long digit runs, "@", "my name is ..." not redacted) plus a random 5% sample lands in `learning.review_queue` for a person to check before training.
+2. Before training at scale, add a name-detection model (for example Microsoft Presidio or a fine-tuned NER model) as a second pass. That is a task for the AI team; the hook is `learning.redact`.
+
+## Switching it off, forgetting a customer
+
+- Company switches AI learning off: set both `ai_*` flags false; nothing new is exported. Remove what was exported with `learning.forget_interaction(id)` per visit (or delete the company's rows by `tenant_ref`).
+- A customer asks to be forgotten: delete their `customers` row and recordings in the silo, and call `learning.forget_interaction` for each of their visits.

@@ -1,0 +1,8 @@
+{
+  "appId": "com.wholehomecoach.field",
+  "appName": "Whole-Home Coach",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "limitsNavigationsToAppBoundDomains": false },
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

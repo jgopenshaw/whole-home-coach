@@ -1,0 +1,25 @@
+{
+  "name": "pod-coach-mobile",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Pod Coach field app as a native iOS and Android app (Capacitor) with screen-off recording",
+  "scripts": {
+    "web": "node scripts/copy-web.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync",
+    "patch": "node scripts/patch-native.mjs",
+    "setup": "node scripts/copy-web.mjs && cap add ios && cap add android && node scripts/patch-native.mjs && cap sync",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/network": "^9.0.2",
+    "@podcoach/pod-recorder": "file:./plugins/pod-recorder"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

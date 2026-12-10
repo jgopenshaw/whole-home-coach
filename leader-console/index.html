@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whole-Home Coach Console</title>
+<meta name="description" content="Whole-Home Coach leader console: build the sales process, watch every visit live, coach the pod, and track what works.">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/console.css">
+</head>
+<body>
+<header class="appbar"><div class="appbar-in">
+  <div class="brand"><div class="brand-mark">WH</div><div><b>Whole-Home Coach</b> <span>· leader console · Demo Home Services</span></div></div>
+  <nav class="switch" aria-label="Choose view">
+    <button id="tab-monitor" data-act="view" data-v="monitor">Live monitor</button>
+    <button id="tab-visits" data-act="view" data-v="visits">Visits</button>
+    <button id="tab-team" data-act="view" data-v="team">Team</button>
+    <button id="tab-builder" data-act="view" data-v="builder">Process builder</button>
+    <button id="tab-dash" data-act="view" data-v="dash">Dashboards</button>
+    <button id="tab-insights" data-act="view" data-v="insights">Call insights</button>
+    <button id="tab-coaching" data-act="view" data-v="coaching">Coaching</button>
+    <button id="tab-settings" data-act="view" data-v="settings">Settings</button>
+  </nav>
+  <span class="mockflag" title="Names, prices, ranges and ServiceTitan field names are placeholders. No backend is connected.">Mock data</span>
+</div></header>
+<main class="wrap" id="app"></main>
+<div id="toast" class="toast" hidden></div>
+<script src="js/config.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/backend.js"></script>
+<script src="js/services.js"></script>
+<script src="js/relay.js"></script>
+<script src="js/homehealth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sales.js"></script>
+<script src="js/tenancy.js"></script>
+<script src="js/views.js"></script>
+<script src="js/sales-console.js"></script>
+<script src="js/coaching.js"></script>
+<script src="js/dashboards.js"></script>
+<script src="js/records.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

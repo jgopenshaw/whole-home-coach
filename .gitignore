@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.zip
+mobile/www/
+.env
+.env.*
+supabase/.temp/

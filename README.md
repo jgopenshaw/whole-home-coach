@@ -1,0 +1,60 @@
+# Whole-Home Coach
+
+Real-time sales coaching for in-home service companies, built on the Pod Coach foundation (field app + leader console, live link, recording, coaching) with a whole-home inspection built in: the **Home Health sections**.
+
+This is a separate product from Pod Coach. It runs side by side with it and shares nothing at run time: its own storage keys (`whcoach_`), live-link channel and encryption salt, pod code, offline cache, Android app id (`com.wholehomecoach.field`) and, once connected, its own Supabase project. Phones can have both apps installed.
+
+## Home Health (new in 0.1.0)
+
+`js/homehealth.js` (shared, identical in both apps) adds Home Health sections as process steps:
+
+| Section | What the tech or rep records |
+|---|---|
+| Cooling & heating | System type, age, refrigerant, size, visual findings; technicians also amps, static pressure, capacitor |
+| Air quality & return dust | Filter, filter condition, return plenum, blower wheel, conditions |
+| Water heater | Type, age, condition |
+| Water quality | Hardness, TDS, softener, drinking water |
+| Attic insulation | Type, three depth readings, condition (R-value calculated) |
+| Heat load | Envelope inputs; block-load estimate and recommended size for each system, with a breakdown by heat source |
+| Electrical panel | Brand (flagged brands capped as a safety item), age, service size, surge protection, condition |
+| Home Score review | Every section scored 0 to 100 and weighted into one Home Score, worst first |
+| Home Health bundle | One replacement per system sized by the heat load, plus insulation, water heater and water treatment when findings back them; bonus tiers and monthly payment |
+
+- **Process builder (console):** add any section with "+ Home Health", switch any step on or off ("Turn step off"), and switch individual inspection items off. Publish sends it to phones as before.
+- **Templates:** the technician template ("Whole-home tune-up visit") runs Air quality, Water heater, Water quality, Electrical and the Home Score review after the HVAC checks, with Cooling, Insulation and Heat load included but off. The sales consultant template ("Whole-home consultative sales") runs every section after the audit and the bundle before Good / Better / Best.
+- **Several HVAC systems per home:** cooling and air quality are recorded per system; each system has its own square footage, attic exposure and floor, and its own heat load and sizing score.
+- **Pricing (console > Settings > Home Health pricing):** system prices by size, stage multipliers, add-on prices, bonus tiers, financing and heat load design conditions. Edits go live to every phone on the pod code (relay topic `hh/pricing`, retained). Defaults are sample prices.
+- **Coach:** each section shows "Coach suggests" moves built from the findings and what the homeowner said (dust tied to the return, hot rooms tied to the attic, hard water tied to the water heater, flagged panel as safety first, price isolation on the bundle).
+- **Live monitor:** the phone sends its Home Score with its visit state; the console shows it on the visit.
+- **Demo:** "Run sales demo" and "Run tune-up demo" walk through the Home Health sections with a sample two-system home and sample conversation.
+
+| Folder | What | Runs on |
+|---|---|---|
+| `field-app/` | The app techs and reps use on the job: runs the leader's process step by step, records the whole conversation (with consent), live coach, checklist, options, ServiceTitan wrap-up | iPhone and Android (via `mobile/`), or a browser |
+| `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
+| `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
+| `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
+| `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
+| `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
+
+## Status (foundation: Pod Coach v0.6, December 2026)
+
+- Without backend settings both apps run the demo exactly as before (sample data, nothing saved).
+- With `SUPABASE_URL` and `SUPABASE_ANON_KEY` set in each app's `js/config.js`: people sign in with their work email and a 6-digit code, every visit is saved (consent, steps, checklist, transcript, coach events, options, scores), audio uploads in pieces and becomes a full transcript with speaker labels, and the console shows it all.
+- Built and checked: database security tests, privacy tests, recording function tests, browser end-to-end tests, Android recorder compiled against the Android 15 framework. Native builds on real phones: through GitHub Actions (`.github/workflows/build.yml`), then on test phones.
+
+## Setup
+
+1. Backend: [backend/README.md](backend/README.md).
+2. Phones: [mobile/README.md](mobile/README.md).
+3. Leader console: Netlify > Add new site > Import from Git > this repository, base directory `leader-console`, no build command, publish directory `leader-console`.
+4. Field app: a second Netlify site from this repository, base and publish directory `field-app`.
+5. Use a new Supabase project for this product (not Pod Coach's), and your own Android signing secret in this repository's GitHub settings.
+
+## Rules
+
+- No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
+- Shared files are identical in both apps: `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`. Change one, copy to the other.
+- Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
+- Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
+- Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.

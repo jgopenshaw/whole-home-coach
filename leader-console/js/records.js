@@ -1,0 +1,206 @@
+/* =========================================================
+   Leader console: real records (needs the backend)
+   ---------------------------------------------------------
+   Visits : every saved conversation of the pod, newest first.
+            Open one to play the recording, read the
+            transcript (who said what, click a line to hear
+            it), and see consent, steps, checklist, coach
+            events and scores. Add a note or your own score.
+   Team   : who is in the pod, add people by email (they
+            sign in with a 6-digit code), switch people off.
+   Sign-in: same email + code as the phones.
+   What anyone can see is decided by the database.
+   ========================================================= */
+const RECS = { list: null, sel: null, bundle: null, audio: {}, member: '', loading: false, err: '', team: null, src: '' };
+
+function signedIn() { return window.Backend && Backend.status().signedIn }
+function needsSignIn() { return window.Backend && Backend.on && !signedIn() }
+function gated() { return needsSignIn() && !Services.store.get('whcoach_console_demo', false) }
+function notLive(what) {
+  return `<div class="card" style="max-width:640px"><h3>${what}</h3><div class="tip">${window.Backend && Backend.on ? 'Sign in to see your pod.' : 'Available once the database is connected: set SUPABASE_URL and SUPABASE_ANON_KEY in js/config.js (see backend/README.md). The other tabs keep working with sample data.'}</div></div>`;
+}
+const fmtMs = ms => { ms = Math.max(0, ms | 0); const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
+const fmtWhen = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+
+/* ---------- sign-in ---------- */
+const CSI = { email: '', sent: false, busy: false, err: '' };
+function renderSignIn() {
+  $('#app').innerHTML = `<div class="card" style="max-width:460px;margin:40px auto;display:grid;gap:10px"><h3>Sign in to the leader console</h3>
+    <div class="tip">Use the work email on the team list. We send a 6-digit code to it.</div>
+    <label class="lbl"><span>Work email</span><input class="input" id="csiEmail" type="email" value="${esc(CSI.email)}" ${CSI.sent ? 'disabled' : ''}></label>
+    ${CSI.sent ? '<label class="lbl"><span>6-digit code</span><input class="input mono" id="csiCode" inputmode="numeric" maxlength="8"></label>' : ''}
+    ${CSI.err ? `<div class="cue warn">${esc(CSI.err)}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${CSI.sent ? `<button class="btn primary" data-act="csiverify" ${CSI.busy ? 'disabled' : ''}>Sign in</button><button class="btn" data-act="csireset">Use another email</button>` : `<button class="btn primary" data-act="csisend" ${CSI.busy ? 'disabled' : ''}>Send me a code</button>`}
+    <button class="btn" data-act="csidemo">Look at the demo instead</button></div></div>`;
+}
+
+/* ---------- Visits ---------- */
+async function loadVisits() {
+  RECS.loading = true; RECS.err = '';
+  let q = Backend.db().from('interaction_list').select('*').order('started_at', { ascending: false, nullsFirst: false }).limit(150);
+  if (RECS.member) q = q.eq('member_id', RECS.member);
+  const { data, error } = await q;
+  RECS.loading = false; if (error) RECS.err = error.message; RECS.list = data || [];
+  if (!RECS.team) await loadTeam(true);
+}
+function renderVisits() {
+  if (!signedIn()) { $('#app').innerHTML = notLive('Visits'); return }
+  if (RECS.list === null && !RECS.loading) { loadVisits().then(() => { if (V.view === 'visits') renderVisits() }) }
+  if (RECS.sel) return renderVisit();
+  const ppl = (RECS.team && RECS.team.members || []).filter(m => ['tech', 'sales', 'csr', 'agent'].includes(m.role));
+  const rows = RECS.list || [];
+  const recPill = r => !r.recording_status ? '<span class="pill plain">No audio</span>' : `<span class="pill ${r.recording_status === 'transcribed' ? 'pass' : r.recording_status === 'failed' ? 'fail' : 'warn'}">${esc({ recording: 'Recording', uploading: 'Uploading', uploaded: 'Audio saved', processing: 'Transcribing', transcribed: 'Transcript ready', failed: 'Audio problem', deleted: 'Deleted' }[r.recording_status] || r.recording_status)}</span>`;
+  $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((Backend.me().team || {}).name || Backend.me().tenant && Backend.me().tenant.name || '')}</span><h2 style="font-size:28px">Visits</h2></div>
+    <div style="display:flex;gap:8px;align-items:center"><select class="input" id="recMember" style="max-width:220px"><option value="">Everyone</option>${ppl.map(m => `<option value="${m.id}" ${RECS.member === m.id ? 'selected' : ''}>${esc(m.full_name)}</option>`).join('')}</select><button class="btn" data-act="recreload">Refresh</button></div></div>
+    ${RECS.err ? `<div class="cue warn">${esc(RECS.err)}</div>` : ''}
+    <div class="card" style="padding:0;overflow:auto"><table class="rtable"><thead><tr><th>When</th><th>Who</th><th>Customer</th><th>Type</th><th>Consent</th><th>Recording</th><th>Length</th><th>Score</th><th>Status</th></tr></thead><tbody>
+    ${RECS.loading && !rows.length ? '<tr><td colspan="9" class="muted">Loading…</td></tr>' : rows.length ? rows.map(r => `<tr data-act="recopen" data-id="${r.id}" style="cursor:pointer"><td>${fmtWhen(r.started_at)}</td><td>${esc(r.employee)}</td><td>${esc(r.customer || r.external_job_id || '')}</td><td>${esc((TRACKS[r.track] || {}).name || r.track)}</td>
+      <td>${r.consent === 'granted' ? '<span class="pill pass">Yes</span>' : r.consent === 'declined' ? '<span class="pill plain">Declined</span>' : r.consent === 'revoked' ? '<span class="pill warn">Stopped</span>' : '<span class="pill fail">Missing</span>'}</td>
+      <td>${recPill(r)}</td><td class="mono">${r.recording_ms ? fmtMs(r.recording_ms) : ''}</td><td>${r.score != null ? Math.round(r.score) : ''}</td><td>${esc(r.status === 'in_progress' ? 'In progress' : r.status === 'completed' ? 'Done' : r.status)}${r.outcome ? ' · ' + esc(r.outcome) : ''}</td></tr>`).join('') : '<tr><td colspan="9" class="muted">No visits saved yet. They appear here as soon as someone starts a visit on the field app while signed in.</td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function openVisit(id) {
+  RECS.sel = id; RECS.bundle = null; RECS.src = ''; renderVisits();
+  const { data, error } = await Backend.db().rpc('interaction_bundle', { p_id: id, p_transcript_source: RECS.src || null });
+  if (error) { RECS.err = error.message; RECS.sel = null; return renderVisits() }
+  RECS.bundle = data;
+  for (const r of data.recordings || []) if (r.full_path && !RECS.audio[r.id]) {
+    const s = await Backend.db().storage.from('recordings').createSignedUrl(r.full_path, 3600);
+    if (s.data) RECS.audio[r.id] = s.data.signedUrl;
+  }
+  if (V.view === 'visits' && RECS.sel === id) renderVisit();
+}
+async function reloadTranscript(src) {
+  RECS.src = src;
+  const { data } = await Backend.db().rpc('interaction_bundle', { p_id: RECS.sel, p_transcript_source: src || null });
+  if (data) RECS.bundle = data; renderVisit();
+}
+function renderVisit() {
+  const b = RECS.bundle;
+  if (!b) { $('#app').innerHTML = '<div class="card">Loading the visit…</div>'; return }
+  const i = b.interaction, emp = b.employee || {}, job = (b.field_data || {}).job || {};
+  const recs = b.recordings || [];
+  const tx = b.transcript || [];
+  const srcLabel = { server_final: 'Full transcript (after the call, with speakers)', server_live: 'Live server text (during the call)', device_live: 'Live text from the phone', manual: 'Edited' };
+  const curSrc = tx[0] && tx[0].source || '';
+  const spk = s => s === 'employee' ? esc(emp.name || 'Employee') : s === 'customer' ? 'Customer' : s === 'other' ? 'Background' : '';
+  // lines the server set aside as not part of the visit (TV, radio, other rooms): hidden unless asked for
+  const aside = tx.filter(l => l.relevance && l.relevance !== 'conversation');
+  const shown = RECS.showBg ? tx : tx.filter(l => !l.relevance || l.relevance === 'conversation');
+  const why = l => l.relevance === 'off_topic' ? 'AI: not part of the visit' : l.relevance_by === 'leader' ? 'set aside by a leader' : 'far from the phone, not talking with the tech';
+  const qual = r => { const q = r.audio_quality; if (!q) return ''; const n = (q.background_lines || 0) + (q.off_topic_lines || 0);
+    const bgv = (q.speakers || []).filter(x => x.role === 'background').length;
+    return n ? ` · ${n} background line${n > 1 ? 's' : ''} set aside${bgv ? ' (' + bgv + ' distant voice' + (bgv > 1 ? 's' : '') + ')' : ''}` : ' · no background voices found' };
+  const consent = (b.consent || []).map(c => `<div class="ins-item"><span><b>${esc({ granted: 'Agreed', declined: 'Declined', revoked: 'Asked to stop' }[c.decision] || c.decision)}</b> · ${esc({ verbal: 'said yes (before recording)', verbal_on_recording: 'confirmed on the recording', on_screen_signature: 'signed on screen', written: 'in writing', prerecorded_disclosure: 'recorded disclosure' }[c.method] || c.method)}${c.parties && c.parties.length ? ' · ' + esc(c.parties.join(', ')) : ''}</span><span class="src">${fmtWhen(c.at)}${c.state ? ' · ' + esc(c.state) + (c.all_party_state ? ' (all-party state)' : '') : ''}</span></div>`).join('') || '<div class="cue warn">No consent recorded for this visit.</div>';
+  const steps = (b.steps || []).map(s => `<div class="ins-item"><span>${esc({ entered: 'Started', completed: 'Finished', missed: 'Missed', guided_back: 'Guided back', returned: 'Went back to', skipped: 'Skipped' }[s.event] || s.event)} <b>${esc(s.step_title || s.step_id)}</b>${s.detail && s.detail.what ? ' · ' + esc(s.detail.what) : ''}</span><span class="src">${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(s.actor)}</span></div>`).join('');
+  const chk = (b.checklist || []).filter(c => c.value != null).map(c => `<div class="ins-item"><span>${c.passed === true ? '✓ ' : c.passed === false ? '✕ ' : ''}${esc(c.label || c.item_id)}</span><span class="src">${esc(typeof c.value === 'object' ? (c.value.r || c.value.v || JSON.stringify(c.value)).toString().slice(0, 60) : String(c.value).slice(0, 60))}</span></div>`).join('');
+  const coach = (b.coach || []).map(c => `<div class="ins-item"><span><b>${esc({ question: 'Asked Coach', ai_answer: 'Coach', leader_message: 'Leader', escalation: 'Sent to leader', cue: 'Cue', trigger: 'Live trigger', guide_back: 'Guided back' }[c.kind] || c.kind)}</b> · ${esc((c.text || '').slice(0, 220))}</span><span class="src">${new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('');
+  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: 'Sales call score', compliance: 'Process compliance', process_adherence: 'Process adherence', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
+  const notes = (b.notes || []).map(n => `<div class="ins-item"><span>${esc(n.text)}</span><span class="src">${fmtWhen(n.created_at)}</span></div>`).join('');
+  $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:26px">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="recjson">Download record (JSON)</button></div></div>
+    <div class="ins">
+     <div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Recording</h3>
+      ${recs.length ? recs.map(r => `<div style="display:grid;gap:6px"><div class="tip">${esc({ native_ios: 'iPhone app', native_android: 'Android app', web: 'Browser' }[r.source] || r.source)} · ${r.duration_ms ? fmtMs(r.duration_ms) : 'in progress'} · ${r.chunks_received}${r.chunks_expected ? '/' + r.chunks_expected : ''} pieces received · ${esc(r.status)}${r.error ? ' · ' + esc(r.error) : ''}${(r.gaps || []).length ? ' · ' + r.gaps.length + ' interruption' + (r.gaps.length > 1 ? 's' : '') : ''}${qual(r)}</div>
+        ${RECS.audio[r.id] ? `<audio controls preload="metadata" src="${esc(RECS.audio[r.id])}" id="aud_${r.id}" style="width:100%"></audio>` : '<div class="muted">The full audio appears here once every piece has uploaded.</div>'}
+        ${['uploaded', 'transcribed', 'failed'].includes(r.status) ? `<div><button class="btn small" data-act="recretx" data-id="${r.id}">Make the full transcript again</button></div>` : ''}</div>`).join('') : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'}
+     </div>
+     <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
+       <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
+      <div class="tip">${tx.length ? esc(srcLabel[curSrc] || '') + '. Click a line to hear it.' : 'No text yet.'}${aside.length ? ` ${aside.length} line${aside.length > 1 ? 's' : ''} set aside as background (TV, radio, other rooms): kept in the record, left out of coaching and AI training. <button class="btn small" data-act="recbg">${RECS.showBg ? 'Hide them' : 'Show them'}</button>` : ''}</div>
+      <div class="msgs" style="max-height:420px;overflow:auto">${shown.map(l => { const bg = l.relevance && l.relevance !== 'conversation';
+        return `<div class="tx ${l.speaker === 'employee' ? 'me' : 'ho'}${bg ? ' bg' : ''}" data-act="recseek" data-ms="${l.start_ms}" style="cursor:pointer"><span class="sp mono">${fmtMs(l.start_ms)} ${spk(l.speaker)}${l.tone ? ` <span class="tone">${esc(l.tone)}</span>` : ''}${bg ? ` <span class="tone">${esc(why(l))}</span>` : ''}</span><span>${esc(l.text)}</span>${RECS.showBg && l.id && l.speaker !== 'employee' ? `<button class="btn small" data-act="recrel" data-id="${l.id}" data-v="${bg ? 'conversation' : 'background'}">${bg ? 'Part of the visit' : 'Not part of the visit'}</button>` : ''}</div>` }).join('')}</div></div>
+     <div class="card" style="display:grid;gap:8px"><h3>Recording consent</h3>${consent}</div>
+     <div class="card" style="display:grid;gap:8px"><h3>Scores</h3>${scores}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label class="lbl" style="max-width:120px"><span>Your score (0-100)</span><input class="input" id="recScore" type="number" min="0" max="100"></label><button class="btn" data-act="recscore">Save score</button></div></div>
+     <div class="card" style="display:grid;gap:8px"><h3>Process steps</h3>${steps || '<div class="muted">None recorded.</div>'}</div>
+     <div class="card" style="display:grid;gap:8px"><h3>Checklist and readings</h3>${chk || '<div class="muted">None recorded.</div>'}</div>
+     <div class="card" style="display:grid;gap:8px"><h3>Coach and leader</h3>${coach || '<div class="muted">No coach activity.</div>'}</div>
+     <div class="card" style="display:grid;gap:8px"><h3>Notes</h3>${notes || '<div class="muted">No notes yet.</div>'}
+      <textarea class="input" id="recNote" rows="3" placeholder="Coaching note for this visit"></textarea><div><button class="btn" data-act="recnote">Save note</button></div></div>
+    </div>`;
+}
+
+/* ---------- Team ---------- */
+async function loadTeam(quiet) {
+  const db = Backend.db();
+  const [t, m] = await Promise.all([db.from('teams').select('*').order('name'), db.from('members').select('*').order('full_name')]);
+  RECS.team = { teams: t.data || [], members: m.data || [], err: (t.error || m.error || {}).message || '' };
+  if (!quiet && V.view === 'team') renderTeam();
+}
+function renderTeam() {
+  if (!signedIn()) { $('#app').innerHTML = notLive('Team'); return }
+  if (!RECS.team) { $('#app').innerHTML = '<div class="card">Loading…</div>'; loadTeam(); return }
+  const me = Backend.me(), T = RECS.team;
+  const admin = ['admin', 'manager'].includes(me.role);
+  const roles = admin ? ['tech', 'sales', 'csr', 'agent', 'lead', 'manager', 'admin', 'analyst'] : ['tech', 'sales', 'csr', 'agent'];
+  const teams = admin ? T.teams : T.teams.filter(t => t.id === me.team_id);
+  const byTeam = id => T.members.filter(m => (m.team_id || '') === (id || ''));
+  const row = m => `<tr><td>${esc(m.full_name)}${m.id === me.id ? ' (you)' : ''}</td><td>${esc(m.email)}</td><td>${esc((ROLES[m.role] || {}).name || m.role)}</td><td>${m.user_id ? '<span class="pill pass">Signed in</span>' : '<span class="pill plain">Not yet</span>'}</td>
+    <td>${m.id !== me.id && (admin || ['tech', 'sales', 'csr', 'agent'].includes(m.role)) ? `<button class="btn small ${m.active ? '' : 'primary'}" data-act="teamtoggle" data-id="${m.id}">${m.active ? 'Switch off' : 'Switch on'}</button>` : ''}</td></tr>`;
+  $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc(me.tenant && me.tenant.name || '')}</span><h2 style="font-size:28px">Team</h2></div></div>
+    ${T.err ? `<div class="cue warn">${esc(T.err)}</div>` : ''}
+    <div class="ins">
+    ${teams.map(t => `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>${esc(t.name)}</h3><span class="pill plain mono" title="Live link code for this pod's phones and console">Pod code ${esc(t.pod_code)}</span></div>
+      <table class="rtable"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Sign-in</th><th></th></tr></thead><tbody>${byTeam(t.id).map(row).join('') || '<tr><td colspan="5" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`).join('')}
+    ${admin && byTeam(null).length ? `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><h3>Not in a pod</h3><table class="rtable"><tbody>${byTeam(null).map(row).join('')}</tbody></table></div>` : ''}
+    <div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Add a person</h3>
+     <div class="tip">They install the field app (or open the console), enter this email, and sign in with the 6-digit code we email them. Their name, role and pod come from here.</div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+      <label class="lbl"><span>Full name</span><input class="input" id="tmName"></label>
+      <label class="lbl"><span>Work email</span><input class="input" id="tmEmail" type="email"></label>
+      <label class="lbl"><span>Role</span><select class="input" id="tmRole">${roles.map(r => `<option value="${r}">${esc(ROLES[r].name)}</option>`).join('')}</select></label>
+      <label class="lbl"><span>Pod</span><select class="input" id="tmTeam">${teams.map(t => `<option value="${t.id}" ${t.id === me.team_id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}${admin ? '<option value="">No pod</option>' : ''}</select></label>
+      <button class="btn primary" data-act="teamadd">Add</button></div></div>
+    </div>`;
+}
+
+/* ---------- actions ---------- */
+Object.assign(ACT, {
+  csisend: async () => { CSI.email = ($('#csiEmail').value || '').trim(); CSI.busy = true; CSI.err = ''; renderSignIn(); try { await Backend.sendCode(CSI.email); CSI.sent = true } catch (e) { CSI.err = e.message } CSI.busy = false; renderSignIn() },
+  csiverify: async () => { CSI.busy = true; CSI.err = ''; const c = ($('#csiCode').value || '').trim(); renderSignIn(); try { await Backend.verifyCode(CSI.email, c); consoleMember(); CSI.sent = false; render() } catch (e) { CSI.err = e.message } CSI.busy = false; if (!signedIn()) renderSignIn() },
+  csireset: () => { CSI.sent = false; CSI.err = ''; renderSignIn() },
+  csidemo: () => { Services.store.set('whcoach_console_demo', true); render() },
+  csignin: () => { Services.store.set('whcoach_console_demo', false); render() },
+  csignout: async () => { await Backend.signOut(); Services.store.set('whcoach_console_demo', false); RECS.list = null; RECS.team = null; render() },
+  recreload: () => { RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
+  recopen: a => openVisit(a.dataset.id),
+  recback: () => { RECS.sel = null; RECS.bundle = null; renderVisits() },
+  recbg: () => { RECS.showBg = !RECS.showBg; renderVisit() },
+  recrel: async a => { const { error } = await Backend.db().rpc('set_segment_relevance', { p_id: +a.dataset.id, p_relevance: a.dataset.v }); if (error) return toast(error.message); toast(a.dataset.v === 'conversation' ? 'Moved back into the conversation' : 'Set aside as background'); reloadTranscript(RECS.src) },
+  recseek: a => { const au = document.querySelector('audio'); if (au) { au.currentTime = (+a.dataset.ms || 0) / 1000; au.play().catch(() => { }) } },
+  recretx: async a => { const r = await Backend.db().functions.invoke('recording?action=retranscribe', { body: { recording_id: a.dataset.id } }); toast(r.error ? 'Could not start: ' + (r.error.message || r.error) : 'Making the transcript again. Refresh in a minute.') },
+  recnote: async () => { const t = ($('#recNote').value || '').trim(); if (!t) return; const { error } = await Backend.db().from('notes').insert({ interaction_id: RECS.sel, member_id: Backend.me().id, about_member_id: RECS.bundle.employee && RECS.bundle.employee.id, kind: 'coaching', text: t }); if (error) return toast(error.message); toast('Note saved'); openVisit(RECS.sel) },
+  recscore: async () => { const v = +($('#recScore').value); if (!(v >= 0 && v <= 100)) return toast('Enter 0 to 100'); const { error } = await Backend.db().from('scores').upsert({ interaction_id: RECS.sel, member_id: RECS.bundle.employee && RECS.bundle.employee.id, scorecard: 'leader', total: v, max: 100, scored_by: 'leader' }, { onConflict: 'interaction_id,scorecard,scored_by' }); if (error) return toast(error.message); toast('Score saved'); openVisit(RECS.sel) },
+  recjson: () => Services.download('visit-' + RECS.sel + '.json', JSON.stringify(RECS.bundle, null, 2)),
+  teamadd: async () => {
+    const row = { full_name: ($('#tmName').value || '').trim(), email: ($('#tmEmail').value || '').trim().toLowerCase(), role: $('#tmRole').value, team_id: $('#tmTeam').value || null };
+    if (!row.full_name || !/.+@.+\..+/.test(row.email)) return toast('Enter a name and a work email');
+    const { error } = await Backend.db().from('members').insert(row);
+    if (error) return toast(/duplicate/.test(error.message) ? 'That email is already on the team list' : error.message);
+    toast(row.full_name + ' added. They can sign in now.'); loadTeam();
+  },
+  teamtoggle: async a => { const m = RECS.team.members.find(x => x.id === a.dataset.id); const { error } = await Backend.db().from('members').update({ active: !m.active }).eq('id', m.id); if (error) return toast(error.message); loadTeam() }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'recMember') { RECS.member = e.target.value; RECS.list = null; renderVisits() }
+  if (e.target.id === 'recSrc') reloadTranscript(e.target.value);
+});
+
+/* After sign-in: the pod's live link code comes from the database, so phones and console match. */
+function consoleMember() {
+  const m = Backend.me(); if (!m) return;
+  if (m.team && m.team.pod_code && Relay.normalize(Relay.code()) !== Relay.normalize(m.team.pod_code)) { Relay.setCode(m.team.pod_code); if (window.LINK && LINK.start) LINK.start() }
+  if (m.tenant) Services.store.set('whcoach_tenant', Object.assign({}, TENANT_DEMO, { id: m.tenant.id, name: m.tenant.name }));
+  const b = document.querySelector('.brand span'); if (b) b.textContent = '· leader console · ' + (m.tenant ? m.tenant.name : '');
+  const f = document.querySelector('.mockflag'); if (f) { f.textContent = 'Signed in: ' + m.full_name; f.title = 'Visits and Team use the real database. Dashboards still show sample data.' }
+}
+// keep the open list fresh while visits come in
+setInterval(() => { if (V.view === 'visits' && signedIn() && !RECS.sel && document.visibilityState === 'visible') loadVisits().then(() => { if (V.view === 'visits' && !RECS.sel) renderVisits() }) }, 30000);
+
+function accountHTML() {
+  if (!window.Backend || !Backend.on) return '';
+  const m = Backend.me();
+  return `<div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Account</h3>${m ? `<div class="tip">Signed in as <b>${esc(m.full_name)}</b> (${esc(m.email)}) · ${esc((ROLES[m.role] || {}).name || m.role)} · ${esc(m.team && m.team.name || 'all pods')} · ${esc(m.tenant && m.tenant.name || '')}</div><div><button class="btn" data-act="csignout">Sign out</button></div>` : '<div class="tip">Looking at the demo. Sign in to see your pod\'s real visits and team.</div><div><button class="btn primary" data-act="csignin">Sign in</button></div>'}</div>`;
+}

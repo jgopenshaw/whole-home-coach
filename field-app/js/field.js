@@ -1,0 +1,245 @@
+/* ---------------- field app ---------------- */
+function renderField(){
+  persistVisit();
+  if(V.view!=="visit"){if(F.screen==='step')playStep();return;}
+  const body=$('.ph-body'),msgs=$('.msgs');const st=body?body.scrollTop:0;const ms=msgs?msgs.scrollTop:0;
+  const keepScroll=renderField._keep;renderField._keep=false;
+  if(F.screen==='step')playStep();
+  keepFocus(()=>{
+  $('#phone').innerHTML=phoneHTML();
+  const nb=$('.ph-body');if(nb&&keepScroll)nb.scrollTop=st;
+  const nm=$('.msgs');if(nm)nm.scrollTop=nm.scrollHeight;
+  });
+}
+function statusBar(){return ''}
+const J=()=>F.job||Services.jobs.byId();
+function phoneHTML(){
+  let inner='';
+  if(F.screen==='brief')inner=briefHTML();
+  else if(F.screen==='step')inner=stepHTML();
+  else inner=syncHTML();
+  const coach=F.screen==='step'?`<button class="coachbtn" data-act="coach">Live coach${F.unread?`<span class="badge">${F.unread}</span>`:''}</button>`+(F.coachOpen?coachHTML():''):'';
+  return statusBar()+inner+coach+(F.present?presentHTML():'');
+}
+function briefHTML(){
+  const j=J();
+  return `<div class="ph-head"><div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Back to today">‹</button><span class="eyebrow" style="flex:1">Today · ${esc(j.time)} appointment</span></div><div class="ph-head-row"><h2>${esc(j.home)}</h2><span class="pill ${/Hot/.test(j.heat)?'fail':/Cold/.test(j.heat)?'plain':'warn'}">${esc(j.heat)}</span></div></div>
+  <div class="ph-body"><div class="brief">
+    <dl class="kv"><dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd><dt>Address</dt><dd>${esc(j.address)}</dd><dt>Booked for</dt><dd>${esc(j.booked)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Job</dt><dd class="mono">${esc(j.id.toUpperCase())} (mock)</dd></dl>
+    <div class="leadnote"><div class="who"><span class="avatar">MR</span><div><b>${LEAD}</b> <span class="muted">· your sales lead · booked this call</span></div></div>
+      <div style="font-size:14px">"${esc(j.leadNote)}"</div></div>
+    ${listenNote()}
+    ${VS.consentHTML()}
+    <div class="banner ai"><span>◆</span><span>Coach listens to the conversation, follows every step, and answers in your earbud and on screen. It answers right away when it is sure, and sends anything about discounts, safety or financing to ${LEAD}.</span></div>
+  </div></div>
+  <div class="ph-foot"><button class="btn primary" data-act="start" style="padding:12px" ${VS.live()&&!F.consent?'disabled':''}>${F.consent==='yes'&&listenMode()!=='type'?(VS.live()?'Start visit and recording':'Start visit and listening'):F.consent?'Start visit':'Ask for consent first'}</button></div>`;
+}
+function stepHTML(){
+  const vs=visibleSteps();if(F.idx>=vs.length)F.idx=vs.length-1;
+  const s=vs[F.idx];const stt=stepStatus(s);
+  const prog=vs.map((x,i)=>`<i class="${i<F.idx||stepStatus(x).done?'done':''} ${i===F.idx?'cur':''}"></i>`).join('');
+  const checks=s.fields.filter(f=>f.type==='check');
+  const done=checks.filter(isAnswered).length;
+  let special='';
+  if(s.special==='findings')special=findingsHTML();
+  if(s.special==='proposal')special=proposalHTML();
+  if(s.special==='hh'&&window.HH)special=HH.stepHTML(s);
+  const hidden=P.steps.filter(x=>x.cond&&x.cond.length&&!vs.includes(x));
+  return `<div class="ph-head">
+    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx+1} of ${vs.length}${checks.length?` · ${done}/${checks.length} checked`:''}</span><button class="demo" data-act="demofill">Fill demo values</button></div>
+    <div class="ph-head-row"><h2>${esc(s.title)}</h2></div>
+    <div class="prog">${prog}</div></div>
+  ${recBarHTML()}
+  <div class="ph-body">
+    ${recPanelHTML()}${guideHTML()}${cueHTML()}
+    ${F.flags.safety?`<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>`:''}
+    <div class="goal"><b>Goal of this step${s.time?` · ${esc(s.time)}`:''}</b>${esc(s.goal)}</div>
+    ${s.coach?`<div class="coachtip"><b>Coach tip.</b> ${esc(s.coach)}</div>`:''}
+    ${s.id==='s_equip'&&F.data.f_systype?`<div class="banner pass">${hidden.length?`Skipping ${hidden.map(x=>esc(x.title)).join(', ')} for this system type.`:'All conditional steps apply to this system.'}</div>`:''}
+    ${special}
+    ${s.fields.map(fieldHTML).join('')}
+  </div>
+  <div class="ph-foot">
+    <button class="btn" data-act="back">${F.idx===0?'Brief':'Back'}</button>
+    <button class="btn primary" data-act="next">${F.idx===vs.length-1?'Finish visit':'Next'}${stt.missing?` <span style="opacity:.8;font-weight:500">(${stt.missing} required left)</span>`:''}</button>
+  </div>`;
+}
+function photosHTML(f,v){
+  const arr=Array.isArray(v)?v:[];
+  return `<div class="photos">${arr.map(p=>`<div class="thumb">${p.src?`<img src="${p.src}" alt="">`:esc(p.name)}</div>`).join('')}
+    <button class="addphoto" data-act="mockphoto" data-fid="${f.id}">+ Photo</button>
+    <label class="addphoto" style="cursor:pointer" for="file-${f.id}">Upload</label><input class="filehide" type="file" accept="image/*" id="file-${f.id}" data-file="${f.id}"></div>`;
+}
+function fieldHTML(f){
+  const v=F.data[f.id];const star=f.required?'<span class="star" title="Required">*</span>':'';
+  const help=f.help?`<div class="q-help">${esc(f.help)}</div>`:'';
+  if(f.type==='check'){
+    const d=v||{};const oor=f.unit&&outOfRange(f,d.v);
+    const rng=f.unit?(f.min!=null&&f.max!=null&&f.min>0?`${f.min} to ${f.max} ${f.unit}`:f.max!=null?`max ${f.max} ${f.unit}`:f.min!=null?`min ${f.min} ${f.unit}`:''):'';
+    return `<div class="q ${d.r==='fail'?'failed':d.r==='pass'?'passed':''}">
+      <div class="q-label"><span>${esc(f.label)} ${star}</span>${d.r==='fail'?'<span class="pill fail">Finding</span>':''}</div>${help}
+      ${f.unit?`<div class="reading"><input class="input" inputmode="decimal" id="cv-${f.id}" data-cv="${f.id}" value="${d.v??''}" placeholder="Reading"><span class="mono">${esc(f.unit)}</span><span class="range">${rng?'Pass '+rng:''}${oor?' · <b style="color:var(--fail)">out of range</b>':''}</span></div>`:''}
+      <div class="seg"><button data-act="chk" data-fid="${f.id}" data-r="pass" class="${d.r==='pass'?'on-pass':''}">Pass</button><button data-act="chk" data-fid="${f.id}" data-r="fail" class="${d.r==='fail'?'on-fail':''}">Fail</button><button data-act="chk" data-fid="${f.id}" data-r="na" class="${d.r==='na'?'on-na':''}">N/A</button></div>
+      ${d.r==='fail'||d.r==='na'?`<input class="input" id="cn-${f.id}" data-cn="${f.id}" value="${esc(d.note||'')}" placeholder="${d.r==='fail'?'What did you find?':'Why not applicable?'}">`:''}
+      ${d.r==='fail'?photosHTML({id:f.id+'__ph'},F.data[f.id+'__ph']):''}
+    </div>`;
+  }
+  let ctl='';
+  if(f.type==='task')return `<button class="q task ${v==='done'?'passed':''}" data-act="task" data-fid="${f.id}" aria-pressed="${v==='done'}"><span class="tbox">${v==='done'?'✓':''}</span><span><span class="q-label" style="margin:0"><span>${esc(f.label)} ${star}</span></span>${help}</span></button>`;
+  if(f.type==='text')ctl=`<input class="input" id="fv-${f.id}" data-fv="${f.id}" value="${esc(v||'')}">`;
+  if(f.type==='longtext')ctl=`<textarea class="textarea" id="fv-${f.id}" data-fv="${f.id}" rows="3">${esc(v||'')}</textarea>`;
+  if(f.type==='reading')ctl=`<div class="reading"><input class="input" inputmode="decimal" id="fv-${f.id}" data-fv="${f.id}" value="${esc(v??'')}"><span class="mono">${esc(f.unit||'')}</span></div>`;
+  if(f.type==='pick')ctl=`<div class="chips">${(f.options||[]).map(o=>`<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v===o?'on':''}">${esc(o)}</button>`).join('')}</div>`;
+  if(f.type==='multi')ctl=`<div class="chips">${(f.options||[]).map(o=>`<button data-act="multi" data-fid="${f.id}" data-o="${esc(o)}" class="${Array.isArray(v)&&v.includes(o)?'on':''}">${esc(o)}</button>`).join('')}</div>`;
+  if(f.type==='photo')ctl=photosHTML(f,v);
+  return `<div class="q"><div class="q-label"><span>${esc(f.label)} ${star}</span></div>${help}${ctl}</div>`;
+}
+function findingsHTML(){
+  const ch=allChecks();const p=ch.filter(x=>x.d&&x.d.r==='pass').length;const fs=findings().sort((a,b)=>CATORDER[a.rec.cat]-CATORDER[b.rec.cat]);
+  return `${prioReminder('review')}<div class="secthead"><span>What we found</span><button class="btn small ghost" data-act="present">Show homeowner view</button></div>
+  <div class="scorebig"><div style="background:var(--pass-soft);color:var(--pass)"><b>${p}</b>passed</div><div style="background:var(--fail-soft);color:var(--fail)"><b>${fs.length}</b>need attention</div><div style="background:var(--surface-2);color:var(--muted)"><b>${ch.length-p-fs.length}</b>N/A or open</div></div>
+  ${fs.length?fs.map(x=>`<div class="q failed"><div class="q-label"><span>${esc(x.f.label)}</span><span class="pill ${x.rec.cat==='safety'?'fail':x.rec.cat==='repair'?'warn':'info'}">${CATLABEL[x.rec.cat]}</span></div>
+    <div class="q-help">${esc(x.d.note||x.f.help)}${x.d.v!=null&&x.d.v!==''?` · <span class="mono">${esc(x.d.v)} ${esc(x.f.unit||'')}</span>`:''}</div></div>`).join(''):'<div class="empty">No failed checks yet. Use "Fill demo values" on the test steps to see findings.</div>'}`;
+}
+function tierHTML(t,inPresent){
+  const sel=F.chosen===t.key;
+  return `<div class="tier ${sel?'sel':''}">
+    <div class="tier-head"><h3>${esc(t.name)}</h3>${t.tag?`<span class="pill info">${t.tag}</span>`:''}</div>
+    <div class="q-help" style="margin:0">${esc(t.sub)}</div>
+    ${(()=>{const pr=priorities();const sp=speaksTo(t).filter(k=>pr.some(p=>p.key===k)).sort((a,b)=>pr.findIndex(p=>p.key===a)-pr.findIndex(p=>p.key===b));return sp.length?`<div class="speaks"><span>Speaks to what they said:</span>${sp.map(k=>`<span class="pill warn">${esc(TOPICS[k].short)}</span>`).join('')}</div>`:''})()}
+    <div class="lines">${t.lines.map(l=>`<div><span>${esc(l.name)}</span><span class="mono">${l.price===0?'Included':money(l.price)}</span></div>`).join('')}
+    ${t.adj.map(a=>`<div class="neg"><span>${esc(a.name)}${a.lead?` <span class="pill pass">${LEAD} approved</span>`:''}</span><span class="mono">−${money(-a.amt)}</span></div>`).join('')}</div>
+    <div class="tier-head"><span class="price">${money(t.total)}</span>${t.monthly?`<span class="muted" style="font-size:12.5px;text-align:right">${t.monthly}</span>`:''}</div>
+    <button class="btn ${sel?'primary':''}" data-act="choose" data-k="${t.key}">${sel?'Chosen':'Choose this option'}</button>
+  </div>`;
+}
+function proposalHTML(){
+  const pr=proposal();
+  if(!pr.fs.length)return `<div class="empty">No findings yet, so there is nothing to price. Use "Fill demo values" on the test steps, then come back.</div>`;
+  return `<div class="secthead"><span>Options for the ${esc(J().home.replace(/ residence$/,''))} home</span><button class="btn small ghost" data-act="present">Present full screen</button></div>
+    ${prioReminder('present')}
+    <div class="banner ai"><span>◆</span><span>Built from ${pr.fs.length} failed checks. Prices come from the price book (mock).</span></div>
+    ${pr.tiers.map(t=>tierHTML(t)).join('')}`;
+}
+function presentHTML(){
+  const pr=proposal();const ch=allChecks();const p=ch.filter(x=>x.d&&x.d.r==='pass').length;
+  return `<div class="present">${statusBar()}<div class="ph-head"><div class="ph-head-row"><h2>Your system check</h2><button class="iconbtn" data-act="present" aria-label="Close">✕</button></div><span class="muted" style="font-size:13px">${esc(J().home.replace(/ residence$/,''))} home · ${esc(F.data.f_systype||'System')} · ${F.data.f_age?esc(F.data.f_age)+' years old':''}</span></div>
+   <div class="ph-body">
+    <div class="scorebig"><div style="background:var(--pass-soft);color:var(--pass)"><b>${p}</b>points passed</div><div style="background:var(--fail-soft);color:var(--fail)"><b>${pr.fs.length}</b>need attention</div></div>
+    ${['safety','repair','efficiency'].map(c=>{const xs=pr.fs.filter(x=>x.rec.cat===c);return xs.length?`<div class="secthead"><span>${CATLABEL[c]}</span></div>`+xs.map(x=>`<div class="q"><div style="display:flex;gap:10px;align-items:center">${(()=>{const ph=(F.data[x.f.id+'__ph']||[])[0];return `<div class="thumb">${ph&&ph.src?`<img src="${ph.src}" alt="">`:'photo'}</div>`})()}<div><b>${esc(x.f.label)}</b><div class="q-help" style="margin:0">${esc(x.d.note||x.f.help)}</div></div></div></div>`).join(''):''}).join('')}
+    <div class="secthead"><span>Your options</span></div>
+    ${pr.tiers.map(t=>tierHTML(t,true)).join('')}
+   </div></div>`;
+}
+function coachHTML(){
+  const sc=scriptsFor();
+  const msgs=F.coach.map(m=>{
+    if(m.from==='me')return `<div class="msg me"><div class="bubble">${esc(m.text)}</div></div>`;
+    if(m.from==='sys')return `<div class="msg sys"><div class="bubble">${m.safety?'<b style="color:var(--fail)">Safety · </b>':'↑ '}${esc(m.text)}</div></div>`;
+    if(m.from==='lead')return `<div class="msg lead"><div class="who"><span class="avatar">MR</span><b>${LEAD}</b><span class="pill info">Sales lead</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span>Saved as a training example</span></div></div>`;
+    return `<div class="msg ai"><div class="who"><span class="avatar ai">AI</span><b>Coach</b><span class="muted" style="font-size:12px">in ${LEAD}'s style</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span class="pill ai">${m.conf}% confident</span><span>Source: ${esc(m.src)}</span></div></div>`;
+  }).join('');
+  return `<div class="scrim" data-act="coach"></div><div class="sheet" role="dialog" aria-label="Coach">
+   <div class="sheet-head"><span class="avatar ai">AI</span><h3>Live coach</h3><span class="pill plain">${LEAD} watching</span><button class="iconbtn" data-act="coach" aria-label="Close coach">✕</button></div>
+   <div class="sheettabs"><button data-act="stab" data-t="live" aria-pressed="${F.sheetTab!=='ask'}">Conversation</button><button data-act="stab" data-t="ask" aria-pressed="${F.sheetTab==='ask'}">Ask Coach · ${LEAD}</button></div>
+   ${F.sheetTab!=='ask'?transcriptHTML():`<div class="msgs">${msgs||`<div class="empty">Ask anything about this step. Tap a suggestion below to see how Coach answers, and how it hands off to ${LEAD} when it should.</div>`}
+   ${F.typing?`<div class="typing">${F.typing==='ai'?'Coach is drafting…':LEAD+' is typing…'}</div>`:''}</div>
+   <div class="suggest">${sc.map((x,i)=>`<button data-act="suggest" data-i="${i}" title="${esc(x.q)}">${esc(x.q)}</button>`).join('')}${SCRIPTS.present!==sc?`<button data-act="suggestk" data-k="present">${esc(SCRIPTS.present[0].q)}</button>`:''}</div>
+   <form class="compose" id="composeForm"><input class="input" id="coachIn" value="${esc(F.draft)}" placeholder="Ask Coach or ${LEAD}…" autocomplete="off"><button class="btn primary">Send</button></form>`}
+  </div>`;
+}
+function salesSyncItems(){
+  const vs=visibleSteps();const tasks=vs.flatMap(s=>s.fields.filter(f=>f.type==='task'));const done=tasks.filter(isAnswered).length;const d=F.data;
+  const photos=Object.keys(d).filter(k=>Array.isArray(d[k])&&d[k][0]&&d[k][0].name).reduce((t,k)=>t+d[k].length,0);
+  return [
+    {t:'Sales checklist',d:`${done} of ${tasks.length} items done, saved to ${ST_SALES}`},
+    {t:'Pain points and priorities',d:(d.f_pains||[]).join(', ')||'None tagged'},
+    {t:'Option and financing',d:`${d.f_option||'No option recorded'} · ${d.f_fin||'financing not recorded'}`},
+    {t:'Objections',d:(d.f_obj||[]).join(', ')||'None recorded'},
+    {t:'Install handoff',d:d.f_install?`Install ${d.f_install}${d.f_handoff?' · handoff note written':''}`:d.f_handoff?'Handoff note written':'No install date'},
+    {t:'Photos and follow-up',d:`${photos} attachments${d.f_fu?` · follow-up ${d.f_fu}`:''}`}
+  ];
+}
+function salesSummary(){
+  const d=F.data;const sc=salesScore(F,Object.values(F.fired||{}),null);
+  return `Pain points: ${((d.f_pains||[]).join(', ')||'none tagged').toLowerCase()}. Agreed to solve: ${d.f_agreed||'not recorded'}. Leaned toward: ${d.f_option||'undecided'}${d.f_fin?' ('+d.f_fin.toLowerCase()+')':''}. Objections: ${((d.f_obj||[]).join(', ')||'none recorded').toLowerCase()}. Outcome: ${String(d.f_outcome||'not recorded').toLowerCase()}${d.f_install?', install '+d.f_install:''}. Call score ${sc.total}/100 (${sc.tier.name.toLowerCase()}).`;
+}
+function syncHTML(){
+  if(isConv(trackOf(P)))return salesSyncHTML();
+  const pr=proposal();const ch=allChecks();const tested=ch.filter(x=>x.d&&x.d.r);const tier=pr.tiers.find(t=>t.key===F.chosen)||pr.tiers[0];
+  const outcome=F.data.f_outcome||'Not recorded';const sold=outcome==='Sold today';
+  const photos=Object.keys(F.data).filter(k=>Array.isArray(F.data[k])&&F.data[k][0]&&F.data[k][0].name).reduce((t,k)=>t+F.data[k].length,0);
+  const items=syncItems(pr,tested,tier,sold,photos);
+  const s=F.sync;
+  return `<div class="ph-head"><span class="eyebrow">Visit complete</span><div class="ph-head-row"><h2>Wrap-up and sync</h2><span class="pill ${sold?'pass':'warn'}">${esc(outcome)}</span></div></div>
+  <div class="ph-body">
+    <div class="q"><div class="q-label"><span>Send to ServiceTitan</span><span class="pill plain">${Services.mode==='mock'?'Simulated':'Live'}</span></div>
+    <div class="stlist">${items.map((it,i)=>`<div class="stitem"><span class="tick ${s&&s.done>i?'done':s&&s.done===i?'busy':''}">${s&&s.done>i?'✓':''}</span><div><b style="font-weight:600">${esc(it.t)}</b><small>${esc(it.d)}</small></div></div>`).join('')}</div>
+    <button class="btn primary" data-act="sync" ${s?'disabled':''}>${s?(s.done>=items.length?'Synced to ServiceTitan':'Syncing…'):'Sync now'}</button></div>
+    <div class="q"><div class="q-label"><span>Follow-up</span></div>
+      <dl class="kv"><dt>When</dt><dd>${esc(F.data.f_fu||'Not set')}</dd><dt>Owner</dt><dd>${sold?'Install coordinator':LEAD}</dd><dt>Why</dt><dd>${esc(F.data.f_fnotes||(sold?'Confirm install date':'Close open option'))}</dd></dl></div>
+    <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
+      <div style="font-size:14px">${esc(summaryText(pr,tested,tier,outcome))}</div></div>
+    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn" data-act="restart">Done: back to today's jobs</button>
+  </div>`;
+}
+function salesSyncHTML(){
+  const sales=trackOf(P)==='sales';const items=sales?salesSyncItems():convSyncItems();const s=F.sync;const outcome=F.data.f_outcome||'Not recorded';const sold=outcome==='Sold today';
+  return `<div class="ph-head"><span class="eyebrow">Visit complete</span><div class="ph-head-row"><h2>Wrap-up and sync</h2><span class="pill ${sold?'pass':'warn'}">${esc(outcome)}</span></div></div>
+  <div class="ph-body">
+    <div class="q"><div class="q-label"><span>Send to ServiceTitan</span><span class="pill plain">${Services.mode==='mock'?'Simulated':'Live'}</span></div>
+    <div class="stlist">${items.map((it,i)=>`<div class="stitem"><span class="tick ${s&&s.done>i?'done':s&&s.done===i?'busy':''}">${s&&s.done>i?'✓':''}</span><div><b style="font-weight:600">${esc(it.t)}</b><small>${esc(it.d)}</small></div></div>`).join('')}</div>
+    <button class="btn primary" data-act="sync" ${s?'disabled':''}>${s?(s.done>=items.length?'Synced to ServiceTitan':'Syncing…'):'Sync now'}</button></div>
+    <div class="q"><div class="q-label"><span>Next step</span></div>
+      <dl class="kv"><dt>${sold?'Install':'Follow-up'}</dt><dd>${esc((sold?F.data.f_install:F.data.f_fu)||'Not set')}</dd><dt>Owner</dt><dd>${sold?'Install coordinator':LEAD}</dd></dl></div>
+    <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
+      <div style="font-size:14px">${esc(sales?salesSummary():convSummary())}</div></div>
+    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn" data-act="restart">Done: back to today's jobs</button>
+  </div>`;
+}
+function syncItems(pr,tested,tier,sold,photos){
+  return [
+    {t:'Tune-up test results',d:`${tested.length} items to ${ST_TEST}: ${tested.filter(x=>x.d.r==='pass').length} pass, ${tested.filter(x=>x.d.r==='fail').length} fail, ${tested.filter(x=>x.d.r==='na').length} N/A, ${tested.filter(x=>x.d.v!=null&&x.d.v!=='').length} readings with units`},
+    {t:'Equipment record',d:`${F.data.f_systype||'Type not set'} · ${F.data.f_model||'model not set'} · ${F.data.f_age?F.data.f_age+' yrs':'age not set'}`},
+    {t:'Estimates',d:`${pr.tiers.length} options created${sold?`, "${tier.name}" marked sold at ${money(tier.total)}`:''}`},
+    {t:'Photos and signature',d:`${photos} attachments on the job`},
+    {t:'Job summary and tags',d:`Concern, priorities, objections and ${pr.fs.length} finding tags`},
+    {t:'Follow-up task',d:F.data.f_fu?`Due ${F.data.f_fu}`:'No date set'}
+  ];
+}
+function summaryText(pr,tested,tier,outcome){
+  const saf=pr.fs.filter(x=>x.rec.cat==='safety').map(x=>x.f.label);
+  return `${tested.length} points tested, ${pr.fs.length} findings${saf.length?` (safety: ${saf.join(', ')})`:''}. Homeowner cares most about ${String(F.data.f_priority||'not recorded').toLowerCase()}. Objections: ${(F.data.f_obj||['none recorded']).join(', ').toLowerCase()}. Chose "${tier.name}" at ${money(tier.total)}. Outcome: ${outcome.toLowerCase()}.${F.leadDiscount?' Used your approved 10% sign-today discount.':''} System is ${F.data.f_age||'?'} years old; flag for replacement conversation at next visit.`;
+}
+function recordHTML(){
+  const vs=visibleSteps();const ch=allChecks();const tested=ch.filter(x=>x.d&&x.d.r);const fs=findings();
+  const stepsDone=vs.filter(s=>stepStatus(s).done).length;const missing=vs.slice(0,F.screen==='step'?F.idx:vs.length).reduce((t,s)=>t+stepStatus(s).missing,0);
+  const ai=F.coach.filter(m=>m.from==='ai').length,esc_=F.coach.filter(m=>m.from==='sys'&&m.esc).length;
+  const readings=ch.filter(x=>x.d&&x.d.v!=null&&x.d.v!=='');
+  const pr=proposal();const tier=pr.tiers.find(t=>t.key===F.chosen);
+  return `<div class="card"><div class="rec-top"><div><span class="eyebrow">Live appointment record</span><h2>Alvarez · tune-up</h2></div><span class="muted" style="font-size:13px">What ${LEAD} and ServiceTitan see as the tech works</span></div>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><b>${stepsDone}/${vs.length}</b><span>steps complete</span></div>
+      <div class="stat"><b>${tested.length}/${ch.length}</b><span>checks recorded</span></div>
+      <div class="stat"><b style="color:${fs.length?'var(--fail)':'inherit'}">${fs.length}</b><span>findings</span></div>
+      <div class="stat"><b>${ai}<span style="font-size:16px;color:var(--muted)"> / ${esc_}</span></b><span>AI answered / sent to lead</span></div>
+    </div>
+    ${missing?`<div class="banner fail" style="margin-top:12px">Process adherence: ${missing} required item${missing>1?'s':''} skipped on earlier steps. ${LEAD} sees this on his board.</div>`:''}
+    ${F.flags.safety?`<div class="banner fail" style="margin-top:12px"><b>Safety flag raised.</b>&nbsp;${LEAD} alerted.</div>`:''}
+  </div>
+  <div class="card"><h3>Test results for ServiceTitan</h3><div class="tip" style="margin-bottom:8px">Saved to the job as "${ST_TEST}" (field name is a placeholder until we map the company's ServiceTitan forms).</div>
+    ${tested.length?`<div class="tbl-wrap"><table><thead><tr><th>Item</th><th>Step</th><th>Result</th><th>Reading</th><th>Note</th></tr></thead><tbody>${tested.map(x=>`<tr><td>${esc(x.f.label)}</td><td class="muted">${esc(x.s.title)}</td><td><span class="pill ${x.d.r==='pass'?'pass':x.d.r==='fail'?'fail':'plain'}">${x.d.r==='na'?'N/A':x.d.r[0].toUpperCase()+x.d.r.slice(1)}</span></td><td class="num">${x.d.v!=null&&x.d.v!==''?esc(x.d.v)+' '+esc(x.f.unit||''):'—'}</td><td class="muted">${esc(x.d.note||'')}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Nothing recorded yet. Start the visit in the phone and tap Pass, Fail or N/A, or use "Fill demo values" on each step.</div>`}
+  </div>
+  <div class="card"><h3>Captured for follow-up</h3>
+    <dl class="kv" style="grid-template-columns:150px minmax(0,1fr);margin-top:8px">
+      <dt>Concern</dt><dd>${esc(F.data.f_concern||'—')}</dd>
+      <dt>System</dt><dd>${esc(F.data.f_systype||'—')}${F.data.f_age?` · ${esc(F.data.f_age)} yrs`:''}</dd>
+      <dt>Priority</dt><dd>${esc(F.data.f_priority||'—')}</dd>
+      <dt>Objections</dt><dd>${esc((F.data.f_obj||[]).join(', ')||'—')}</dd>
+      <dt>Option chosen</dt><dd>${pr.fs.length&&tier?`${esc(tier.name)} · ${money(tier.total)}`:'—'}</dd>
+      <dt>Outcome</dt><dd>${esc(F.data.f_outcome||'—')}</dd>
+      <dt>Follow-up</dt><dd>${esc(F.data.f_fu||'—')}</dd>
+    </dl></div>`;
+}

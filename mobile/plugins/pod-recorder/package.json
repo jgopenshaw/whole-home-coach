@@ -1,0 +1,11 @@
+{
+  "name": "@podcoach/pod-recorder",
+  "version": "0.6.0",
+  "description": "Records the whole conversation with the screen off (iOS background audio, Android foreground service), as AAC chunks that upload with retries",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "index.js",
+  "files": ["android/src/main/", "android/build.gradle", "ios/Sources", "Package.swift", "PodcoachPodRecorder.podspec", "index.js"],
+  "capacitor": { "ios": { "src": "ios" }, "android": { "src": "android" } },
+  "peerDependencies": { "@capacitor/core": "^9.0.0" }
+}
