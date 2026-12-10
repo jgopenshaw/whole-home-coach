@@ -62,7 +62,7 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: pod-coach-android-debug
+          name: whole-home-coach-android-debug
           path: mobile/android/app/build/outputs/apk/debug/*.apk
 
   ios:

@@ -73,18 +73,18 @@ jobs:
           else ./gradlew --no-daemon assembleDebug; APK=app/build/outputs/apk/debug/app-debug.apk; fi
           test -f "$APK"
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -3
-          cp "$APK" "$GITHUB_WORKSPACE/pod-coach-field.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/whole-home-coach-field.apk"
           echo "VNAME=$ANDROID_VERSION_NAME" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: pod-coach-field-apk
-          path: pod-coach-field.apk
+          name: whole-home-coach-field-apk
+          path: whole-home-coach-field.apk
       - name: Publish to the android-test release
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           MODE=demo; [ -n "$SB_URL" ] && MODE=live; [ "$BUILD" = debug ] && MODE="$MODE, debug-signed"
           gh release delete android-test --yes --cleanup-tag 2>/dev/null || true
-          gh release create android-test pod-coach-field.apk --prerelease --target "$GITHUB_SHA" \
+          gh release create android-test whole-home-coach-field.apk --prerelease --target "$GITHUB_SHA" \
             --title "Android test build $VNAME" \
-            --notes "Whole-Home Coach field app for Android, version $VNAME ($MODE mode). Install: open this page on the phone, tap pod-coach-field.apk, allow installs from this source, tap Install."
+            --notes "Whole-Home Coach field app for Android, version $VNAME ($MODE mode). Install: open this page on the phone, tap whole-home-coach-field.apk, allow installs from this source, tap Install."
