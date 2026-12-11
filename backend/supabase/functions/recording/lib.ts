@@ -157,3 +157,47 @@ export function base64ToBytes(s: string): Uint8Array | null {
   try { const bin = atob(s); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
   catch { return null; }
 }
+
+
+// ---------- sweep: what to do with recordings that are not finished ----------
+export type SweepRow = {
+  id: string; status: string; status_at: string; started_at: string; last_chunk_at: string | null;
+  chunks_expected: number | null; chunks_received: number; attempts: number; error: string | null;
+};
+export type SweepAction =
+  | { id: string; do: "finalize"; force: boolean; why: string }
+  | { id: string; do: "close"; why: string }            // the phone never sent "finish": transcribe what arrived
+  | { id: string; do: "no_audio"; why: string }         // opened, nothing ever arrived
+  | { id: string; do: "waiting"; why: string };         // pieces still missing: report, keep waiting
+
+export const SWEEP = { stuckProcessingMin: 20, retryFailedMin: 10, maxAttempts: 3, abandonedHours: 6, missingReportHours: 2 };
+
+/** Decide, for each unfinished recording, whether to retry, close or report it. Pure: tested in lib_test.ts. */
+export function sweepPlan(rows: SweepRow[], now = Date.now()): SweepAction[] {
+  const min = (t: string | null) => t ? (now - Date.parse(t)) / 60000 : Infinity;
+  const out: SweepAction[] = [];
+  for (const r of rows) {
+    const age = min(r.status_at);
+    const quiet = Math.min(min(r.last_chunk_at), min(r.started_at));   // minutes since the phone last sent anything
+    const tries = r.attempts || 0;
+    if (r.status === "processing" && age >= SWEEP.stuckProcessingMin) {
+      if (tries < SWEEP.maxAttempts) out.push({ id: r.id, do: "finalize", force: true, why: `stuck transcribing for ${Math.round(age)} min` });
+      continue;
+    }
+    if (r.status === "failed" && tries > 0 && tries < SWEEP.maxAttempts && age >= SWEEP.retryFailedMin && !/^No audio/.test(r.error || "")) {
+      out.push({ id: r.id, do: "finalize", force: true, why: "retry after failure: " + (r.error || "").slice(0, 80) });
+      continue;
+    }
+    if (r.status === "uploading" && r.chunks_expected != null) {
+      if (r.chunks_received >= r.chunks_expected && r.chunks_expected > 0) out.push({ id: r.id, do: "finalize", force: false, why: "all pieces in, never transcribed" });
+      else if (quiet >= SWEEP.missingReportHours * 60) out.push({ id: r.id, do: "waiting", why: `${r.chunks_expected - r.chunks_received} of ${r.chunks_expected} pieces still on the phone` });
+      continue;
+    }
+    if (r.status === "recording" && quiet >= SWEEP.abandonedHours * 60) {
+      out.push(r.chunks_received > 0
+        ? { id: r.id, do: "close", why: `no word from the phone for ${Math.round(quiet / 60)} h: transcribing the ${r.chunks_received} pieces that arrived` }
+        : { id: r.id, do: "no_audio", why: "recording opened but no audio ever arrived" });
+    }
+  }
+  return out;
+}

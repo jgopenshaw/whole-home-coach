@@ -34,6 +34,8 @@ jobs:
           grep -q "ALL RLS TESTS PASSED" rls.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/learning_test.sql | tee learning.out
           grep -q "ALL LEARNING TESTS PASSED" learning.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/sweep_test.sql | tee sweep.out
+          grep -q "ALL SWEEP TESTS PASSED" sweep.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
