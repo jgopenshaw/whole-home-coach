@@ -199,8 +199,14 @@ function consoleMember() {
 // keep the open list fresh while visits come in
 setInterval(() => { if (V.view === 'visits' && signedIn() && !RECS.sel && document.visibilityState === 'visible') loadVisits().then(() => { if (V.view === 'visits' && !RECS.sel) renderVisits() }) }, 30000);
 
+function consoleSaveHTML() {
+  const s = Backend.status(), L = Backend.notSaved();
+  return `<div class="tip">${s.waiting ? s.waiting + ' change' + (s.waiting > 1 ? 's' : '') + ' waiting to send' + (s.error ? ' (' + esc(s.error.slice(0, 90)) + ')' : '') : 'Everything saved'}</div>` +
+    (s.storageFull ? `<div class="banner fail" role="alert">${esc(s.storageError)}</div>` : '') +
+    (L.length ? `<div id="notSaved"><b>Not saved (${L.length})</b><div class="tip">The database would not take these. They are kept on this computer.</div>${L.slice(-8).map(x => `<div class="tip">${esc(x.what)}: ${esc(x.error)}</div>`).join('')}<button class="btn small primary" data-act="cretrysave">Try again</button></div>` : '');
+}
 function accountHTML() {
   if (!window.Backend || !Backend.on) return '';
   const m = Backend.me();
-  return `<div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Account</h3>${m ? `<div class="tip">Signed in as <b>${esc(m.full_name)}</b> (${esc(m.email)}) · ${esc((ROLES[m.role] || {}).name || m.role)} · ${esc(m.team && m.team.name || 'all pods')} · ${esc(m.tenant && m.tenant.name || '')}</div><div><button class="btn" data-act="csignout">Sign out</button></div>` : '<div class="tip">Looking at the demo. Sign in to see your pod\'s real visits and team.</div><div><button class="btn primary" data-act="csignin">Sign in</button></div>'}</div>`;
+  return `<div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Account</h3>${m ? `<div class="tip">Signed in as <b>${esc(m.full_name)}</b> (${esc(m.email)}) · ${esc((ROLES[m.role] || {}).name || m.role)} · ${esc(m.team && m.team.name || 'all pods')} · ${esc(m.tenant && m.tenant.name || '')}</div>${consoleSaveHTML()}<div><button class="btn" data-act="csignout">Sign out</button></div>` : '<div class="tip">Looking at the demo. Sign in to see your pod\'s real visits and team.</div><div><button class="btn primary" data-act="csignin">Sign in</button></div>'}</div>`;
 }

@@ -53,7 +53,7 @@ const sync = page.locator('[data-act=sync]'); if (await sync.count()) await sync
 await page.waitForTimeout(5000);
 await shot('06-synced');
 const sb = await page.evaluate(() => window.__sb);
-const outbox = await page.evaluate(() => JSON.parse(localStorage.getItem('whcoach_outbox_v1') || '[]').length);
+const outbox = await page.evaluate(() => Backend.status().waiting);
 await page.goto(base + '#settings'); await page.waitForSelector('text=Account'); await page.waitForTimeout(1500); await shot('07-settings');
 const soundCard = await page.locator('#soundCard').count();
 await page.uncheck('#noiseFilter'); const filterOff = await page.evaluate(() => localStorage.getItem('whcoach_noise_filter'));

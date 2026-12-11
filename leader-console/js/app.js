@@ -112,6 +112,7 @@ document.addEventListener('change',e=>{if(e.target.id==='srcSel'){V.src=e.target
 function linkHTML(){const st=LINK.state;const n=Object.keys(REMOTE).length;
   return `<dl class="kv" style="grid-template-columns:110px minmax(0,1fr)"><dt>Status</dt><dd>${!Relay.code()?'<span class="pill warn">No pod code</span>':st.connected?`<span class="pill pass">Connected (${st.connected} of ${st.of} relays)</span>`:'<span class="pill warn">Connecting…</span>'}</dd><dt>Pod code</dt><dd class="mono" style="font-size:18px">${esc(Relay.code()||'—')}</dd><dt>Phones seen</dt><dd>${n||'None yet'}</dd></dl>`}
 Object.assign(ACT,{
+  cretrysave:()=>{const n=Backend.retryNotSaved();toast(n?`Trying ${n} again`:'Nothing to retry');if(V.view==='settings')renderSettings()},
   savecode:()=>{const v=($('#podCode').value||'').trim();if(Relay.normalize(v).length<8){toast('Use at least 8 letters or numbers');return}Relay.setCode(v);for(const k in REMOTE)delete REMOTE[k];LINK.start();renderSettings();toast('Pod code saved. Enter the same code on each phone.')},
   newcode:()=>{Relay.setCode(Relay.newCode());for(const k in REMOTE)delete REMOTE[k];LINK.start();renderSettings();toast('New code made. Enter it on each phone.')},
   view:a=>setView(a.dataset.v),
@@ -148,6 +149,6 @@ document.addEventListener('submit',e=>{if(e.target.id==='monForm'){e.preventDefa
 setInterval(()=>{if(V.view==='monitor'&&!gated()){const a=document.activeElement;if(!(a&&a.id==='monMsg'&&a.value))renderMonitor()}},1000);
 (async()=>{
   if(window.Backend&&Backend.on){try{await Backend.init();if(signedIn())consoleMember()}catch(e){console.warn('backend',e)}
-    Backend.onChange(()=>{if(V.view==='settings'&&!gated())renderSettings()})}
+    Backend.onChange(()=>{if(V.view!=='settings'||gated())return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;renderSettings()})}
   render();LINK.start();
 })();

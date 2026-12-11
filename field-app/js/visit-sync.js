@@ -215,6 +215,8 @@ const VS = (() => {
 
   /* ---------- sign-in screen ---------- */
   const SI = { email: '', sent: false, busy: false, err: '' };
+  // keep the typed email so a screen redraw (for example the save line updating) never wipes it
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'siEmail') SI.email = e.target.value });
   function signInHTML() {
     return `<div class="page signin"><header class="pagehead"><h1 class="hello" style="margin:0">Sign in to Whole-Home Coach</h1></header>
       <div class="card set"><div class="tip">Use the work email your pod leader added to the team. We send a 6-digit code to it. You stay signed in on this phone.</div>

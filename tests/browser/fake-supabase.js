@@ -10,7 +10,19 @@ window.supabase = { createClient: () => {
     const o = { _t: table, select() { return o }, eq() { return o }, in() { return o }, order() { return o }, limit() { return o },
       then(res) { res({ data: read(), error: null }) },
       maybeSingle: async () => ({ data: table === 'tenants' ? { id: me.tenant_id, name: 'Pilot Co', states: ['AZ'] } : table === 'teams' ? { id: me.team_id, name: 'Pod A', pod_code: 'TEST-CODE-1234', tracks: ['tech', 'sales'] } : null }),
-      upsert: async (rows, opts) => { window.__sb.writes.push({ table, rows: Array.isArray(rows) ? rows : [rows], opts }); return { error: null } } };
+      // switches for the save-queue test (kept in localStorage so they survive an app restart):
+      //   fake_fail = N  next N sends fail like a lost connection;  fake_hang = 1  next send never answers;
+      //   fake_refuse = 1  rows with __bad are refused outright (check constraint).  fake_ok logs every request that landed.
+      upsert: async (rows, opts) => {
+        const R = Array.isArray(rows) ? rows : [rows], ls = localStorage;
+        ls.setItem('fake_attempts', String(+(ls.getItem('fake_attempts') || 0) + 1));
+        const f = +(ls.getItem('fake_fail') || 0);
+        if (f > 0) { ls.setItem('fake_fail', String(f - 1)); return { data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }, status: 0 } }
+        if (ls.getItem('fake_hang')) { ls.removeItem('fake_hang'); return new Promise(() => { }) }
+        if (ls.getItem('fake_refuse') && R.some(r => r && r.__bad)) return { data: null, error: { message: 'new row violates check constraint', code: '23514' }, status: 400 };
+        window.__sb.writes.push({ table, rows: R, opts });
+        const log = JSON.parse(ls.getItem('fake_ok') || '[]'); log.push({ table, n: R.length, rows: R }); ls.setItem('fake_ok', JSON.stringify(log));
+        return { data: null, error: null, status: 201 } } };
     return o;
   };
   return {
