@@ -151,6 +151,34 @@ function accountCard(){
     ${notSavedHTML(s)}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="uploadnow">Send now</button>${accountCard.parked?'<button class="btn" data-act="retryaudio">Send audio again</button>':''}<button class="btn" data-act="signout">Sign out</button></div></div>`;
 }
+/* ---- Android phone setup: keep Android from closing Whole-Home Coach while it records ---- */
+const BRAND_TIPS={
+  samsung:'Samsung: Settings > Battery > Background usage limits > Never sleeping apps > add Whole-Home Coach. Also turn off "Put unused apps to sleep".',
+  xiaomi:'Xiaomi / Redmi / Poco: Settings > Apps > Whole-Home Coach > Autostart on, and Battery saver > No restrictions.',
+  oneplus:'OnePlus: Settings > Battery > Battery optimization > Whole-Home Coach > Don\'t optimize.',
+  oppo:'Oppo / Realme: Settings > Battery > Whole-Home Coach > Allow background activity.',
+  huawei:'Huawei: Settings > Battery > App launch > Whole-Home Coach > Manage manually, all switches on.',
+  motorola:'Motorola: Settings > Apps > Whole-Home Coach > Battery > Unrestricted.',
+  google:'Pixel: Settings > Apps > Whole-Home Coach > App battery usage > Unrestricted.'
+};
+function brandTip(m){m=String(m||'').toLowerCase();const k=Object.keys(BRAND_TIPS).find(b=>m.includes(b)||(b==='xiaomi'&&/redmi|poco/.test(m))||(b==='oppo'&&m.includes('realme')));return BRAND_TIPS[k]||'Settings > Apps > Whole-Home Coach > Battery > Unrestricted.'}
+function phoneSetupCard(){
+  if(!window.Rec||!Rec.battery)return '';
+  if(phoneSetupCard.b===undefined){phoneSetupCard.b=null;Rec.battery().then(b=>{phoneSetupCard.b=b||false;if(V.view==='settings')renderSettings()})}
+  const b=phoneSetupCard.b;if(!b)return '';
+  const ok=b.ignoring&&!b.restricted;
+  return `<div class="card set" id="phoneSetup"><h3>Phone setup</h3>
+    <dl class="kv"><dt>Background recording</dt><dd>${ok?'<span class="pill pass">Allowed</span>':'<span class="pill fail">Not allowed yet</span>'}</dd><dt>Phone</dt><dd>${esc(String(b.manufacturer||'').replace(/^./,c=>c.toUpperCase()))} ${esc(b.model||'')}</dd></dl>
+    <div class="tip">${ok?'Android will leave Whole-Home Coach running while it records with the screen off.':'Android may close Whole-Home Coach in your pocket and stop the recording. Tap <b>Allow</b> and choose <b>Allow</b> on the next screen.'}</div>
+    <div class="tip" style="margin-top:6px"><b>On this phone:</b> ${esc(brandTip(b.manufacturer))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${ok?'':'<button class="btn primary" data-act="allowbg">Allow</button>'}<button class="btn" data-act="appsettings">Open app settings</button></div></div>`;
+}
+async function batteryNudge(){
+  // once a day, when recording starts on a phone that may close the app in the background
+  if(!window.Rec||!Rec.battery)return;const b=await Rec.battery();if(!b||b.ignoring&&!b.restricted)return;
+  const day=new Date().toDateString();if(Services.store.get('whcoach_bg_nudge','')===day)return;Services.store.set('whcoach_bg_nudge',day);
+  toast('Allow Whole-Home Coach to run in the background so recording does not stop');setTimeout(()=>Rec.allowBackground(),1200);
+}
 function renderSettings(){
   if(window.Rec&&Rec.micInfo&&!renderSettings._m){renderSettings._m=1;Rec.micInfo().then(m=>{const n=m&&m.external?m.input:'';if(n!==(renderSettings.mic||'')){renderSettings.mic=n;if(V.view==='settings')renderSettings()}})}
   const m=listenMode();const sup=Services.transcription.browserSupported;const dev=Services.transcription.deviceSupported();const eng=Services.transcription.engine();
@@ -158,6 +186,7 @@ function renderSettings(){
   $('#app').innerHTML=`<div class="page">
    <header class="pagehead"><h1 class="hello" style="margin:0">Settings</h1></header>
    ${accountCard()}
+   ${phoneSetupCard()}
    ${window.SoundCheck?SoundCheck.cardHTML(renderSettings.mic):''}
    ${window.AutoFill?AutoFill.modeHTML():''}
    <div class="card set">
@@ -255,6 +284,7 @@ function startListening(){
         if(st==='recording'){if(/^paused: interrupted/.test(F.micState||''))F.micState='listening';refresh();return}
         if(st==='stopped'){recStoppedNote(x&&x.message);return}
         if(st==='error'){F.micState='error: '+(x&&x.message||'recorder stopped');refresh();LIVE.tick(true)}};
+      if(native)batteryNudge();
       VS.startRecording(recState_,native?(b64=>Listen.pushPcm(b64)):null)
         .then(()=>{
           // 20-second sound check: faint voices or a loud TV get a tip while it can still be fixed
@@ -281,7 +311,7 @@ async function checkInterruption(){
   if(F.job&&F.screen!=='brief'){if(!F.recOn)F.recOn=true;recStoppedNote(n.reason,n.at)}
   else toast('A recording stopped early ('+(n.reason||'the phone closed the app')+'). Its audio is saved.');
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkInterruption()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkInterruption();if(V.view==='settings'&&phoneSetupCard.b!==undefined){phoneSetupCard.b=undefined;renderSettings()}}});
 function stopListening(){F.recOn=false;if(window.SoundCheck)SoundCheck.reset();Services.transcription.stop();if(window.ScreenAwake)ScreenAwake.off();if(window.VS)VS.stopRecording()}
 
 /* ---- Recording switch: one tap does everything ----
@@ -456,6 +486,8 @@ Object.assign(ACT,{
 
 /* ---- actions ---- */
 Object.assign(ACT,{
+  allowbg:()=>{Rec.allowBackground().then(()=>setTimeout(()=>{phoneSetupCard.b=undefined;if(V.view==='settings')renderSettings()},2500))},
+  appsettings:()=>{Rec.openAppSettings()},
   retryaudio:()=>{if(window.Rec&&Rec.retryParked)Rec.retryParked();accountCard.parked=0;toast('Sending the audio again');renderSettings();setTimeout(()=>{accountCard._p=0;if(V.view==='settings')renderSettings()},2500)},
   retrysave:()=>{const n=Backend.retryNotSaved();toast(n?`Trying ${n} again`:'Nothing to retry');renderSettings()},
   nvopen:()=>{NV.open=true;NV.err={};if(!NV.v.state){const b=(Backend.me()||{}).tenant;NV.v.state=b&&b.states&&b.states.length===1?b.states[0]:''}renderToday();const i=$('#nvJob');if(i)i.focus()},

@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Android phone setup (new in 0.6.0)
+
+Phone makers close background apps to save battery, which can stop a recording in the tech's pocket.
+
+- **Settings → Phone setup** (Android only) shows *Allowed* or *Not allowed yet* for background recording, and the phone's make and model. **Allow** opens Android's own "Let app always run in background?" prompt. **Open app settings** opens the app's page in Android Settings. The card also shows the extra step for that phone brand (Samsung, Pixel, Motorola, Xiaomi/Redmi/Poco, OnePlus, Oppo/Realme, Huawei).
+- When a recording starts on a phone that isn't set up, the app asks once a day.
+- [docs/PHONE_SETUP.md](docs/PHONE_SETUP.md) is the 5-minute install-day checklist for each phone.
+- The app asks for the `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission. That's fine for an APK installed directly. Google Play allows it only for some app types, so check before publishing there.
+
 ## The tech is told when a recording stops (new in 0.5.0)
 
 Android can close the app partway through a visit, or the microphone can fail. Before, the tech wasn't told, and the "recording" notification could even stay on screen.

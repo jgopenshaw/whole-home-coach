@@ -19,7 +19,9 @@ await page.goto(base);
 try { await page.waitForSelector('#siEmail', { timeout: 8000 }) } catch (e) { await page.screenshot({ path: '/tmp/shots/00-fail.png' }); console.log('ERRORS', errors, await page.evaluate(() => JSON.stringify({on: window.Backend && Backend.on, cfg: window.CONFIG, sb: typeof window.supabase, st: window.Backend && Backend.status(), demo: localStorage.getItem('whcoach_demo_ok')}))); process.exit(1) }
 const shot = n => page.screenshot({ path: `/tmp/shots/${n}.png` });
 await shot('01-signin');
-await page.fill('#siEmail', 'tech.a@x.com'); await page.click('[data-act=sisend]');
+await page.waitForFunction(() => window.Backend && Backend.status().on && Backend.status().store !== 'memory');   // app finished starting
+await page.fill('#siEmail', 'tech.a@x.com');
+for (let i = 0; i < 3 && !(await page.locator('#siCode').count()); i++) { await page.click('[data-act=sisend]'); await page.waitForTimeout(800) }
 await page.waitForSelector('#siCode'); await page.fill('#siCode', '000000'); await page.click('[data-act=siverify]');
 await page.waitForSelector('text=wrong or has expired');
 await page.fill('#siCode', '123456'); await page.click('[data-act=siverify]');

@@ -101,6 +101,10 @@ const Rec = (() => {
     if (!native) return 0;
     try { const s = await plugin.status(); return (s.pending || []).filter(p => p.parked).reduce((a, p) => a + Math.max(1, p.waiting || 0), 0) } catch (e) { return 0 }
   }
+  /** Android battery setup: {ignoring, restricted, manufacturer, model} or null off Android. */
+  async function battery() { if (!native || !(cap.getPlatform && cap.getPlatform() === 'android')) return null; try { return await plugin.batteryStatus() } catch (e) { return null } }
+  async function allowBackground() { try { await plugin.requestBatteryExemption() } catch (e) { } }
+  async function openAppSettings() { try { await plugin.openAppSettings() } catch (e) { } }
   async function retryParked() { if (native) { try { await plugin.retryParked() } catch (e) { } } }
   /** A recording that stopped without the tech pressing Stop since the app last looked: {recordingId, reason, at} or null. */
   async function lastInterruption() {
@@ -112,7 +116,7 @@ const Rec = (() => {
   function onLevel(f) { levelFns.push(f) }
   function flush() { if (native) plugin.flush(); else WebRec.flush() }
 
-  return { native, available, active, info, elapsedMs, mic, start, stop, pending, parked, retryParked, lastInterruption, onUpload, onLevel, flush, filterOn, setFilter, micInfo };
+  return { native, available, active, info, elapsedMs, mic, start, stop, pending, parked, retryParked, lastInterruption, battery, allowBackground, openAppSettings, onUpload, onLevel, flush, filterOn, setFilter, micInfo };
 })();
 
 /* ---------- Browser fallback: MediaRecorder chunks kept in IndexedDB until uploaded ---------- */

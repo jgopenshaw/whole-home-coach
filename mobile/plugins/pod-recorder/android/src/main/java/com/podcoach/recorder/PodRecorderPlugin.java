@@ -142,6 +142,56 @@ public class PodRecorderPlugin extends Plugin {
     @PluginMethod
     public void flush(PluginCall call) { ChunkUploader.get(getContext()).flush(); call.resolve(); }
 
+    /**
+     * Battery: Android (and Samsung, Xiaomi, Motorola... more so) may close apps that run in the background.
+     * Whole-Home Coach asks to be left alone while it records. {ignoring, manufacturer, sdk}
+     */
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean ignoring = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+            ignoring = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        boolean bgRestricted = false;
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.app.ActivityManager am = (android.app.ActivityManager) getContext().getSystemService(android.content.Context.ACTIVITY_SERVICE);
+            bgRestricted = am != null && am.isBackgroundRestricted();
+        }
+        r.put("ignoring", ignoring); r.put("restricted", bgRestricted);
+        r.put("manufacturer", Build.MANUFACTURER); r.put("model", Build.MODEL); r.put("sdk", Build.VERSION.SDK_INT);
+        call.resolve(r);
+    }
+
+    /** Shows Android's "Let Whole-Home Coach run in the background?" prompt (falls back to the battery settings list). */
+    @PluginMethod
+    public void requestBatteryExemption(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 23) { call.resolve(); return; }
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            try { Intent i = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); }
+            catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    /** Opens this app's page in Android Settings (battery "Unrestricted", notifications). */
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
     /** Recordings the server refused go back in the upload line (Settings > Try again). */
     @PluginMethod
     public void retryParked(PluginCall call) { ChunkUploader.get(getContext()).retryParked(); call.resolve(); }
