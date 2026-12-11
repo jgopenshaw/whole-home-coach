@@ -37,6 +37,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## The save queue never drops a visit (new in 0.4.0)
+
+Every update the phone makes (visit, checklist answer, step, score, note) goes into a save queue on the phone and is sent when there is signal.
+
+- **Where it lives.** The queue is kept in IndexedDB on the phone, so it survives the app closing, the phone restarting and dead zones. Anything left in the old localStorage queue (0.3.0 and earlier) is moved over once, the first time 0.4.0 opens. localStorage is used only if the phone has no IndexedDB. If the phone's storage is full, Settings says so: updates are then kept in memory, still sent, and the warning stays until they are safe.
+- **Retries.** Lost signal, timeouts, server errors (5xx), "too many requests" (429) and expired sign-ins are retried for as long as it takes. The wait starts at 2 seconds and doubles up to 60 seconds. These are never dropped. The queue also tries at once when signal comes back or the app is reopened.
+- **Timeouts.** Each request is cut off after 30 seconds and tried again.
+- **Batching.** Updates waiting for the same table go in one request (up to 200 rows). When the same row was changed several times, only its newest version is sent.
+- **Not saved.** Only two kinds of rows are set aside: rows the database refuses outright (for example a check that fails), and rows that get the same answered error 20 times (for example a visit row that is missing). A set-aside row does not hold up the rows behind it. Settings lists them under **Not saved** with a **Try again** button, on the phone and in the console.
+
 ## Real visits only (new in 0.3.0)
 
 Signed in to a real account, the field app shows nothing made up:

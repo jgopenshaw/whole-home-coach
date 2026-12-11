@@ -124,6 +124,18 @@ function renderToday(){
 
 /* ---- Settings ---- */
 /* Signed-in account, saving and upload status (real backend) */
+function saveStateText(s){
+  return (s.waiting?s.waiting+' update'+(s.waiting>1?'s':'')+' waiting to send. They are kept on this phone until they go.':'Everything saved')+
+    (s.error&&s.waiting?` <small class="muted">(${esc(s.error.slice(0,90))})</small>`:'')+
+    (s.storageFull?`<div class="banner fail" style="margin-top:6px" role="alert"><span>!</span><span>${esc(s.storageError)}</span></div>`:'');
+}
+/* Rows the database refused, or that failed with an answer 20 times: kept here, never deleted. */
+function notSavedHTML(s){
+  const L=Backend.notSaved();if(!L.length)return '';
+  return `<div class="notsaved" id="notSaved"><b>Not saved (${L.length})</b><div class="tip">The database would not take these. They are kept on this phone. Tell your pod leader if Try again does not clear them.</div>
+    ${L.slice(-8).map(x=>`<div class="ins-item"><span>${esc(x.what)}<small class="muted" style="display:block">${esc(x.error)}</small></span><span class="src">${x.at?new Date(x.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}</span></div>`).join('')}
+    <button class="btn small primary" data-act="retrysave">Try again</button></div>`;
+}
 function accountCard(){
   if(!window.Backend||!Backend.on)return `<div class="card set"><h3>Account</h3><div class="tip">Demo mode: visits stay on this phone. The real database is switched on in js/config.js (SUPABASE_URL).</div></div>`;
   const s=Backend.status();
@@ -132,9 +144,10 @@ function accountCard(){
   if(!accountCard._p){accountCard._p=1;if(window.Rec)Rec.pending().then(n=>{accountCard.audio=n;accountCard._p=0;const el=document.getElementById('upAudio');if(el)el.textContent=n?n+' audio piece'+(n>1?'s':'')+' waiting to upload':'All audio uploaded'})}
   return `<div class="card set"><h3>Account</h3>
     <dl class="kv"><dt>Signed in</dt><dd>${esc(m.full_name)} · ${esc(m.email)}</dd><dt>Company</dt><dd>${esc(m.tenant&&m.tenant.name||'')}</dd><dt>Pod</dt><dd>${esc(m.team&&m.team.name||'None')}</dd><dt>Role</dt><dd>${esc((ROLES[m.role]||{}).name||m.role)}</dd>
-    <dt>Saving</dt><dd>${s.waiting?s.waiting+' update'+(s.waiting>1?'s':'')+' waiting for signal':'Everything saved'}${s.error?` <small class="muted">(${esc(s.error.slice(0,90))})</small>`:''}</dd>
+    <dt>Saving</dt><dd id="saveState">${saveStateText(s)}</dd>
     <dt>Audio</dt><dd id="upAudio">${accountCard.audio==null?'Checking…':accountCard.audio?accountCard.audio+' audio pieces waiting to upload':'All audio uploaded'}</dd>
     <dt>Recorder</dt><dd>${nat?'Phone app: keeps recording with the screen off':'Browser: keep the screen on while recording'}</dd></dl>
+    ${notSavedHTML(s)}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="uploadnow">Send now</button><button class="btn" data-act="signout">Sign out</button></div></div>`;
 }
 function renderSettings(){
@@ -425,6 +438,7 @@ Object.assign(ACT,{
 
 /* ---- actions ---- */
 Object.assign(ACT,{
+  retrysave:()=>{const n=Backend.retryNotSaved();toast(n?`Trying ${n} again`:'Nothing to retry');renderSettings()},
   nvopen:()=>{NV.open=true;NV.err={};if(!NV.v.state){const b=(Backend.me()||{}).tenant;NV.v.state=b&&b.states&&b.states.length===1?b.states[0]:''}renderToday();const i=$('#nvJob');if(i)i.focus()},
   nvcancel:()=>{NV.open=false;NV.err={};renderToday()},
   nvtype:a=>{NV.v.type=a.dataset.o;delete NV.err.type;renderToday()},
@@ -533,7 +547,7 @@ function listenNote(){
 /* ---- boot ---- */
 async function boot(reload){
   if(!reload&&window.Backend&&Backend.on){try{await Backend.init();if(Backend.status().signedIn)VS.applyMember()}catch(e){console.warn('backend',e)}
-    Backend.onChange(()=>{if(V.view==='settings')renderSettings()})}
+    Backend.onChange(st=>{if(V.view!=='settings')return;const el=document.getElementById('saveState');const typing=document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(typing){if(el)el.innerHTML=saveStateText(st);return}renderSettings()})}
   applyLeader();
   const got=await Services.process.getPublished(role());
   P=got.p||seedFor(role());PROC.source=got.p?got.source:'built-in template';
