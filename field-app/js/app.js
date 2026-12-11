@@ -93,6 +93,7 @@ function renderTodayReal(){
    <h1 class="hello">${hi}, ${esc(techName().split(' ')[0])}</h1>
    <p class="muted" style="margin:2px 0 16px">${team?esc(team)+' · ':''}Pod leader: ${esc(LEAD)} · <span class="pill ${role()==='sales'?'ai':'plain'}">${ROLE_LABEL[role()]}</span> · ${esc(P.name)} v${P.version}</p>
    ${inProg?`<div class="banner ai" style="margin-bottom:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen==='sync'?'wrap-up':F.screen==='brief'?'not started':'step '+(F.idx+1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>`:''}
+   ${inProg?'':updateBannerHTML()}
    ${NV.open?nvHTML():`<button class="btn primary nv-open" data-act="nvopen" ${inProg&&F.t0&&F.screen!=='sync'?'disabled title="Finish the visit in progress first"':''}>+ Start a new visit</button>`}
    <div class="secthead" style="margin-top:18px"><span>Your visits</span><span>${MYV.rows?rows.length:''}</span></div>
    <div class="card" style="padding:6px 14px">${MYV.rows===null?'<div class="empty">Loading your visits…</div>':rows.length?rows.map(r=>{const j=r.job||{};return `<div class="ins-item"><span><b>Job ${esc(r.external_job_id||'—')}</b> · ${esc(j.booked||r.kind||'')}${j.city?' · '+esc(j.city):''}${r.location_state?', '+esc(r.location_state):''}</span><span class="src">${r.started_at?new Date(r.started_at).toLocaleDateString([],{month:'short',day:'numeric'})+' · ':''}${st(r)}</span></div>`}).join(''):'<div class="empty">No visits yet. Tap "Start a new visit" when you arrive at a job.</div>'}
@@ -315,6 +316,26 @@ async function checkIn(){
   Backend.checkIn(d);
 }
 setInterval(checkIn,10*60000);
+/* ---- app updates (Android pilot build, installed from a link) ----
+   The build workflow uploads each release with latest.json to Supabase Storage; the app compares its own
+   build number and offers the new one on the Today screen (never while a visit is in progress). Checked at
+   start and when the app comes back, at most every 3 hours. No backend settings (demo) or not Android: off. */
+const UPD={info:null,checkedAt:0};
+async function checkUpdate(){
+  const C_=window.CONFIG||{};const App_=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
+  if(!C_.SUPABASE_URL||!App_||!(Capacitor.getPlatform&&Capacitor.getPlatform()==='android'))return;
+  if(Date.now()-UPD.checkedAt<(window.WHC_UPDATE_EVERY_MS||3*3600000))return;UPD.checkedAt=Date.now();
+  try{
+    const [mine,r]=await Promise.all([App_.getInfo(),fetch(C_.SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/public/app/latest.json?t='+Date.now(),{cache:'no-store'})]);
+    if(!r.ok)return;const l=await r.json();
+    const fresh=l&&l.code&&+l.code>+(mine.build||0)&&/^https:\/\//.test(l.url||'')?l:null;
+    if(!!fresh!==!!UPD.info||fresh&&UPD.info&&fresh.code!==UPD.info.code){UPD.info=fresh;if(V.view==='today'&&!document.body.classList.contains('in-visit'))renderToday()}
+  }catch(e){}
+}
+function updateBannerHTML(){
+  const u=UPD.info;if(!u)return '';
+  return `<div class="banner ai" id="updBanner" style="margin-bottom:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>New version ready</b> (${esc(u.version)}). Install it between visits: tap Download, then open the file and tap Update.</span><a class="btn small primary" href="${esc(u.url)}" target="_blank" rel="noopener">Download</a></div>`;
+}
 /* When the app opens or comes back: did the phone stop a recording while we were away? */
 async function checkInterruption(){
   if(!window.Rec||!Rec.native||!REAL()||!Rec.lastInterruption)return;
@@ -323,7 +344,7 @@ async function checkInterruption(){
   if(F.job&&F.screen!=='brief'){if(!F.recOn)F.recOn=true;recStoppedNote(n.reason,n.at)}
   else toast('A recording stopped early ('+(n.reason||'the phone closed the app')+'). Its audio is saved.');
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkInterruption();checkIn();if(V.view==='settings'&&phoneSetupCard.b!==undefined){phoneSetupCard.b=undefined;renderSettings()}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkInterruption();checkIn();checkUpdate();if(V.view==='settings'&&phoneSetupCard.b!==undefined){phoneSetupCard.b=undefined;renderSettings()}}});
 function stopListening(){F.recOn=false;if(window.SoundCheck)SoundCheck.reset();Services.transcription.stop();if(window.ScreenAwake)ScreenAwake.off();if(window.VS)VS.stopRecording()}
 
 /* ---- Recording switch: one tap does everything ----
@@ -618,7 +639,7 @@ async function boot(reload){
   if(REAL()){JOBS=[];loadMyVisits()}
   else Services.jobs.today(role()).then(j=>{JOBS=j;if(V.view==='today')renderToday()});
   render();
-  if(!reload){setTimeout(showInstallHint,1500);LIVE.start();setTimeout(checkInterruption,800);setTimeout(checkIn,3000)}
+  if(!reload){setTimeout(showInstallHint,1500);LIVE.start();setTimeout(checkInterruption,800);setTimeout(checkIn,3000);setTimeout(checkUpdate,5000)}
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&!window.POD_NATIVE_BUILD){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 boot();

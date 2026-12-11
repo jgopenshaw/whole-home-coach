@@ -6,7 +6,7 @@ Android closes apps that run in the background to save battery, and Samsung, Xia
 
 ## Checklist
 
-1. **Install** the Whole-Home Coach APK (app id `com.wholehomecoach.field`) from the link you were sent. Allow installs from that source when Android asks. It installs next to Pod Coach without replacing it.
+1. **Install.** On the phone, open the download link: `https://<project>.supabase.co/storage/v1/object/public/app/whole-home-coach-field.apk`. Each build's link is also on the Android build's summary page in GitHub Actions. Tap the downloaded file, allow installs from Chrome when Android asks, then tap Install. The app id is `com.wholehomecoach.field`, so it installs next to Pod Coach without replacing it. Later versions show a **New version ready** banner on the Today screen between visits: tap Download, then Update. Sign-in and settings are kept, because every build uses the same signing key.
 2. **Open Whole-Home Coach and sign in** with the work email and the 6-digit code.
 3. **Allow the microphone and notifications** when asked. Without notifications, the tech can't see the "Whole-Home Coach stopped recording" alert.
 4. **Settings > Phone setup > Allow.** Pick *Allow* on Android's "Let app always run in background?" screen. The card should then say *Allowed*.
