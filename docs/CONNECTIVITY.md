@@ -12,6 +12,8 @@ Techs work in basements, attics and homes with one bar. What each part does when
 
 ## Live link details (js/relay.js, shared by both apps)
 
+- **Three paths.** Two public relays, plus (once signed in) a private Supabase Realtime channel for the company, `whlive:<company id>:<hash>`. Only members of that company can join it (migration 0007). The same sealed bytes go over every path, and a message arriving twice is dropped by its id. If both relays are blocked, the live view and leader messages keep working over Realtime.
+
 - **Latest wins.** One snapshot per relay is in flight at a time. Newer snapshots replace the waiting one instead of queueing behind it. The socket buffer is capped at 16 KB (the library default is 512 KB, which let a slow uplink fall minutes behind).
 - **Compression.** The console announces it can read gzip (`z:1` in its hello); only then does the phone gzip snapshots before encrypting them. A 12.8 KB snapshot becomes about 1.7 KB.
 - **Dead connections.** MQTT keepalive is 10 s. A publish that has not left the phone within 20 s forces a reconnect. Going back online, a Wi-Fi/cell switch, or the screen turning back on reconnects at once.
