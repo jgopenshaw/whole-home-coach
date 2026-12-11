@@ -50,7 +50,7 @@ import org.json.JSONObject;
 public class RecordingService extends Service {
     interface Events { void onEvent(String name, JSONObject data); }
 
-    static final String CHANNEL = "podcoach_recording";
+    static final String CHANNEL = "whcoach_recording";
     static final int NOTIF_ID = 4107;
     static final int RATE = 16000;
 
@@ -77,6 +77,8 @@ public class RecordingService extends Service {
     private final ByteArrayOutputStream levels = new ByteArrayOutputStream();
     private double levelAcc = 0, meterAcc = 0; private int levelN = 0, meterN = 0, meterPeak = 0;
     private volatile boolean running = false;
+    private volatile boolean userStopped = false;
+    private volatile long lastReadAt = 0;
     private Thread worker;
     private PowerManager.WakeLock wake;
     private AudioRecord rec;
@@ -102,11 +104,13 @@ public class RecordingService extends Service {
         filter = intent.getBooleanExtra("filter", true);
         startForegroundNow();
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "podcoach:recording");
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "whcoach:recording");
         wake.acquire(4 * 60 * 60 * 1000L);   // safety cap: 4 hours
         current = this;
         running = true;
-        worker = new Thread(this::loop, "podcoach-recorder");
+        lastReadAt = System.currentTimeMillis();
+        RecorderWatch.began(this, rid);
+        worker = new Thread(this::loop, "whcoach-recorder");
         worker.start();
         return START_NOT_STICKY;
     }
@@ -115,13 +119,13 @@ public class RecordingService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Recording", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Shown while Pod Coach records a customer conversation");
+            ch.setDescription("Shown while Whole-Home Coach records a customer conversation");
             nm.createNotificationChannel(ch);
         }
         Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent pi = launch == null ? null : PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("Pod Coach is recording")
+            .setContentTitle("Whole-Home Coach is recording")
             .setContentText("Recording this visit. Tap to open.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -165,9 +169,17 @@ public class RecordingService extends Service {
             ByteBuffer live = ByteBuffer.allocate(8000 + 2048).order(ByteOrder.LITTLE_ENDIAN);
             long ptsSamples = 0;
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            int readErrors = 0;
             while (running) {
                 int n = rec.read(pcm, 0, pcm.length);
-                if (n <= 0) { if (n < 0) { state("error", "Microphone read failed (" + n + ")"); Thread.sleep(200); } continue; }
+                if (n <= 0) {
+                    if (n < 0) {
+                        state("error", "Microphone read failed (" + n + ")"); Thread.sleep(200);
+                        if (++readErrors >= 50) throw new IllegalStateException("Microphone stopped answering (" + n + ")");   // ~10 s
+                    }
+                    continue;
+                }
+                readErrors = 0; lastReadAt = System.currentTimeMillis();
                 measure(pcm, n);
                 int in = codec.dequeueInputBuffer(10000);
                 if (in >= 0) {
@@ -192,7 +204,8 @@ public class RecordingService extends Service {
             if (in >= 0) codec.queueInputBuffer(in, 0, 0, ptsSamples * 1000000L / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             drain(info, true);
         } catch (Exception e) {
-            state("error", e.getMessage() == null ? e.toString() : e.getMessage());
+            failure = e.getMessage() == null ? e.toString() : e.getMessage();
+            state("error", failure);
         } finally {
             try { if (ns != null) ns.release(); if (agc != null) agc.release(); } catch (Exception ignored) {}
             try { if (rec != null) { rec.stop(); rec.release(); } } catch (Exception ignored) {}
@@ -202,7 +215,24 @@ public class RecordingService extends Service {
             closeChunk();
             resultChunks = seq; resultMs = elapsedMs();
             synchronized (done) { running = false; done.notifyAll(); }
+            if (!userStopped) giveUp(failure == null ? "The recorder stopped" : "The microphone stopped working (" + failure + ")");
         }
+    }
+
+    private String failure = null;
+
+    /** True while audio is still arriving from the microphone (silence during a phone call counts). */
+    boolean isHealthy() { return running && worker != null && worker.isAlive() && System.currentTimeMillis() - lastReadAt < 60000; }
+
+    /** The recording ended without the tech pressing Stop: close it so its audio uploads, alert the tech, stop the service. */
+    private void giveUp(String reason) {
+        state("stopped", reason);
+        try { ChunkUploader.get(this).finish(rid, seq, elapsedMs(), gaps); } catch (Exception ignored) {}
+        RecorderWatch.stopped(this, rid, reason);
+        if (wake != null && wake.isHeld()) wake.release();
+        current = null;
+        try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); } catch (Exception ignored) {}
+        stopSelf();
     }
 
     /** Plugged-in mic first: USB (clip-on mic receivers), then a wired headset mic. Never Bluetooth. */
@@ -354,6 +384,8 @@ public class RecordingService extends Service {
 
     /** Stop and wait (max 5 s) for the last chunk to be written. Returns {chunks, durationMs, gaps}. */
     JSONObject stopAndWait() {
+        userStopped = true;
+        RecorderWatch.ended(this);
         synchronized (done) {
             running = false;
             try { if (worker != null && worker.isAlive()) done.wait(5000); } catch (InterruptedException ignored) {}
@@ -367,5 +399,7 @@ public class RecordingService extends Service {
         return r;
     }
 
-    @Override public void onDestroy() { running = false; if (wake != null && wake.isHeld()) wake.release(); current = null; super.onDestroy(); }
+    @Override public void onDestroy() {
+        if (!userStopped && running && rid != null) { userStopped = true; running = false; RecorderWatch.stopped(this, rid, "Android stopped the recorder"); }
+        running = false; if (wake != null && wake.isHeld()) wake.release(); current = null; super.onDestroy(); }
 }

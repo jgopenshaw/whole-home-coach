@@ -40,7 +40,7 @@ const Rec = (() => {
   function elapsedMs() { return cur ? Date.now() - cur.t0 : 0 }
 
   if (native) {
-    plugin.addListener('state', e => { if (cur && e.recordingId === cur.id) { cur.state = e.state; cbState && cbState(e.state, e) } });
+    plugin.addListener('state', e => { if (cur && e.recordingId === cur.id) { cur.state = e.state; cbState && cbState(e.state, e); if (e.state === 'stopped') cur = null } });
     plugin.addListener('gap', e => { cbState && cbState('gap', e) });
     plugin.addListener('upload', e => listeners.forEach(f => f('upload', e)));
     plugin.addListener('uploaded', e => listeners.forEach(f => f('uploaded', e)));
@@ -57,6 +57,8 @@ const Rec = (() => {
    * onPcm(base64Int16) gets live 16 kHz audio (native only, while the screen is on).
    */
   async function start({ interactionId, onState, onPcm }) {
+    // the phone may have closed the recorder (app killed, microphone failure): start a fresh recording then
+    if (cur && native) { try { const st = await plugin.status(); if (st.state === 'idle') cur = null } catch (e) { } }
     if (cur) return cur;
     if (!Backend.on || !Backend.me()) throw new Error('Sign in first (Settings)');
     if (await mic() !== 'granted') { const e = new Error('microphone blocked'); e.blocked = true; throw e }
@@ -91,15 +93,26 @@ const Rec = (() => {
   }
 
   async function pending() {
-    if (native) { try { const s = await plugin.status(); return (s.pending || []).reduce((a, p) => a + (p.waiting || 0) + (p.finished ? 0 : 0), 0) } catch (e) { return 0 } }
+    if (native) { try { const s = await plugin.status(); return (s.pending || []).filter(p => !p.parked).reduce((a, p) => a + (p.waiting || 0), 0) } catch (e) { return 0 } }
     return WebRec.pending();
+  }
+  /** Recordings the server refused (still on the phone): count of pieces, and a way to send them again. */
+  async function parked() {
+    if (!native) return 0;
+    try { const s = await plugin.status(); return (s.pending || []).filter(p => p.parked).reduce((a, p) => a + Math.max(1, p.waiting || 0), 0) } catch (e) { return 0 }
+  }
+  async function retryParked() { if (native) { try { await plugin.retryParked() } catch (e) { } } }
+  /** A recording that stopped without the tech pressing Stop since the app last looked: {recordingId, reason, at} or null. */
+  async function lastInterruption() {
+    if (!native || !plugin.lastInterruption) return null;
+    try { const n = await plugin.lastInterruption(); return n && n.recordingId ? n : null } catch (e) { return null }
   }
   function onUpload(f) { listeners.push(f) }
   /** f({db, peak, input, external, filter}) about twice a second while recording and on screen */
   function onLevel(f) { levelFns.push(f) }
   function flush() { if (native) plugin.flush(); else WebRec.flush() }
 
-  return { native, available, active, info, elapsedMs, mic, start, stop, pending, onUpload, onLevel, flush, filterOn, setFilter, micInfo };
+  return { native, available, active, info, elapsedMs, mic, start, stop, pending, parked, retryParked, lastInterruption, onUpload, onLevel, flush, filterOn, setFilter, micInfo };
 })();
 
 /* ---------- Browser fallback: MediaRecorder chunks kept in IndexedDB until uploaded ---------- */

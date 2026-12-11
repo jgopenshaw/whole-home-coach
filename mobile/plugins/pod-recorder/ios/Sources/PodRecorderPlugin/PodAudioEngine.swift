@@ -21,7 +21,7 @@ final class PodAudioEngine {
 
     static let sampleRate: Double = 16000
     private let engine = AVAudioEngine()
-    private let q = DispatchQueue(label: "podcoach.recorder.audio")
+    private let q = DispatchQueue(label: "whcoach.recorder.audio")
     private let pcmFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: PodAudioEngine.sampleRate, channels: 1, interleaved: false)!
     private var aacFormat: AVAudioFormat?
     private var resampler: AVAudioConverter?
@@ -205,7 +205,7 @@ final class PodAudioEngine {
                     self.setState("recording")
                 } catch {
                     self.interruptedAt = from
-                    self.setState("error", ["message": "Could not resume the microphone. Open Pod Coach."])
+                    self.setState("error", ["message": "Could not resume the microphone. Open Whole-Home Coach."])
                 }
             }
         }

@@ -141,14 +141,15 @@ function accountCard(){
   const s=Backend.status();
   if(!s.signedIn)return `<div class="card set"><h3>Account</h3><div class="tip">Not signed in. Visits are not saved.</div><button class="btn primary" data-act="signout">Sign in</button></div>`;
   const m=s.me;const nat=window.Rec&&Rec.native;
-  if(!accountCard._p){accountCard._p=1;if(window.Rec)Rec.pending().then(n=>{accountCard.audio=n;accountCard._p=0;const el=document.getElementById('upAudio');if(el)el.textContent=n?n+' audio piece'+(n>1?'s':'')+' waiting to upload':'All audio uploaded'})}
+  if(!accountCard._p){accountCard._p=1;if(window.Rec&&Rec.parked)Rec.parked().then(n=>{if(n!==(accountCard.parked||0)){accountCard.parked=n;if(V.view==='settings')renderSettings()}});if(window.Rec)Rec.pending().then(n=>{accountCard.audio=n;accountCard._p=0;const el=document.getElementById('upAudio');if(el)el.textContent=n?n+' audio piece'+(n>1?'s':'')+' waiting to upload':'All audio uploaded'})}
   return `<div class="card set"><h3>Account</h3>
     <dl class="kv"><dt>Signed in</dt><dd>${esc(m.full_name)} · ${esc(m.email)}</dd><dt>Company</dt><dd>${esc(m.tenant&&m.tenant.name||'')}</dd><dt>Pod</dt><dd>${esc(m.team&&m.team.name||'None')}</dd><dt>Role</dt><dd>${esc((ROLES[m.role]||{}).name||m.role)}</dd>
     <dt>Saving</dt><dd id="saveState">${saveStateText(s)}</dd>
     <dt>Audio</dt><dd id="upAudio">${accountCard.audio==null?'Checking…':accountCard.audio?accountCard.audio+' audio pieces waiting to upload':'All audio uploaded'}</dd>
+    ${accountCard.parked?`<dt>Audio not sent</dt><dd id="audioNotSent"><b style="color:var(--fail)">${accountCard.parked} audio piece${accountCard.parked>1?'s':''} the server refused.</b> They are still on this phone. Tap <b>Send audio again</b>. If it keeps failing, tell your pod leader.</dd>`:''}
     <dt>Recorder</dt><dd>${nat?'Phone app: keeps recording with the screen off':'Browser: keep the screen on while recording'}</dd></dl>
     ${notSavedHTML(s)}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="uploadnow">Send now</button><button class="btn" data-act="signout">Sign out</button></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="uploadnow">Send now</button>${accountCard.parked?'<button class="btn" data-act="retryaudio">Send audio again</button>':''}<button class="btn" data-act="signout">Sign out</button></div></div>`;
 }
 function renderSettings(){
   if(window.Rec&&Rec.micInfo&&!renderSettings._m){renderSettings._m=1;Rec.micInfo().then(m=>{const n=m&&m.external?m.input:'';if(n!==(renderSettings.mic||'')){renderSettings.mic=n;if(V.view==='settings')renderSettings()}})}
@@ -252,6 +253,7 @@ function startListening(){
         if(st==='gap'){F.tx.push({cue:`Recording was interrupted for ${mins(Math.round((x&&x.ms||0)/1000))} (${x&&x.reason||'phone call or another app'}).`,at:clock()});refresh();return}
         if(st==='interrupted'){F.micState='paused: interrupted by a call or another app. It resumes by itself.';refresh();LIVE.tick(true);return}
         if(st==='recording'){if(/^paused: interrupted/.test(F.micState||''))F.micState='listening';refresh();return}
+        if(st==='stopped'){recStoppedNote(x&&x.message);return}
         if(st==='error'){F.micState='error: '+(x&&x.message||'recorder stopped');refresh();LIVE.tick(true)}};
       VS.startRecording(recState_,native?(b64=>Listen.pushPcm(b64)):null)
         .then(()=>{
@@ -264,6 +266,22 @@ function startListening(){
     Services.transcription.start(onLine,onState);
   }
 }
+/* The phone stopped the recording without the tech pressing Stop (Android closed the app, the microphone failed).
+   What was recorded is kept and uploads; the tech is told plainly and turns Record back on (a fresh recording, same visit). */
+function recStoppedNote(reason,at){
+  const t=new Date(at||Date.now()).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});   // time of day, not the visit timer
+  F.micState='error: recording stopped';F.recStoppedAt=t;
+  F.tx.push({cue:`Recording stopped at ${t}${reason?' ('+reason+')':''}. What was recorded before that is saved. Turn Record back on to keep recording this visit.`,at:clock()});
+  toast('Recording stopped. Turn Record back on.');refresh();LIVE.tick(true);
+}
+/* When the app opens or comes back: did the phone stop a recording while we were away? */
+async function checkInterruption(){
+  if(!window.Rec||!Rec.native||!REAL()||!Rec.lastInterruption)return;
+  const n=await Rec.lastInterruption();if(!n)return;
+  if(F.job&&F.screen!=='brief'){if(!F.recOn)F.recOn=true;recStoppedNote(n.reason,n.at)}
+  else toast('A recording stopped early ('+(n.reason||'the phone closed the app')+'). Its audio is saved.');
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkInterruption()});
 function stopListening(){F.recOn=false;if(window.SoundCheck)SoundCheck.reset();Services.transcription.stop();if(window.ScreenAwake)ScreenAwake.off();if(window.VS)VS.stopRecording()}
 
 /* ---- Recording switch: one tap does everything ----
@@ -283,11 +301,11 @@ function recBarHTML(){
   const st=recState();const declined=F.consent==='no';
   const label={off:'Recording off',on:'Recording',starting:'Starting…',paused:'Paused',blocked:'Microphone blocked',error:'Not recording'}[st];
   const sub=st==='off'?(declined?'Homeowner declined. Tap only if they change their mind.':F.listen==='demo'&&F.consent==='yes'?'Demo conversation playing. Tap to record for real.':'Tap to start. Text goes to '+LEAD+' live.')
-    :st==='on'?(F.textErr&&window.Rec&&Rec.active()?`${clock()} · live text off on this phone; the full transcript comes after upload`:`${clock()} · ${window.Rec&&Rec.native?'keeps recording with the screen off · ':''}${LEAD} sees the text live`):st==='starting'?esc(F.micState||'Asking for the microphone'):st==='paused'?(/interrupted/.test(F.micState||'')?'Interrupted by a call. It resumes by itself.':'Screen was off. Tap to start again.'):st==='blocked'?'Tap for how to allow it':esc(F.micState||'');
+    :st==='on'?(F.textErr&&window.Rec&&Rec.active()?`${clock()} · live text off on this phone; the full transcript comes after upload`:`${clock()} · ${window.Rec&&Rec.native?'keeps recording with the screen off · ':''}${LEAD} sees the text live`):st==='starting'?esc(F.micState||'Asking for the microphone'):st==='paused'?(/interrupted/.test(F.micState||'')?'Interrupted by a call. It resumes by itself.':'Screen was off. Tap to start again.'):st==='blocked'?'Tap for how to allow it':F.micState==='error: recording stopped'?'Stopped at '+esc(F.recStoppedAt||'')+'. Tap to turn it back on.':esc(F.micState||'');
   const on=st==='on'||st==='starting'||st==='paused';
   return `<div class="recbar ${st}">
     <button class="recsw ${on?'on':''}" data-act="rec" role="switch" aria-checked="${on}" aria-label="Recording ${on?'on':'off'}"><span class="knob"></span></button>
-    <button class="recinfo" data-act="${st==='blocked'||st==='error'?'rechelp':st==='paused'?'rec':'openlive'}"><b>${st==='on'?'<span class="rec"></span> ':''}${label}</b><small>${sub}</small></button>
+    <button class="recinfo" data-act="${F.micState==='error: recording stopped'?'rec':st==='blocked'||st==='error'?'rechelp':st==='paused'?'rec':'openlive'}"><b>${st==='on'?'<span class="rec"></span> ':''}${label}</b><small>${sub}</small></button>
   </div>${st==='on'||F.listen==='demo'&&F.consent==='yes'&&!F.recOn?liveBarHTML():''}`;
 }
 function recPanelHTML(){
@@ -438,6 +456,7 @@ Object.assign(ACT,{
 
 /* ---- actions ---- */
 Object.assign(ACT,{
+  retryaudio:()=>{if(window.Rec&&Rec.retryParked)Rec.retryParked();accountCard.parked=0;toast('Sending the audio again');renderSettings();setTimeout(()=>{accountCard._p=0;if(V.view==='settings')renderSettings()},2500)},
   retrysave:()=>{const n=Backend.retryNotSaved();toast(n?`Trying ${n} again`:'Nothing to retry');renderSettings()},
   nvopen:()=>{NV.open=true;NV.err={};if(!NV.v.state){const b=(Backend.me()||{}).tenant;NV.v.state=b&&b.states&&b.states.length===1?b.states[0]:''}renderToday();const i=$('#nvJob');if(i)i.focus()},
   nvcancel:()=>{NV.open=false;NV.err={};renderToday()},
@@ -555,7 +574,7 @@ async function boot(reload){
   if(REAL()){JOBS=[];loadMyVisits()}
   else Services.jobs.today(role()).then(j=>{JOBS=j;if(V.view==='today')renderToday()});
   render();
-  if(!reload){setTimeout(showInstallHint,1500);LIVE.start()}
+  if(!reload){setTimeout(showInstallHint,1500);LIVE.start();setTimeout(checkInterruption,800)}
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&!window.POD_NATIVE_BUILD){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 boot();

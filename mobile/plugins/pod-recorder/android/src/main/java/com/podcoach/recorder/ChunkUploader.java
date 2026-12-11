@@ -133,12 +133,40 @@ final class ChunkUploader {
                     for (int i = 0; i < ch.length(); i++) if (ch.getJSONObject(i).optBoolean("done")) done++; else waiting++;
                     out.put(new JSONObject().put("recordingId", m.getString("recordingId")).put("waiting", waiting).put("uploaded", done).put("finished", m.optBoolean("finished")));
                 }
+                // recordings the server refused: still on the phone, shown in Settings, can be sent again
+                File[] dirs = root(ctx).listFiles();
+                if (dirs != null) for (File d : dirs) {
+                    File pf = new File(d, "manifest.parked.json");
+                    if (!pf.exists()) continue;
+                    try {
+                        JSONObject m = new JSONObject(new String(Files.readAllBytes(pf.toPath()), StandardCharsets.UTF_8));
+                        JSONArray ch = m.getJSONArray("chunks"); int waiting = 0;
+                        for (int i = 0; i < ch.length(); i++) if (!ch.getJSONObject(i).optBoolean("done")) waiting++;
+                        out.put(new JSONObject().put("recordingId", m.optString("recordingId")).put("waiting", waiting).put("parked", true)
+                            .put("status", m.optInt("parkedStatus")).put("finished", m.optBoolean("finished")));
+                    } catch (Exception ignored) {}
+                }
                 return out;
             }).get(3, TimeUnit.SECONDS);
         } catch (Exception e) { return new JSONArray(); }
     }
 
     void flush() { ex.execute(() -> { retryAt = 0; failures = 0; kick(); }); }
+
+    /** Put recordings the server refused (e.g. the function was not deployed yet) back in the upload line. */
+    void retryParked() {
+        ex.execute(() -> {
+            File[] dirs = root(ctx).listFiles();
+            if (dirs != null) for (File d : dirs) {
+                File pf = new File(d, "manifest.parked.json");
+                if (!pf.exists()) continue;
+                //noinspection ResultOfMethodCallIgnored
+                pf.renameTo(new File(d, "manifest.json"));
+            }
+            retryAt = 0; failures = 0;
+        });
+        resumeAll();
+    }
 
     // ---------- worker (always on ex) ----------
     private void kick() {
@@ -191,7 +219,7 @@ final class ChunkUploader {
                 emit("upload", new JSONObject().put("recordingId", rid).put("seq", c.getInt("seq")).put("ok", true));
             } else if (code == 401 || code == 403 || code == 404 || code == 410) {
                 emit("upload", new JSONObject().put("recordingId", rid).put("seq", c.getInt("seq")).put("ok", false).put("status", code).put("fatal", true));
-                park(m);
+                park(m, code);
             } else backoff(rid, code);
         } catch (Exception ignored) {}
         kick();
@@ -212,7 +240,7 @@ final class ChunkUploader {
         } catch (Exception e) { code = 0; }
         busy = false;
         if (code >= 200 && code < 300) cleanup(m);
-        else if (code == 401 || code == 403 || code == 404 || code == 410) park(m);
+        else if (code == 401 || code == 403 || code == 404 || code == 410) park(m, code);
         else backoff(rid, code);
         kick();
     }
@@ -227,8 +255,10 @@ final class ChunkUploader {
 
     private void markDone(JSONObject m, JSONObject c) { try { c.put("done", true); } catch (Exception ignored) {} save(m); }
 
-    private void park(JSONObject m) {
+    private void park(JSONObject m, int code) {
         manifests.remove(m);
+        try { m.put("parkedStatus", code).put("parkedAt", System.currentTimeMillis()); } catch (Exception ignored) {}
+        save(m);
         File d = dir(m.optString("recordingId"));
         //noinspection ResultOfMethodCallIgnored
         new File(d, "manifest.json").renameTo(new File(d, "manifest.parked.json"));

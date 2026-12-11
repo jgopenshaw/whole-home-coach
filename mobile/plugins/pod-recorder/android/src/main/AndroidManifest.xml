@@ -12,5 +12,9 @@
             android:name="com.podcoach.recorder.RecordingService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- Checks every few minutes that a running recording is still alive; alerts the tech if Android closed it -->
+        <receiver
+            android:name="com.podcoach.recorder.RecorderWatch"
+            android:exported="false" />
     </application>
 </manifest>
