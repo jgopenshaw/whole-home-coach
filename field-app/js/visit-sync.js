@@ -44,10 +44,10 @@ const VS = (() => {
   function customerRow() {
     const j = F.job || {}; const a = String(j.address || '');
     const zip = (a.match(/\b(\d{5})(?:-\d{4})?\b(?!.*\d{5})/) || [])[1] || null;
-    return { external_ref: custRef(), name: j.people || j.home || 'Customer', address: a || null, phone: j.phone || null, email: j.email || null,
+    return { external_ref: custRef(), name: j.people || (j.real ? 'Customer' : j.home) || 'Customer', address: j.real ? null : (a || null), city: j.city || null, phone: j.phone || null, email: j.email || null,
       state: F.consentState || guessState() || null, postal_code: zip };
   }
-  function jobNoPII() { const j = F.job || {}; return { id: j.id, track: j.track || 'tech', time: j.time, booked: j.booked, heat: j.heat } }
+  function jobNoPII() { const j = F.job || {}; return { id: j.id, track: j.track || 'tech', time: j.time, booked: j.booked, heat: j.heat, city: j.city || undefined, state: j.state || undefined } }
   function fieldData() {
     return { job: jobNoPII(), data: noPhotos(F.data), chosen: F.chosen, fired: F.fired, aiCaught: F.aiCaught, guided: F.guided, heard: F.heard,
       listen: F.listen, process: { id: P.id || null, name: P.name, version: P.version, publishedAt: P.publishedAt || null } };

@@ -2,7 +2,7 @@
    App files: cache first, refreshed in the background, so the app opens with a weak signal.
    Fonts and the speech library (cdn.jsdelivr.net): cached the first time they load, so listening works offline.
    The speech model itself is cached by the speech library (browser cache 'transformers-cache'). process.json and API calls: always network. */
-const VERSION = 'whcoach-field-0.2.0';
+const VERSION = 'whcoach-field-0.3.0';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/vendor/supabase.js', 'js/backend.js', 'js/services.js', 'js/listen.js', 'js/recorder.js', 'js/asr-worker.js', 'js/relay.js', 'js/vendor/mqtt.min.js', 'js/homehealth.js', 'js/autofill.js', 'js/core.js', 'js/sales.js', 'js/tenancy.js', 'js/field.js', 'js/coaching.js', 'js/visit-sync.js', 'js/sound.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) });

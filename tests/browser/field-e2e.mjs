@@ -23,9 +23,10 @@ await page.fill('#siEmail', 'tech.a@x.com'); await page.click('[data-act=sisend]
 await page.waitForSelector('#siCode'); await page.fill('#siCode', '000000'); await page.click('[data-act=siverify]');
 await page.waitForSelector('text=wrong or has expired');
 await page.fill('#siCode', '123456'); await page.click('[data-act=siverify]');
-await page.waitForSelector('[data-act=openjob]');
+await page.waitForSelector('[data-act=nvopen]');
 await shot('02-today');
-await page.click('[data-act=openjob] >> nth=0');
+await page.click('[data-act=nvopen]'); await page.fill('#nvJob', '48213'); await page.click('[data-act=nvtype] >> nth=0'); await page.selectOption('#nvState', 'AZ');
+await page.click('[data-act=nvstart]');
 await page.waitForSelector('#consentState');
 const startDisabled = await page.locator('[data-act=start]').isDisabled();
 await shot('03-consent');
