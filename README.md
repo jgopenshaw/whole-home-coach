@@ -37,6 +37,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## The tech is told when a recording stops (new in 0.5.0)
+
+Android can close the app partway through a visit, or the microphone can fail. Before, the tech wasn't told, and the "recording" notification could even stay on screen.
+
+- **On the phone (Android app).** While a recording runs, the phone checks about every 3 minutes, even with the screen off, that the recorder is still alive and audio is still arriving. If it isn't, a loud notification says "Whole-Home Coach stopped recording. Tap to continue." If the microphone fails (or stops answering for 10 seconds), the recording is closed so everything recorded so far uploads, and the tech gets the same alert. Pressing Stop works as before.
+- **In the visit.** The visit says "Recording stopped at 2:14 PM (reason). What was recorded before that is saved. Turn Record back on to keep recording this visit." The Record switch reads "Not recording · Stopped at 2:14 PM. Tap to turn it back on." One tap starts a fresh recording for the same visit. If the app was closed, this shows when it is opened again.
+- **Audio not sent.** If the server refuses audio (for example the recording function is not deployed yet), the audio is no longer kept aside silently. Settings shows "Audio not sent" with a "Send audio again" button. The audio stays on the phone until it is sent.
+- Android 14 and later don't let an app restart the microphone from the background, so the tech's tap is needed to resume.
+- iOS: not covered yet. The iPhone recorder doesn't have the 3-minute check or "Audio not sent", and the app works as before there.
+
 ## The save queue never drops a visit (new in 0.4.0)
 
 Every update the phone makes (visit, checklist answer, step, score, note) goes into a save queue on the phone and is sent when there is signal.

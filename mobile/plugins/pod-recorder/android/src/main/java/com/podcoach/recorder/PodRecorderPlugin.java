@@ -141,4 +141,15 @@ public class PodRecorderPlugin extends Plugin {
 
     @PluginMethod
     public void flush(PluginCall call) { ChunkUploader.get(getContext()).flush(); call.resolve(); }
+
+    /** Recordings the server refused go back in the upload line (Settings > Try again). */
+    @PluginMethod
+    public void retryParked(PluginCall call) { ChunkUploader.get(getContext()).retryParked(); call.resolve(); }
+
+    /** The last recording that stopped without the tech pressing Stop, if any (read once). */
+    @PluginMethod
+    public void lastInterruption(PluginCall call) {
+        JSONObject n = RecorderWatch.takeInterrupted(getContext());
+        try { call.resolve(n == null ? new JSObject() : JSObject.fromJSONObject(n)); } catch (Exception e) { call.resolve(new JSObject()); }
+    }
 }

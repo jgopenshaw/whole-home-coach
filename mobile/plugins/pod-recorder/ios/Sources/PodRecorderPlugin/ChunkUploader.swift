@@ -21,7 +21,7 @@ final class ChunkUploader {
     }
 
     var onEvent: ((String, [String: Any]) -> Void)?
-    private let q = DispatchQueue(label: "podcoach.recorder.upload")
+    private let q = DispatchQueue(label: "whcoach.recorder.upload")
     private var manifests: [String: Manifest] = [:]
     private var busy = false
     private var failures = 0
@@ -237,7 +237,7 @@ final class ChunkUploader {
     private func beginBackgroundTask() {
         DispatchQueue.main.async {
             if self.bgTask != .invalid { return }
-            self.bgTask = UIApplication.shared.beginBackgroundTask(withName: "PodCoachUpload") { self.endBackgroundTask() }
+            self.bgTask = UIApplication.shared.beginBackgroundTask(withName: "WholeHomeCoachUpload") { self.endBackgroundTask() }
         }
     }
     private func endBackgroundTask() {
