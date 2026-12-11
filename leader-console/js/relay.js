@@ -11,6 +11,14 @@
    see scrambled data. Anyone without the pod code sees nothing.
    Fine for demos and a pilot; a paid or self-hosted relay is a
    one-line change in BROKERS below.
+   Third path, once the person is signed in to the real database:
+   Supabase Realtime, on a PRIVATE broadcast channel named
+   whlive:<company id>:<hash>. A database rule (migration 0007)
+   lets only signed-in members of that company join it, so nothing
+   crosses companies even at the transport. It carries the same
+   encrypted messages, so the live monitor keeps working if both
+   free relays are down or blocked on a network. Messages
+   arriving twice (relay and Realtime) are dropped by their id.
    Topics (under a hash of the pod code, never the code itself):
      <root>/tech/<techId>/state      latest visit snapshot (kept by the relay)
      <root>/tech/<techId>/inbox      messages from the leader to that tech
@@ -90,36 +98,78 @@ const Relay = (() => {
     if (onStatusChange) onStatus = onStatusChange;
     stop();
     const c = code(); if (!c || !window.crypto || !crypto.subtle) { report(); return false }
-    await Promise.all([loadLib(), deriveKey(c)]);
+    await deriveKey(c);
     const cid = 'wh_' + Math.random().toString(16).slice(2, 10);
     // pending reliable messages from before a reload: listen for their "got it" again
     pendingOut().forEach(p => watchAck(p.topic));
-    clients = BROKERS.map(url => {
+    let mq = true; try { await loadLib() } catch (e) { mq = false }   // relays unreachable: Realtime alone
+    clients = (mq ? BROKERS : []).map(url => {
       // browserBufferSize: hold at most ~16 KB in the socket, so "latest wins" below sees a slow line right away
       // (the library default of 512 KB lets a weak uplink fall minutes behind)
       const cl = mqtt.connect(url, { clientId: cid + '_' + url.length, clean: true, keepalive: 10, reconnectPeriod: 2000, connectTimeout: 10000,
         browserBufferSize: 16 * 1024, browserBufferTimeout: 250 });
-      cl._pc = { busy: {}, next: {}, since: {} };
-      cl.on('connect', () => { cl._pc.busy = {}; cl._pc.since = {}; subs.forEach(t => cl.subscribe(root + '/' + t, { qos: 0 })); report(); resendSoon(300) });
-      cl.on('close', report); cl.on('offline', report); cl.on('error', () => report());
-      cl.on('message', async (topic, payload) => {
-        const msg = await open(payload); if (!msg) return;
-        const rel = topic.slice(root.length + 1);
-        if (msg._ack) { gotAck(msg._ack, rel); return }
-        const id = msg._id; if (id) { if (seen.has(id)) { if (msg._r) ack(rel, id); return } seen.add(id); if (seen.size > 500) seen = new Set([...seen].slice(-250)) }
-        if (msg._r) {                                          // reliable: say "got it", and apply it only once even after a reload
-          ack(rel, id);
-          const done = store.get(KEY_SEEN, []); if (done.includes(id)) return;
-          done.push(id); store.set(KEY_SEEN, done.slice(-300));
-        }
-        for (const pat in handlers) if (match(pat, rel)) handlers[pat](msg, rel);
-      });
-      return cl;
+      return wire(cl);
     });
+    ensureRealtime();
     report();
     return true;
   }
+  function wire(cl) {
+    cl._pc = { busy: {}, next: {}, since: {} };
+    cl.on('connect', () => { cl._pc.busy = {}; cl._pc.since = {}; subs.forEach(t => cl.subscribe(root + '/' + t, { qos: 0 })); report(); resendSoon(300) });
+    cl.on('close', report); cl.on('offline', report); cl.on('error', () => report());
+    cl.on('message', async (topic, payload) => {
+      const msg = await open(payload); if (!msg) return;
+      const rel = topic.slice(root.length + 1);
+      if (msg._ack) { gotAck(msg._ack, rel); return }
+      const id = msg._id; if (id) { if (seen.has(id)) { if (msg._r) ack(rel, id); return } seen.add(id); if (seen.size > 500) seen = new Set([...seen].slice(-250)) }
+      if (msg._r) {                                          // reliable: say "got it", and apply it only once even after a reload
+        ack(rel, id);
+        const done = store.get(KEY_SEEN, []); if (done.includes(id)) return;
+        done.push(id); store.set(KEY_SEEN, done.slice(-300));
+      }
+      for (const pat in handlers) if (match(pat, rel)) handlers[pat](msg, rel);
+    });
+    return cl;
+  }
+  /* ---------- Supabase Realtime as a third relay (same encrypted bytes, same topics) ----------
+     Looks like an MQTT client to the code above: connected, publish, subscribe, end, reconnect, on(). */
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s) };
+  const unb64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+  // signed in only: the channel is private to the company (the sign-in decides who may join)
+  function realtimeClient() {
+    const sb = window.Backend && Backend.on && Backend.db && Backend.db();
+    const me = window.Backend && Backend.me && Backend.me();
+    if (!sb || typeof sb.channel !== 'function' || !me || !me.tenant_id) return null;
+    const topicName = 'whlive:' + me.tenant_id + ':' + root.slice(-24);
+    const ev = {}; let ch = null;
+    const cl = { connected: false, disconnecting: false, _rt: true,
+      on(name, f) { (ev[name] = ev[name] || []).push(f); return cl },
+      subscribe() { },                                    // one channel per pod carries every topic; handlers filter
+      publish(topic, body, _opts, cb) {
+        if (!ch || !cl.connected) { cb && cb(); return }
+        Promise.resolve(ch.send({ type: 'broadcast', event: 'm', payload: { t: topic, b: b64(body) } })).then(() => cb && cb(), () => cb && cb());
+      },
+      end(_force, cb) { cl.disconnecting = true; const old = ch; ch = null; cl.connected = false; Promise.resolve(old && sb.removeChannel(old)).catch(() => { }).then(() => { cl.disconnecting = false; emit('close'); cb && cb() }) },
+      reconnect() { if (ch) return; join() } };
+    function emit(name, ...a) { (ev[name] || []).forEach(f => { try { f(...a) } catch (e) { } }) }
+    function join() {
+      ch = sb.channel(topicName, { config: { private: true, broadcast: { self: false, ack: true } } });
+      ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload && payload.t && payload.b) emit('message', payload.t, unb64(payload.b)) });
+      ch.subscribe(st => { const up = st === 'SUBSCRIBED'; if (up !== cl.connected) { cl.connected = up; emit(up ? 'connect' : 'close') } });
+    }
+    join();
+    return cl;
+  }
+  // add the Realtime path as soon as the person is signed in (the link may start before sign-in finishes)
+  function ensureRealtime() {
+    if (!key || !root || clients.some(c => c._rt)) return;
+    const rt = realtimeClient(); if (rt) { clients.push(wire(rt)); report() }
+  }
+  setInterval(ensureRealtime, 5000);
   function stop() { clients.forEach(c => { try { c.end(true) } catch (e) { } }); clients = []; report() }
+  /** Which paths are up: {relays, realtime}. */
+  function paths() { return { relays: clients.filter(c => !c._rt && c.connected).length, realtime: clients.some(c => c._rt && c.connected) } }
   function match(pat, t) { const a = pat.split('/'), b = t.split('/'); if (a.length !== b.length) return false; return a.every((x, i) => x === '+' || x === b[i]) }
   /** Listen on a topic pattern under the pod (use + for one level). */
   function on(pattern, fn) { handlers[pattern] = fn; if (!subs.includes(pattern)) subs.push(pattern); clients.forEach(c => { if (c.connected) c.subscribe(root + '/' + pattern, { qos: 0 }) }) }
@@ -208,10 +258,10 @@ const Relay = (() => {
   }
 
   /** Remove a kept copy (for example when a visit is cleared). */
-  function clear(topic) { clients.forEach(c => { if (c.connected) c.publish(root + '/' + topic, new Uint8Array(0), { qos: 0, retain: true }) }) }
+  function clear(topic) { clients.forEach(c => { if (c.connected && !c._rt) c.publish(root + '/' + topic, new Uint8Array(0), { qos: 0, retain: true }) }) }
   function setCode(c) { store.set(KEY_CODE, c ? pretty(c) : null) }
   function connected() { return clients.some(c => c.connected) }
 
-  return { start, stop, on, send, sendReliable, onAck, pending, clear, code: () => pretty(code()), setCode, newCode, techId, connected, normalize, kick, canZip };
+  return { start, stop, on, send, sendReliable, onAck, pending, clear, code: () => pretty(code()), setCode, newCode, techId, connected, normalize, kick, canZip, paths };
 })();
 window.Relay = Relay;

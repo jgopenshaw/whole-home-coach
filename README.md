@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Live link: Supabase Realtime as a third path (new in 0.12.0)
+
+The live monitor ran only over two free public relays (emqx, hivemq) with no uptime promise. On a network that blocks them, the leader saw nothing.
+
+- **Third path:** once a person is signed in, the phone and the console also join a Supabase Realtime broadcast channel. It carries the same encrypted messages, so Supabase never sees their content, and nothing is stored. Messages that arrive twice (relay and Realtime) are dropped by their id. Guaranteed leader messages and their "got it" work over it too. If the relays can't load at all, the link runs on Realtime alone. `Relay.paths()` reports `{relays, realtime}`.
+- **Private to each company:** the channel is private and named `whlive:<company id>:<pod-code hash>`. Migration `20261211000007_live_realtime.sql` adds rules on `realtime.messages`, so only signed-in, active members of that company can join, receive or send. Another company, someone not on a Team page, and a signed-out visitor are all refused. `backend/tests/realtime_test.sql` proves this. Pod Coach's version uses an open channel; this one doesn't.
+- **Demo mode:** unchanged, relays only.
+- **Setup:** none. Optional: in Supabase, Project Settings > Realtime, turn off "Allow public access" so only private channels can be used.
+
 ## Live link holds up on weak signal (new in 0.11.0)
 
 Techs work in basements, attics and homes with one bar. See [docs/CONNECTIVITY.md](docs/CONNECTIVITY.md) for what each part does with weak or no signal.
