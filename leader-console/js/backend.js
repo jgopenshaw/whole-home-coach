@@ -159,6 +159,36 @@ const Backend = (() => {
     removeOps([op]); delete op.sending;
     const a = Object.assign({}, op, { err: String(err || '').slice(0, 300), asideAt: Date.now() });
     ASIDE.push(a); persist('aside', 'put', a);
+    if (op.t !== 'client_errors' && op.t !== 'member_devices') report('save_refused', String(err || ''), { table: op.t || null, fn: op.f || null });
+  }
+
+  /* ---------- health: the phone reports its own problems and checks in (daily health report) ----------
+     Never customer data: error text, codes, ids and versions only. Error text is scrubbed before it is queued:
+     email addresses, phone numbers and the row values a database error can echo ("Failing row contains (...)",
+     "Key (...)=(...)") are removed, and quoted text is cut. At most 30 reports an hour. */
+  function scrub(t) {
+    return String(t || '')
+      .replace(/Failing row contains \(.*\)/gi, 'Failing row contains (removed)')
+      .replace(/Key \(([^)]*)\)=\([^)]*\)/g, 'Key ($1)=(removed)')
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '(email)')
+      .replace(/\+?\d[\d ().-]{6,}\d/g, '(number)')
+      .replace(/"([^"]{25,})"|'([^']{25,})'/g, '"(text)"')
+      .slice(0, 500);
+  }
+  let reportsThisHour = 0, hourStart = Date.now();
+  function report(kind, message, context) {
+    if (!on || !me) return;
+    if (Date.now() - hourStart > 3600000) { hourStart = Date.now(); reportsThisHour = 0 }
+    if (++reportsThisHour > 30) return;
+    queue({ k: 'up', t: 'client_errors', r: [{ id: uuid(), kind, message: scrub(message), context: context || {}, app_version: C.APP_VERSION || null }], c: 'id', ign: true, key: null });
+  }
+  function checkIn(device) {
+    if (!on || !me) return;
+    const d = device || {};
+    queue({ k: 'up', t: 'member_devices', r: [{ member_id: me.id, tenant_id: me.tenant_id, app_version: C.APP_VERSION || null,
+      platform: d.platform || null, model: d.model || null, background_ok: d.background_ok == null ? null : !!d.background_ok,
+      waiting: Q.filter(o => o.t !== 'member_devices').length, refused: ASIDE.length, audio_waiting: d.audio_waiting || 0, audio_refused: d.audio_refused || 0,
+      last_seen: new Date().toISOString() }], c: 'member_id', ign: false, key: 'checkin' });
   }
 
   /* --- which errors are which --- */
@@ -284,6 +314,6 @@ const Backend = (() => {
   function db() { return sb }
   function functionsUrl() { return on ? C.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1' : '' }
 
-  return { on, init, sendCode, verifyCode, signOut, loadMe, me: () => me, status, onChange, put, call, flush: () => { flushNow(); return ready || Promise.resolve() }, uuid, token, db, functionsUrl, notSaved, retryNotSaved, whenStored: () => chain };
+  return { on, init, sendCode, verifyCode, signOut, loadMe, me: () => me, status, onChange, put, call, flush: () => { flushNow(); return ready || Promise.resolve() }, uuid, token, db, functionsUrl, notSaved, retryNotSaved, whenStored: () => chain, report, checkIn, scrub };
 })();
 window.Backend = Backend;

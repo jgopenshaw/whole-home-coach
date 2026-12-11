@@ -1,0 +1,20 @@
+# Every morning: the pilot health report (functions/health). Emails it when RESEND_API_KEY, HEALTH_EMAIL_TO
+# and HEALTH_EMAIL_FROM are set as Supabase secrets (deploy-backend sets them from repository secrets);
+# the report is always printed in this job's log too. 14:00 UTC = 7 AM Arizona, 9 AM Eastern.
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; does nothing until they are set.
+name: health-report
+on:
+  schedule: [{ cron: "0 14 * * *" }]
+  workflow_dispatch:
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Daily health report
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::secrets not set; skipping"; exit 0; fi
+          out=$(curl -sS --max-time 120 -X POST "$URL/functions/v1/health" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "$out" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('subject','')); print(d.get('text', d)); print('emailed:', d.get('emailed'), d.get('emailError',''))"
