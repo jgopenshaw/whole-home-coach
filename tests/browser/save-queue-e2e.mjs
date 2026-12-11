@@ -31,7 +31,9 @@ async function signIn(page) {
   await page.waitForSelector('#siCode');
   await page.fill('#siCode', '123456'); await page.click('[data-act=siverify]'); await page.waitForSelector('[data-act=nvopen]');
 }
-const okLog = page => page.evaluate(() => JSON.parse(localStorage.getItem('fake_ok') || '[]'));
+// the phone's own health check-ins and reports (upgrade 6) share the queue; these checks count only this test's updates
+const HEALTH = ['member_devices', 'client_errors'];
+const okLog = page => page.evaluate(h => JSON.parse(localStorage.getItem('fake_ok') || '[]').filter(x => !h.includes(x.table)), HEALTH);
 const waitFor = async (page, fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn)) return true; await page.waitForTimeout(100) } return false };
 
 /* 1. 45 updates, 30 failed sends, an app restart, then batched sending */
@@ -43,7 +45,8 @@ const waitFor = async (page, fn, ms = 20000) => { const t = Date.now(); while (D
     for (let i = 1; i <= 15; i++) Backend.put('interactions', [{ id: 'v-1', client_ref: 'v-1', status: 'in_progress', summary: 'update ' + i }], 'tenant_id,client_ref');
     for (let i = 1; i <= 30; i++) Backend.put('checklist_results', [{ interaction_id: 'v-1', item_id: 'c' + i, value: i }], 'interaction_id,item_id');
   });
-  check('45 updates waiting', await waitFor(page, () => Backend.status().waiting === 45), await page.evaluate(() => Backend.status().waiting));
+  // 45 updates, plus at most one health check-in (the newest replaces older ones)
+  check('45 updates waiting', await waitFor(page, () => Backend.status().waiting >= 45 && Backend.status().waiting <= 46), await page.evaluate(() => Backend.status().waiting));
   // let about half of the 30 failures happen, then restart the app
   await waitFor(page, () => +localStorage.getItem('fake_fail') <= 15);
   await page.evaluate(() => Backend.whenStored());
@@ -52,7 +55,7 @@ const waitFor = async (page, fn, ms = 20000) => { const t = Date.now(); while (D
   await page.reload();
   await page.waitForSelector('[data-act=nvopen]');
   const afterRestart = await page.evaluate(() => Backend.status().waiting);
-  check('updates survive the restart', afterRestart === 45, { before, afterRestart });
+  check('updates survive the restart', before.waiting >= 45 && afterRestart >= before.waiting && afterRestart <= 46, { before, afterRestart });
   check('everything arrives once signal returns', await waitFor(page, () => Backend.status().waiting === 0 && +localStorage.getItem('fake_fail') === 0, 30000), await page.evaluate(() => Backend.status()));
   const log = await okLog(page), attempts = await page.evaluate(() => +localStorage.getItem('fake_attempts'));
   const inter = log.filter(x => x.table === 'interactions'), chk = log.filter(x => x.table === 'checklist_results');

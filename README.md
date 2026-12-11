@@ -37,6 +37,23 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Daily health email (new in 0.8.0)
+
+Before, nothing told anyone when something broke: a crash, a row the database refused, a recording that stopped, or a phone that stopped syncing.
+
+- **Phones report problems:** app errors, rows the database refused, and recordings the phone stopped early. Reports carry error text, codes, ids and versions only. Before a report is queued, the phone removes email addresses, phone numbers, the row values a database error can repeat, and long quoted text. At most 30 reports an hour per phone.
+- **Phones check in:** when the app opens, when it comes back, and every 10 minutes. A check-in records the app version, phone model, whether background recording is allowed, and how many updates and audio pieces are waiting or refused. There's one row per person.
+- **Every morning at 7 AM Arizona time (14:00 UTC)**, `.github/workflows/health-report.yml` calls the `health` function. It sends one plain-text report per company covering the last 24 hours:
+  - visits, and how many were recorded
+  - recordings by status, and recordings stuck or failed in the last 7 days
+  - problems the phones reported
+  - phones with background recording off, with refused or waiting items, or not seen for a day
+  - mixed app versions
+- **Who sees what:** the tables are `client_errors` and `member_devices`. Company and person always come from the sign-in. Techs write their own rows but don't read them. Pod leaders read their pod, managers and admins their company, and nothing crosses companies. `health_report()` is for the service role only. `backend/tests/health_test.sql` proves this.
+- **Setup:**
+  - The morning job needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (the same as the sweep). The report always prints in the job's log.
+  - To get it by email, add repository secrets `RESEND_API_KEY` (resend.com), `HEALTH_EMAIL_TO` (one or more addresses, comma-separated) and `HEALTH_EMAIL_FROM` (an address on a domain verified in Resend). `deploy-backend` copies them to Supabase. Without them, nothing is emailed and nothing breaks.
+
 ## Recordings never stay stuck (new in 0.7.0)
 
 Before, the full transcript ran in the background of one request, and nothing retried it. A long visit could hit the time limit and stay "Transcribing" forever. A phone lost before it sent "finish" left the recording open. A transcription error was final.

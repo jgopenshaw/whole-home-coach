@@ -2,7 +2,7 @@
    SUPABASE_URL + SUPABASE_ANON_KEY: the same values as the field app (Supabase > Project Settings > API).
    Empty = demo with sample data. */
 window.CONFIG = {
-  APP_VERSION: '0.7.0',
+  APP_VERSION: '0.8.0',
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
   API_BASE: '',        // legacy mock switch (services.js); leave empty

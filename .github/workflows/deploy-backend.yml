@@ -43,6 +43,15 @@ jobs:
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy recording --no-verify-jwt --project-ref "$PROJECT_REF"
+      - name: Deploy the health report function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy health --project-ref "$PROJECT_REF"
+      - name: Health report email (optional)
+        if: env.skip != '1' && env.RS != ''
+        working-directory: backend
+        env: { RS: "${{ secrets.RESEND_API_KEY }}", TO: "${{ secrets.HEALTH_EMAIL_TO }}", FROM: "${{ secrets.HEALTH_EMAIL_FROM }}" }
+        run: supabase secrets set RESEND_API_KEY="$RS" HEALTH_EMAIL_TO="$TO" HEALTH_EMAIL_FROM="$FROM" --project-ref "$PROJECT_REF"
       - name: Transcription key
         if: env.skip != '1' && env.DG != ''
         working-directory: backend

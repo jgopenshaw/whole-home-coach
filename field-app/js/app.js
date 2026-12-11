@@ -282,7 +282,7 @@ function startListening(){
         if(st==='gap'){F.tx.push({cue:`Recording was interrupted for ${mins(Math.round((x&&x.ms||0)/1000))} (${x&&x.reason||'phone call or another app'}).`,at:clock()});refresh();return}
         if(st==='interrupted'){F.micState='paused: interrupted by a call or another app. It resumes by itself.';refresh();LIVE.tick(true);return}
         if(st==='recording'){if(/^paused: interrupted/.test(F.micState||''))F.micState='listening';refresh();return}
-        if(st==='stopped'){recStoppedNote(x&&x.message);return}
+        if(st==='stopped'){recStoppedNote(x&&x.message);Backend.report('recording_stopped',x&&x.message||'stopped',{recording_id:x&&x.recordingId||null});return}
         if(st==='error'){F.micState='error: '+(x&&x.message||'recorder stopped');refresh();LIVE.tick(true)}};
       if(native)batteryNudge();
       VS.startRecording(recState_,native?(b64=>Listen.pushPcm(b64)):null)
@@ -304,14 +304,26 @@ function recStoppedNote(reason,at){
   F.tx.push({cue:`Recording stopped at ${t}${reason?' ('+reason+')':''}. What was recorded before that is saved. Turn Record back on to keep recording this visit.`,at:clock()});
   toast('Recording stopped. Turn Record back on.');refresh();LIVE.tick(true);
 }
+/* ---- health: report problems and check in (signed in only; see backend.js report / checkIn) ---- */
+window.addEventListener('error',e=>{if(window.Backend&&REAL())Backend.report('js_error',(e.message||'error')+(e.filename?' @'+String(e.filename).split('/').pop()+':'+e.lineno:''),{view:V.view,screen:F.screen||null})});
+window.addEventListener('unhandledrejection',e=>{if(window.Backend&&REAL())Backend.report('js_error','unhandled: '+String(e.reason&&e.reason.message||e.reason).slice(0,300),{view:V.view})});
+async function checkIn(){
+  if(!window.Backend||!REAL())return;
+  const d={platform:window.Capacitor&&Capacitor.getPlatform?Capacitor.getPlatform():'web'};
+  try{if(window.Rec&&Rec.native){d.audio_waiting=await Rec.pending();d.audio_refused=Rec.parked?await Rec.parked():0;const b=Rec.battery?await Rec.battery():null;if(b){d.model=((b.manufacturer||'')+' '+(b.model||'')).trim();d.background_ok=!!(b.ignoring&&!b.restricted)}}}catch(e){}
+  if(!d.model)d.model=navigator.userAgent.slice(0,120);
+  Backend.checkIn(d);
+}
+setInterval(checkIn,10*60000);
 /* When the app opens or comes back: did the phone stop a recording while we were away? */
 async function checkInterruption(){
   if(!window.Rec||!Rec.native||!REAL()||!Rec.lastInterruption)return;
   const n=await Rec.lastInterruption();if(!n)return;
+  Backend.report('recording_stopped',n.reason||'stopped',{recording_id:n.recordingId||null,at:n.at||null});
   if(F.job&&F.screen!=='brief'){if(!F.recOn)F.recOn=true;recStoppedNote(n.reason,n.at)}
   else toast('A recording stopped early ('+(n.reason||'the phone closed the app')+'). Its audio is saved.');
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkInterruption();if(V.view==='settings'&&phoneSetupCard.b!==undefined){phoneSetupCard.b=undefined;renderSettings()}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkInterruption();checkIn();if(V.view==='settings'&&phoneSetupCard.b!==undefined){phoneSetupCard.b=undefined;renderSettings()}}});
 function stopListening(){F.recOn=false;if(window.SoundCheck)SoundCheck.reset();Services.transcription.stop();if(window.ScreenAwake)ScreenAwake.off();if(window.VS)VS.stopRecording()}
 
 /* ---- Recording switch: one tap does everything ----
@@ -606,7 +618,7 @@ async function boot(reload){
   if(REAL()){JOBS=[];loadMyVisits()}
   else Services.jobs.today(role()).then(j=>{JOBS=j;if(V.view==='today')renderToday()});
   render();
-  if(!reload){setTimeout(showInstallHint,1500);LIVE.start();setTimeout(checkInterruption,800)}
+  if(!reload){setTimeout(showInstallHint,1500);LIVE.start();setTimeout(checkInterruption,800);setTimeout(checkIn,3000)}
 }
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&!window.POD_NATIVE_BUILD){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 boot();
