@@ -37,6 +37,19 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Pilot dry run plan (new in 0.10.0)
+
+[docs/PILOT_DRY_RUN.md](docs/PILOT_DRY_RUN.md) is the two-day check before the first real customer is recorded. Day 1 is 17 tests on the techs' own phones against the real backend:
+- install and phone setup
+- a short visit, and a whole-home check with two systems
+- a 90-minute visit with the screen off
+- dead zone and weak signal
+- a phone call, Android closing the app, and a restart mid-visit
+- noise, asking the leader, and safety words
+- updating, a refused row, the health email, and low storage
+
+Day 2 is 4 tests with the pod leaders: pricing and publishing, the live monitor, reviewing a visit, and a coaching 1-on-1. Each test has a pass condition and says whether a failure blocks launch. There's a results table and a go/no-go rule at the end.
+
 ## App download link and update banner (new in 0.9.0)
 
 The Android test build used to be only on a GitHub release of this private repository, which techs can't open on their phones.
