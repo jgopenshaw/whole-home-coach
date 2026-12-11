@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## App download link and update banner (new in 0.9.0)
+
+The Android test build used to be only on a GitHub release of this private repository, which techs can't open on their phones.
+
+- **Download link:** every signed build from `main` (`android-test-build`) is also uploaded to Supabase Storage at `https://<project>.supabase.co/storage/v1/object/public/app/whole-home-coach-field.apk`, along with `latest.json` (`{version, code, url, at}`). The link is printed on the build's summary page in GitHub Actions. Techs open it on the phone and install. There's no GitHub account and no Play Store involved.
+- **Update banner:** the Android app reads `latest.json` when it opens and when it comes back, at most every 3 hours. If the build number is newer than its own, the Today screen shows **New version ready** with a **Download** button. The banner never shows while a visit is in progress, and it only offers `https` links. iPhone, the browser and demo mode don't check.
+- **Storage bucket:** migration `20261211000006_app_downloads.sql` creates the public bucket `app`, which holds only APKs and JSON up to 150 MB. It's public on purpose: the APK holds only the public anon key, and access is decided by sign-in and row-level security. Only the service role (the build) can upload.
+- **Setup:** repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (already used by the sweep and health report), and `ANDROID_SIGNING_KEY`. Only signed builds are published, so that each one installs over the last. Without them, the build still goes to the GitHub release as before.
+
 ## Daily health email (new in 0.8.0)
 
 Before, nothing told anyone when something broke: a crash, a row the database refused, a recording that stopped, or a phone that stopped syncing.
