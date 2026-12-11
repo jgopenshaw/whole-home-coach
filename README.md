@@ -37,6 +37,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Real visits only (new in 0.3.0)
+
+Signed in to a real account, the field app shows nothing made up:
+- **Today** lists only the tech's own visits (from the database) and a **Start a new visit** form: job number from the field service system (saved as the visit's `external_job_id`), visit type, optional customer last name, city and state. The state sets the recording consent rules. The customer's name goes only to the locked `customers` table, never on the visit row or over the live link.
+- **Coach questions** all go to the real pod leader. No scripted AI answers and no simulated leader reply. If the leader's console is closed the tech is told at once; if it is open and nobody answers within 2 minutes, the tech is told to keep going and call. Questions with safety words (gas, CO, carbon monoxide, smoke, sparks, shock, burning smell) are flagged as safety items.
+- **Failed checks and CO readings** show as system notes, never as AI or leader messages.
+- The pod leader's **real first name** is loaded at sign-in (the pod's active `lead` member) and used everywhere the app says who answers.
+- Demo-only controls (Fill demo values, suggested questions, the demo conversation option, the Mock data flag) are hidden. The Home Health bundle shows "Quote on site" until the leader sets real prices.
+- Demo mode (no backend settings) is unchanged. Tested by `tests/browser/real-visits-e2e.mjs`.
+
 ## Answers from the conversation (new in 0.2.0)
 
 `field-app/js/autofill.js` reads every transcribed line (on-device speech, browser speech or the demo) against the questions on the current step and fills the answer boxes: numbers with their units (years, grains, ppm, microfarads, amps, inches, square feet, tons), choices said out loud (heat pump, R-410A, two story, no surge protector), checklist findings (weak airflow, popping, lights dim), pass or fail on checks, dates and times, and the homeowner's own words for notes fields. Each filled answer shows a "Heard" tag with the words it came from, and the transcript notes what was filled.

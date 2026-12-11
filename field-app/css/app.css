@@ -488,3 +488,7 @@ body.in-visit .installhint{display:none}
 label.toggle{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}
 label.toggle input{margin-top:3px;width:20px;height:20px;flex:none}
 label.toggle small{display:block;color:var(--muted,#667);font-size:13px;margin-top:2px}
+
+/* new-visit form (signed in) */
+.nv{display:grid;gap:10px}.nv .lbl{display:grid;gap:4px}.nv-row{display:flex;gap:10px;flex-wrap:wrap}.nv-row .lbl{min-width:120px}
+.nv-err{color:var(--fail);font-size:13px;font-weight:600;margin-top:-4px}.nv-foot{display:flex;gap:8px;justify-content:flex-end}.nv-open{width:100%;padding:14px}

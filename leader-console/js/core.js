@@ -171,7 +171,25 @@ function proposal(){
 }
 
 /* ---------------- coach (simulated) ---------------- */
-const LEAD='Marcus';
+let LEAD='Marcus';   // the pod leader's first name: sample name in demo mode, the real leader's after sign-in
+/* Signed in to a real account (field app only): no scripted answers, no simulated leader, no sample data. */
+function REAL(){return !!(window.VS&&VS.live())}
+const SAFETY_RX=/\b(gas|co|carbon monoxide|smoke|smoking|sparks?|sparking|shock(ed|ing)?|burning smell|smells? (like )?burning|smell of burning)\b/i;
+function leadInitials(){const w=String(LEAD).replace(/^your /,'').split(/\s+/).filter(Boolean);return REAL()?(w.length?w.map(x=>x[0]).join('').slice(0,2).toUpperCase():'PL'):'MR'}
+const LEAD_WAIT_MS=()=>window.WHC_LEAD_WAIT_MS||120000;   // tests shorten it
+/* Real account: every question goes to the real pod leader. Nothing answers in their place. */
+function realAsk(text){
+  const safety=SAFETY_RX.test(text);const online=!!(window.LIVE&&LIVE.leaderOnline&&LIVE.leaderOnline());
+  coachPush({from:'me',text,q:1,safety});
+  if(safety)F.flags.safety=true;
+  coachPush({from:'sys',esc:true,safety,text:(safety?`Safety item sent to ${LEAD}. If anyone could be in danger, get everyone out first and call 911. `:`Sent to ${LEAD}. `)+
+    (online?'Their answer shows here.':`${LEAD}'s console is not open right now, so they will see it when they open it. Keep going with the visit, and call ${LEAD} if it cannot wait.`)});
+  const t=Date.now();F.typing='lead';F.waitQ={t,text,safety,online};
+  const me=F;const id=setTimeout(()=>{if(F!==me||F.typing!=='lead'||!F.waitQ||F.waitQ.t!==t)return;
+    if(window.LIVE&&LIVE.leaderOnline&&LIVE.leaderOnline())coachPush({from:'sys',text:`No answer from ${LEAD} after 2 minutes. Keep going with the visit, and call ${LEAD} if it cannot wait.`});
+    F.waitQ.nudged=true;if(typeof persistVisit==='function')persistVisit();if(typeof refresh==='function')refresh();else renderField()},LEAD_WAIT_MS());
+  F.timers.push(id);if(typeof persistVisit==='function')persistVisit();renderField();
+}
 const SCRIPTS={
   arrive:[{q:'They say they only want the $79 tune-up, no upsell.',a:'That works. Say: "Perfect, that is exactly what today is. I check 40-plus points and show you a photo of anything I find. You decide what, if anything, gets done." Then go to equipment.',conf:93,src:`${LEAD}'s past replies (23 similar)`}],
   equip:[{q:"Data plate is unreadable. How do I get the age?",a:'Use the indoor unit serial number; most brands put the year in the first 2 to 4 digits. If that fails, check for a permit sticker at the panel. Enter your best estimate and add "est." in the model field.',conf:88,src:'Company process v3, tech wiki'}],
@@ -187,6 +205,7 @@ const KEYWORDS=[['capacitor','indoor'],['refrigerant','outdoor'],['top off','out
 function scriptsFor(){const s=curStep();return s&&SCRIPTS[s.key]?SCRIPTS[s.key]:SCRIPTS.arrive}
 function coachPush(m){F.coach.push(Object.assign({t:Date.now()},m));if(!F.coachOpen&&m.from!=='me')F.unread++;}
 function ask(text,script){
+  if(REAL())return realAsk(text);
   coachPush({from:'me',text});
   let sc=script;
   if(!sc){const low=(' '+text.toLowerCase()+' ');const hit=KEYWORDS.find(k=>low.includes(k[0]));sc=hit?SCRIPTS[hit[1]][0]:null}
@@ -206,6 +225,10 @@ function ask(text,script){
 }
 function autoFail(f,d){
   if(F.seenFail[f.id])return;F.seenFail[f.id]=true;
+  if(REAL()){   // real account: system notes only, never an AI or leader voice
+    if(f.id==='f_co'&&outOfRange(f,d.v)){F.flags.safety=true;coachPush({from:'sys',esc:true,safety:true,text:`CO reading ${d.v} ppm is above range. This is a safety item and ${LEAD} has been alerted. Follow your company's CO procedure.`});return}
+    coachPush({from:'sys',text:`Finding logged: "${f.label}". Add a photo so it shows in the findings review.`});return;
+  }
   if(f.id==='f_co'&&outOfRange(f,d.v)){
     F.flags.safety=true;
     coachPush({from:'sys',text:`CO reading ${d.v} ppm is above range. Safety items always go to ${LEAD}.`,esc:true,safety:true});

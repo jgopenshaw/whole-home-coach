@@ -23,11 +23,11 @@ function phoneHTML(){
 }
 function briefHTML(){
   const j=J();
-  return `<div class="ph-head"><div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Back to today">‹</button><span class="eyebrow" style="flex:1">Today · ${esc(j.time)} appointment</span></div><div class="ph-head-row"><h2>${esc(j.home)}</h2><span class="pill ${/Hot/.test(j.heat)?'fail':/Cold/.test(j.heat)?'plain':'warn'}">${esc(j.heat)}</span></div></div>
+  return `<div class="ph-head"><div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Back to today">‹</button><span class="eyebrow" style="flex:1">${j.real?'Started '+esc(j.time)+' · '+esc(j.booked):'Today · '+esc(j.time)+' appointment'}</span></div><div class="ph-head-row"><h2>${esc(j.home)}</h2>${j.heat?`<span class="pill ${/Hot/.test(j.heat)?'fail':/Cold/.test(j.heat)?'plain':'warn'}">${esc(j.heat)}</span>`:''}</div></div>
   <div class="ph-body"><div class="brief">
-    <dl class="kv"><dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd><dt>Address</dt><dd>${esc(j.address)}</dd><dt>Booked for</dt><dd>${esc(j.booked)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Job</dt><dd class="mono">${esc(j.id.toUpperCase())} (mock)</dd></dl>
+    ${j.real?`<dl class="kv"><dt>Job</dt><dd class="mono">${esc(j.id)}</dd><dt>Visit type</dt><dd>${esc(j.booked)}</dd>${j.people?`<dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd>`:''}<dt>Location</dt><dd>${esc(j.address)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Pod leader</dt><dd>${esc(LEAD)}</dd></dl>`:`<dl class="kv"><dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd><dt>Address</dt><dd>${esc(j.address)}</dd><dt>Booked for</dt><dd>${esc(j.booked)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Job</dt><dd class="mono">${esc(j.id.toUpperCase())} (mock)</dd></dl>
     <div class="leadnote"><div class="who"><span class="avatar">MR</span><div><b>${LEAD}</b> <span class="muted">· your sales lead · booked this call</span></div></div>
-      <div style="font-size:14px">"${esc(j.leadNote)}"</div></div>
+      <div style="font-size:14px">"${esc(j.leadNote)}"</div></div>`}
     ${listenNote()}
     ${VS.consentHTML()}
     <div class="banner ai"><span>◆</span><span>Coach listens to the conversation, follows every step, and answers in your earbud and on screen. It answers right away when it is sure, and sends anything about discounts, safety or financing to ${LEAD}.</span></div>
@@ -46,7 +46,7 @@ function stepHTML(){
   if(s.special==='hh'&&window.HH)special=HH.stepHTML(s);
   const hidden=P.steps.filter(x=>x.cond&&x.cond.length&&!vs.includes(x));
   return `<div class="ph-head">
-    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx+1} of ${vs.length}${checks.length?` · ${done}/${checks.length} checked`:''}</span><button class="demo" data-act="demofill">Fill demo values</button></div>
+    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx+1} of ${vs.length}${checks.length?` · ${done}/${checks.length} checked`:''}</span>${REAL()?'':'<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
     <div class="ph-head-row"><h2>${esc(s.title)}</h2></div>
     <div class="prog">${prog}</div></div>
   ${recBarHTML()}
@@ -116,7 +116,7 @@ function tierHTML(t,inPresent){
 }
 function proposalHTML(){
   const pr=proposal();
-  if(!pr.fs.length)return `<div class="empty">No findings yet, so there is nothing to price. Use "Fill demo values" on the test steps, then come back.</div>`;
+  if(!pr.fs.length)return `<div class="empty">No findings yet, so there is nothing to price.${REAL()?'':' Use "Fill demo values" on the test steps, then come back.'}</div>`;
   return `<div class="secthead"><span>Options for the ${esc(J().home.replace(/ residence$/,''))} home</span><button class="btn small ghost" data-act="present">Present full screen</button></div>
     ${prioReminder('present')}
     <div class="banner ai"><span>◆</span><span>Built from ${pr.fs.length} failed checks. Prices come from the price book (mock).</span></div>
@@ -137,16 +137,16 @@ function coachHTML(){
   const msgs=F.coach.map(m=>{
     if(m.from==='me')return `<div class="msg me"><div class="bubble">${esc(m.text)}</div></div>`;
     if(m.from==='sys')return `<div class="msg sys"><div class="bubble">${m.safety?'<b style="color:var(--fail)">Safety · </b>':'↑ '}${esc(m.text)}</div></div>`;
-    if(m.from==='lead')return `<div class="msg lead"><div class="who"><span class="avatar">MR</span><b>${LEAD}</b><span class="pill info">Sales lead</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span>Saved as a training example</span></div></div>`;
+    if(m.from==='lead')return `<div class="msg lead"><div class="who"><span class="avatar">${leadInitials()}</span><b>${esc(LEAD)}</b><span class="pill info">Pod leader</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span>Saved as a training example</span></div></div>`;
     return `<div class="msg ai"><div class="who"><span class="avatar ai">AI</span><b>Coach</b><span class="muted" style="font-size:12px">in ${LEAD}'s style</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span class="pill ai">${m.conf}% confident</span><span>Source: ${esc(m.src)}</span></div></div>`;
   }).join('');
   return `<div class="scrim" data-act="coach"></div><div class="sheet" role="dialog" aria-label="Coach">
-   <div class="sheet-head"><span class="avatar ai">AI</span><h3>Live coach</h3><span class="pill plain">${LEAD} watching</span><button class="iconbtn" data-act="coach" aria-label="Close coach">✕</button></div>
-   <div class="sheettabs"><button data-act="stab" data-t="live" aria-pressed="${F.sheetTab!=='ask'}">Conversation</button><button data-act="stab" data-t="ask" aria-pressed="${F.sheetTab==='ask'}">Ask Coach · ${LEAD}</button></div>
-   ${F.sheetTab!=='ask'?transcriptHTML():`<div class="msgs">${msgs||`<div class="empty">Ask anything about this step. Tap a suggestion below to see how Coach answers, and how it hands off to ${LEAD} when it should.</div>`}
-   ${F.typing?`<div class="typing">${F.typing==='ai'?'Coach is drafting…':LEAD+' is typing…'}</div>`:''}</div>
-   <div class="suggest">${sc.map((x,i)=>`<button data-act="suggest" data-i="${i}" title="${esc(x.q)}">${esc(x.q)}</button>`).join('')}${SCRIPTS.present!==sc?`<button data-act="suggestk" data-k="present">${esc(SCRIPTS.present[0].q)}</button>`:''}</div>
-   <form class="compose" id="composeForm"><input class="input" id="coachIn" value="${esc(F.draft)}" placeholder="Ask Coach or ${LEAD}…" autocomplete="off"><button class="btn primary">Send</button></form>`}
+   <div class="sheet-head">${REAL()?`<span class="avatar">${leadInitials()}</span><h3>Ask ${esc(LEAD)}</h3><span class="pill plain">${window.LIVE&&LIVE.leaderOnline&&LIVE.leaderOnline()?'Console open':'Console closed'}</span>`:`<span class="avatar ai">AI</span><h3>Live coach</h3><span class="pill plain">${LEAD} watching</span>`}<button class="iconbtn" data-act="coach" aria-label="Close coach">✕</button></div>
+   <div class="sheettabs"><button data-act="stab" data-t="live" aria-pressed="${F.sheetTab!=='ask'}">Conversation</button><button data-act="stab" data-t="ask" aria-pressed="${F.sheetTab==='ask'}">${REAL()?'Ask '+esc(LEAD):'Ask Coach · '+LEAD}</button></div>
+   ${F.sheetTab!=='ask'?transcriptHTML():`<div class="msgs">${msgs||`<div class="empty">${REAL()?'Ask '+esc(LEAD)+' anything about this step. Every question goes to '+esc(LEAD)+'; safety questions are flagged.':'Ask anything about this step. Tap a suggestion below to see how Coach answers, and how it hands off to '+esc(LEAD)+' when it should.'}</div>`}
+   ${F.typing?`<div class="typing">${F.typing==='ai'?'Coach is drafting…':REAL()?'Waiting for '+LEAD+'. Keep going; the answer shows here.':LEAD+' is typing…'}</div>`:''}</div>
+   ${REAL()?'':`<div class="suggest">${sc.map((x,i)=>`<button data-act="suggest" data-i="${i}" title="${esc(x.q)}">${esc(x.q)}</button>`).join('')}${SCRIPTS.present!==sc?`<button data-act="suggestk" data-k="present">${esc(SCRIPTS.present[0].q)}</button>`:''}</div>`}
+   <form class="compose" id="composeForm"><input class="input" id="coachIn" value="${esc(F.draft)}" placeholder="${REAL()?'Ask '+esc(LEAD)+'…':'Ask Coach or '+LEAD+'…'}" autocomplete="off"><button class="btn primary">Send</button></form>`}
   </div>`;
 }
 function salesSyncItems(){

@@ -47,9 +47,63 @@ function render(){
 
 /* ---- Today ---- */
 let JOBS=[];
+/* ---- Signed in: the pod leader's real name, the tech's own visits, and the new-visit form ---- */
+function applyLeader(){
+  if(!REAL())return;const m=Backend.me()||{};const n=m.leader&&m.leader.full_name?String(m.leader.full_name).trim():'';
+  LEAD=n?n.split(/\s+/)[0]:'your pod leader';
+}
+const VISIT_TYPES={tech:['Tune-up','Repair call','Maintenance plan visit','Warranty visit','Whole-home check'],sales:['Whole-home consultation','Replacement estimate','Follow-up visit','Second opinion'],
+  csr:['Inbound call'],outbound:['Outbound call']};
+const US_STATES='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
+let MYV={rows:null,err:''};
+const NV={open:false,v:{},err:{}};
+async function loadMyVisits(){
+  if(!REAL())return;const m=Backend.me();
+  try{const {data,error}=await Backend.db().from('interactions').select('id,external_job_id,track,kind,status,started_at,ended_at,outcome,location_state,job:field_data->job').eq('member_id',m.id).order('started_at',{ascending:false}).limit(25);
+    if(error)throw error;MYV={rows:data||[],err:''}}catch(e){MYV={rows:MYV.rows||[],err:'Could not load your visits. They are still saved.'}}
+  if(V.view==='today')renderToday();
+}
+function nvValidate(v){
+  const e={};const job=String(v.job||'').trim();
+  if(!job)e.job='Enter the job number from your field service system.';else if(!/^[A-Za-z0-9][A-Za-z0-9 #\-\/.]{0,39}$/.test(job))e.job='Use letters, numbers and dashes only (up to 40).';
+  if(!v.type)e.type='Pick the visit type.';
+  if(!v.state||!US_STATES.includes(String(v.state).toUpperCase()))e.state='Pick the state. It sets the recording consent rules.';
+  if(v.city&&String(v.city).length>60)e.city='City is too long.';
+  if(v.last&&String(v.last).length>60)e.last='Last name is too long.';
+  return e;
+}
+function nvHTML(){
+  const v=NV.v,e=NV.err,types=VISIT_TYPES[role()]||VISIT_TYPES.tech,er=k=>e[k]?`<div class="nv-err" role="alert">${esc(e[k])}</div>`:'';
+  return `<div class="card nv" id="nvCard"><h3 style="margin:0 0 4px">Start a new visit</h3><div class="tip">The job number links this visit to the job in your field service system (for example ServiceTitan). The customer's name stays in a locked customer record and is never saved on the visit.</div>
+   <label class="lbl"><span>Job number <span class="star">*</span></span><input class="input mono" id="nvJob" data-nv="job" value="${esc(v.job||'')}" inputmode="text" autocomplete="off" placeholder="e.g. 48213"></label>${er('job')}
+   <div class="lbl"><span>Visit type <span class="star">*</span></span><div class="chips" role="radiogroup" aria-label="Visit type">${types.map(t=>`<button type="button" role="radio" aria-checked="${v.type===t}" class="${v.type===t?'on':''}" data-act="nvtype" data-o="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>${er('type')}
+   <label class="lbl"><span>Customer last name <span class="muted">(optional)</span></span><input class="input" id="nvLast" data-nv="last" value="${esc(v.last||'')}" autocomplete="off"></label>${er('last')}
+   <div class="nv-row"><label class="lbl" style="flex:2"><span>City</span><input class="input" id="nvCity" data-nv="city" value="${esc(v.city||'')}" autocomplete="off"></label>
+    <label class="lbl" style="flex:1"><span>State <span class="star">*</span></span><select class="input" id="nvState" data-nv="state"><option value="">State</option>${US_STATES.map(x=>`<option ${String(v.state||'').toUpperCase()===x?'selected':''}>${x}</option>`).join('')}</select></label></div>${er('city')}${er('state')}
+   ${v.state&&window.VS&&VS.ALL_PARTY.includes(String(v.state).toUpperCase())?`<div class="tip">${esc(String(v.state).toUpperCase())} requires every person's consent before recording.</div>`:''}
+   <div class="nv-foot"><button class="btn" data-act="nvcancel">Cancel</button><button class="btn primary" data-act="nvstart">Start visit</button></div></div>`;
+}
+function renderTodayReal(){
+  const inProg=F.job&&F.job.real&&(F.t0||F.screen!=='brief');const m=Backend.me()||{};const team=m.team&&m.team.name;
+  const h=new Date().getHours();const hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  const rows=(MYV.rows||[]).filter(r=>!(F.iid&&r.id===F.iid));
+  const st=r=>r.status==='completed'?(r.outcome?esc(r.outcome):'Finished'):r.status==='in_progress'?'In progress':esc(r.status);
+  $('#app').innerHTML=`<div class="page">
+   <header class="pagehead"><div class="brand"><div class="brand-mark">WH</div><div><b>Whole-Home Coach</b></div></div></header>
+   <h1 class="hello">${hi}, ${esc(techName().split(' ')[0])}</h1>
+   <p class="muted" style="margin:2px 0 16px">${team?esc(team)+' · ':''}Pod leader: ${esc(LEAD)} · <span class="pill ${role()==='sales'?'ai':'plain'}">${ROLE_LABEL[role()]}</span> · ${esc(P.name)} v${P.version}</p>
+   ${inProg?`<div class="banner ai" style="margin-bottom:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen==='sync'?'wrap-up':F.screen==='brief'?'not started':'step '+(F.idx+1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>`:''}
+   ${NV.open?nvHTML():`<button class="btn primary nv-open" data-act="nvopen" ${inProg&&F.t0&&F.screen!=='sync'?'disabled title="Finish the visit in progress first"':''}>+ Start a new visit</button>`}
+   <div class="secthead" style="margin-top:18px"><span>Your visits</span><span>${MYV.rows?rows.length:''}</span></div>
+   <div class="card" style="padding:6px 14px">${MYV.rows===null?'<div class="empty">Loading your visits…</div>':rows.length?rows.map(r=>{const j=r.job||{};return `<div class="ins-item"><span><b>Job ${esc(r.external_job_id||'—')}</b> · ${esc(j.booked||r.kind||'')}${j.city?' · '+esc(j.city):''}${r.location_state?', '+esc(r.location_state):''}</span><span class="src">${r.started_at?new Date(r.started_at).toLocaleDateString([],{month:'short',day:'numeric'})+' · ':''}${st(r)}</span></div>`}).join(''):'<div class="empty">No visits yet. Tap "Start a new visit" when you arrive at a job.</div>'}
+   ${MYV.err?`<div class="tip" style="color:var(--fail)">${esc(MYV.err)}</div>`:''}</div>
+  </div>`;
+}
+
 function renderToday(){
   if(window.VS&&VS.needsSignIn()){$('#tabbar').hidden=true;$('#app').innerHTML=VS.signInHTML();return}
   if(!document.body.classList.contains('in-visit'))$('#tabbar').hidden=false;
+  if(REAL())return renderTodayReal();
   const hist=Services.serviceTitan.history();const inProg=F.job&&(F.t0||F.screen!=='brief');
   const h=new Date().getHours();const hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
   $('#app').innerHTML=`<div class="page">
@@ -107,7 +161,7 @@ function renderSettings(){
     <h3>Listening</h3>
     <div class="tip">How Coach hears the conversation. Always ask the homeowner first.</div>
     <div class="radios">
-     <label><input type="radio" name="lm" value="demo" ${m==='demo'?'checked':''}> <span><b>Demo conversation</b><small>Plays a scripted conversation on the Alvarez job so you can see Coach work.</small></span></label>
+     ${REAL()?'':`<label><input type="radio" name="lm" value="demo" ${m==='demo'?'checked':''}> <span><b>Demo conversation</b><small>Plays a scripted conversation on the Alvarez job so you can see Coach work.</small></span></label>`}
      <label><input type="radio" name="lm" value="device" ${m==='mic'&&eng==='device'?'checked':''} ${dev?'':'disabled'}> <span><b>Listen on this phone (recommended)</b><small>${dev?'Free. A speech model runs on the phone itself, so the conversation never leaves it and it works without signal. Also notices when the homeowner gets louder or higher on a topic. Download and test it below first.':'Not available in this browser.'}</small></span></label>
      <label><input type="radio" name="lm" value="apple" ${m==='mic'&&eng==='apple'?'checked':''} ${sup?'':'disabled'}> <span><b>Backup: the phone's built-in dictation</b><small>${sup?'Free. Uses the browser\'s own speech recognition, which on iPhone sends the audio to Apple. Needs signal, no tone, and can stop on its own. Use only if the option above will not run.':'Not available in this browser.'}</small></span></label>
      <label><input type="radio" name="lm" value="type" ${m==='type'?'checked':''}> <span><b>Off: type only</b><small>Coach works from what you type and tap.</small></span></label>
@@ -134,7 +188,7 @@ function renderSettings(){
       ['ServiceTitan','Test results, equipment, estimates, photos and follow-up tasks'],
       ['Live transcription','On this phone, free (speaker labels come later from the AI coach)'],
       ['AI coach','Answers in '+LEAD+'\'s style, escalates what it cannot answer'],
-      ['Pod leader live feed','Your progress on '+LEAD+'\'s monitor, and his replies here']].map(x=>`<div class="stitem"><span class="tick" style="border-color:var(--warn)"></span><div><b style="font-weight:600">${x[0]}</b><small>${x[1]}</small></div><span class="pill ${x[0]==='Live transcription'||x[0]==='Pod leader live feed'||Services.mode!=='mock'?'pass':'warn'}">${x[0]==='Live transcription'||x[0]==='Pod leader live feed'?'Real':Services.mode==='mock'?'Mock':'Live'}</span></div>`).join('')}</div>
+      ['Pod leader live feed','Your progress on '+LEAD+'\'s monitor, and their replies here']].map(x=>`<div class="stitem"><span class="tick" style="border-color:var(--warn)"></span><div><b style="font-weight:600">${x[0]}</b><small>${x[1]}</small></div><span class="pill ${x[0]==='Live transcription'||x[0]==='Pod leader live feed'||Services.mode!=='mock'?'pass':'warn'}">${x[0]==='Live transcription'||x[0]==='Pod leader live feed'?'Real':Services.mode==='mock'?'Mock':'Live'}</span></div>`).join('')}</div>
    </div>
    <div class="card set">
     <h3>Install on your phone or iPad</h3>
@@ -269,7 +323,7 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
     if(window.BSYNC)BSYNC.start();
     Relay.start(st=>{this.state=st;if(V.view==='settings')paintLink();this.last=''}).catch(()=>{})},
   inbox(m){
-    if(m.type==='msg'){coachPush({from:'lead',text:m.text,train:true});if(F.typing==='lead')F.typing=false;
+    if(m.type==='msg'){coachPush({from:'lead',text:m.text,train:true});if(F.typing==='lead')F.typing=false;F.waitQ=null;
       if(m.discount){F.leadDiscount=m.discount;toast(`Discount approved by ${LEAD}. Option 2 updated.`)}else toast(`${LEAD}: ${m.text}`)}
     else if(m.type==='cue'){F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
     else if(m.type==='commit'){Services.store.set('whcoach_commit',m);toast(`${LEAD} set your focus for the week`);if(V.view==='coaching'||V.view==='today')render();return}
@@ -288,7 +342,7 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
   },
   snapshot(){
     const vs=visibleSteps();const s=curStep();const miss=liveMissed();const j=F.job||{};
-    return {v:1,tech:techName(),job:{id:j.id,home:j.home,people:j.people,booked:j.booked,heat:j.heat},screen:F.screen,t0:F.t0,idx:F.idx,of:vs.length,
+    return {v:1,tech:techName(),job:{id:j.id,home:j.home,people:j.real?undefined:j.people,booked:j.booked,heat:j.heat},screen:F.screen,t0:F.t0,idx:F.idx,of:vs.length,
       stepLabel:F.screen==='brief'?'Not started':F.screen==='sync'?'Visit complete':s?s.title:'',
       steps:vs.map((x,i)=>({id:x.id,t:x.title,st:miss.some(m=>m.sid===x.id)?'m':(F.screen==='sync'||(F.screen==='step'&&i<F.idx))?'d':(F.screen==='step'&&i===F.idx)?'c':''})),
       consent:F.consent,listen:F.listen,engine:Services.transcription.engine(),micState:F.micState||null,rec:recState(),
@@ -371,10 +425,21 @@ Object.assign(ACT,{
 
 /* ---- actions ---- */
 Object.assign(ACT,{
+  nvopen:()=>{NV.open=true;NV.err={};if(!NV.v.state){const b=(Backend.me()||{}).tenant;NV.v.state=b&&b.states&&b.states.length===1?b.states[0]:''}renderToday();const i=$('#nvJob');if(i)i.focus()},
+  nvcancel:()=>{NV.open=false;NV.err={};renderToday()},
+  nvtype:a=>{NV.v.type=a.dataset.o;delete NV.err.type;renderToday()},
+  nvstart:()=>{
+    ['job','last','city','state'].forEach(k=>{const el=document.querySelector(`[data-nv="${k}"]`);if(el)NV.v[k]=el.value.trim()});
+    NV.err=nvValidate(NV.v);if(Object.keys(NV.err).length){renderToday();const f=document.querySelector('.nv-err');if(f)f.scrollIntoView({block:'center'});return}
+    if(F.job&&F.t0&&F.screen!=='sync'){toast('Finish the visit in progress first');return}
+    const v=NV.v,stt=v.state.toUpperCase(),now=new Date();
+    const job={id:v.job,real:true,track:role(),booked:v.type,people:v.last||'',city:v.city||'',state:stt,customerId:'job:'+v.job,
+      home:'Job '+v.job+(v.city?' · '+v.city:''),address:(v.city?v.city+', ':'')+stt,time:now.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),heat:''};
+    F.timers.forEach(clearTimeout);stopListening();applyPendingProc();F=freshVisit(job);F.consentState=stt;NV.open=false;NV.v={state:stt};NV.err={};setView('visit')},
   view:a=>setView(a.dataset.v),
   tab:a=>setView(a.dataset.v),
   home:()=>{F.coachOpen=false;F.present=false;persistVisit();setView('today')},
-  openjob:a=>{const j=JOBS.find(x=>x.id===a.dataset.id);if(F.job&&F.job.id===j.id&&(F.t0||F.screen!=='brief')){setView('visit');return}
+  openjob:a=>{const j=JOBS.find(x=>x.id===a.dataset.id);if(!j)return;if(F.job&&F.job.id===j.id&&(F.t0||F.screen!=='brief')){setView('visit');return}
     if(F.job&&F.t0&&F.screen!=='sync'&&F.job.id!==j.id){toast('Finish or clear the visit in progress first (Settings)');return}
     F.timers.forEach(clearTimeout);stopListening();applyPendingProc();F=freshVisit(j);setView('visit')},
   resumevisit:()=>{setView('visit');if(F.screen==='step'){F.listen=listenMode();if(F.listen==='mic')startListening()}},
@@ -426,6 +491,7 @@ Object.assign(ACT,{
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;
   if(a.tagName==='INPUT'&&(a.type==='checkbox'||a.type==='radio'))return;
   e.preventDefault();ACT[a.dataset.act]&&ACT[a.dataset.act](a,e)});
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.nv){NV.v[t.dataset.nv]=t.value;if(NV.err[t.dataset.nv]){delete NV.err[t.dataset.nv]}}});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.name==='lm'){const v=t.value;if(v==='device'||v==='apple'){Services.transcription.setEngine(v);Services.transcription.setMode('mic')}else Services.transcription.setMode(v);
@@ -468,10 +534,12 @@ function listenNote(){
 async function boot(reload){
   if(!reload&&window.Backend&&Backend.on){try{await Backend.init();if(Backend.status().signedIn)VS.applyMember()}catch(e){console.warn('backend',e)}
     Backend.onChange(()=>{if(V.view==='settings')renderSettings()})}
+  applyLeader();
   const got=await Services.process.getPublished(role());
   P=got.p||seedFor(role());PROC.source=got.p?got.source:'built-in template';
   if(!reload){restoreVisit();V.view=hashView();if(V.view==='visit'&&!F.job)V.view='today'}
-  Services.jobs.today(role()).then(j=>{JOBS=j;if(V.view==='today')renderToday()});
+  if(REAL()){JOBS=[];loadMyVisits()}
+  else Services.jobs.today(role()).then(j=>{JOBS=j;if(V.view==='today')renderToday()});
   render();
   if(!reload){setTimeout(showInstallHint,1500);LIVE.start()}
 }

@@ -55,7 +55,9 @@ const Backend = (() => {
     if (error) { lastError = error.message; return me }
     me = data && data.id ? data : null;
     if (me) { const t = await sb.from('tenants').select('id,name,slug,states,ai_tenant_coach,ai_shared_learning').eq('id', me.tenant_id).maybeSingle(); me.tenant = t.data || null;
-      if (me.team_id) { const tm = await sb.from('teams').select('id,name,pod_code,tracks').eq('id', me.team_id).maybeSingle(); me.team = tm.data || null } }
+      if (me.team_id) { const tm = await sb.from('teams').select('id,name,pod_code,tracks').eq('id', me.team_id).maybeSingle(); me.team = tm.data || null;
+        // the pod leader's real name, for every place the app says who answers
+        try { const ld = await sb.from('members').select('id,full_name').eq('team_id', me.team_id).eq('role', 'lead').eq('active', true).order('created_at').limit(1); me.leader = (ld.data && ld.data[0]) || null } catch (e) { me.leader = null } } }
     st.set(KEY_ME, me); return me;
   }
   async function signOut() { if (sb) await sb.auth.signOut(); me = null; st.set(KEY_ME, null); emit() }
