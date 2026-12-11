@@ -410,7 +410,7 @@ function recStart(){
 const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
   leaderOnline(){return Date.now()-this.consoleAt<70000&&Relay.connected()},
   start(){if(!window.Relay)return;this.id=Relay.techId(techName());
-    Relay.on('console',m=>{this.consoleAt=Math.min(Date.now(),m.at||0);if(V.view==='settings')paintLink()});
+    Relay.on('console',m=>{this.consoleAt=Math.min(Date.now(),m.at||0);this.zip=!!m.z&&Relay.canZip;if(V.view==='settings')paintLink()});
     Relay.on('tech/'+this.id+'/inbox',m=>this.inbox(m));
     Relay.on('process',p=>this.process(Object.assign({track:'tech'},p)));   // consoles older than 0.4
     TRACK_IDS.forEach(t=>Relay.on('process/'+t,p=>this.process(p)));
@@ -419,7 +419,8 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
   inbox(m){
     if(m.type==='msg'){coachPush({from:'lead',text:m.text,train:true});if(F.typing==='lead')F.typing=false;F.waitQ=null;
       if(m.discount){F.leadDiscount=m.discount;toast(`Discount approved by ${LEAD}. Option 2 updated.`)}else toast(`${LEAD}: ${m.text}`)}
-    else if(m.type==='cue'){F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
+    else if(m.type==='cue'){if(m._at&&Date.now()-m._at>5*60e3)return;   // a live prompt that arrived after a long dead spot is no longer useful
+      F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
     else if(m.type==='commit'){Services.store.set('whcoach_commit',m);toast(`${LEAD} set your focus for the week`);if(V.view==='coaching'||V.view==='today')render();return}
     else if(m.type==='guide'){F.guide={sid:m.sid,text:m.text};F.guided[m.sid]='sent';coachPush({from:'lead',text:m.text});toast(`${LEAD} sent you guidance`)}
     persistVisit();refresh()},
@@ -455,12 +456,14 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
     if(F.screen==='brief'&&!F.t0)return;
     const snap=this.snapshot();const k=JSON.stringify(snap);
     if(k===this.last&&Date.now()-this.lastAt<20000)return;
-    if(!force&&k!==this.last&&Date.now()-this.lastAt<400)return;
-    this.last=k;this.lastAt=Date.now();Relay.send('tech/'+this.id+'/state',Object.assign(snap,{at:Date.now()}),true);
+    // weak or slow connection: send at most every 2 s (the relay also drops copies a newer one replaces)
+    if(!force&&k!==this.last&&Date.now()-this.lastAt<(slowNet()?2000:400))return;
+    this.last=k;this.lastAt=Date.now();Relay.send('tech/'+this.id+'/state',Object.assign(snap,{at:Date.now()}),true,{zip:this.zip});
   },
   cleared(){if(window.Relay&&Relay.connected()&&this.id){Relay.send('tech/'+this.id+'/state',{cleared:true,at:Date.now()},true)}this.last=''}
 };
 window.LIVE=LIVE;setInterval(()=>LIVE.tick(),500);
+function slowNet(){const c=navigator.connection;return !!(c&&(c.saveData||/(^|-)2g|3g/.test(c.effectiveType||'')))}
 function noPhotos(d){const o={};for(const k in d){const v=d[k];o[k]=Array.isArray(v)&&v[0]&&typeof v[0]==='object'&&'name' in v[0]?v.map(x=>({name:x.name})):v}return o}
 function visitBusy(){return !!(F.job&&F.t0&&F.screen!=='sync')}
 function useProcess(p){P=p;PROC.source=p.via==='file'?'imported file':'console (live link)';V.pendingProc=false;render()}

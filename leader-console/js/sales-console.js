@@ -33,7 +33,8 @@ setInterval(scanDemo,1000);
 function sendTrig(id,m,quiet){
   m.sent=true;
   if(id==='demo'){F.cue={text:m.prompt,at:clock(),trig:m.label};F.tx.push({cue:m.prompt,at:clock()});if(!quiet)toast('Prompt shown on Dylan\'s screen (demo)');if(V.view==='monitor')renderMonitor();return}
-  Relay.send('tech/'+id+'/inbox',{type:'cue',text:m.prompt,label:m.label,key:m.key}).then(ok=>{if(!ok){m.sent=false;if(!quiet)toast('Not sent: the live link is offline. Check Settings.')}else if(!quiet)toast('Prompt sent to '+((REMOTE[id]&&REMOTE[id].s.tech)||'the rep'))});
+  // a live prompt is only useful in the moment: kept and resent for a short while like any leader message
+  Relay.sendReliable('tech/'+id+'/inbox',{type:'cue',text:m.prompt,label:m.label,key:m.key}).then(ok=>{if(!quiet)toast(ok?'Prompt sent to '+((REMOTE[id]&&REMOTE[id].s.tech)||'the rep'):'Prompt saved. It goes to the phone when the live link is back.')});
 }
 function trigCard(id,first){
   const list=firedList(id).slice().reverse();
@@ -128,7 +129,7 @@ Object.assign(ACT,{
   oosave:()=>{const o=ooState();const text=(o.text!=null?o.text:(document.getElementById('ooText')||{}).value||'').trim();if(!text)return toast('Write the one habit first');
     const rep=V.scRep||'Rep';const c={type:'commit',text,support:o.support.slice(),flag:o.flag,focus:V.scFocus||'',at:Date.now(),by:LEAD};
     const all=Services.store.get('whcoach_commits',{});all[rep]=c;Services.store.set('whcoach_commits',all);
-    if(V.scTech&&V.scTech!=='demo')Relay.send('tech/'+V.scTech+'/inbox',c).then(ok=>toast(ok?`Sent to ${rep.split(' ')[0]}'s phone. It shows on their Today and Coaching pages.`:'Saved here. Not sent: the live link is offline.'));
+    if(V.scTech&&V.scTech!=='demo')Relay.sendReliable('tech/'+V.scTech+'/inbox',c).then(ok=>toast(ok?`Sent to ${rep.split(' ')[0]}'s phone. It shows on their Today and Coaching pages.`:'Saved. It goes to the phone as soon as the live link is back.'));
     else toast(`Saved for ${rep}. Open the visit from a live phone to send it there.`);
     renderCoaching()}
 });

@@ -89,7 +89,7 @@ const LINK={state:{connected:0,of:0},
     BSYNC.start();
     Relay.start(st=>{this.state=st;const el=document.getElementById('linkBox');if(el)el.innerHTML=linkHTML();if(st.connected){this.hello();if(window.HH&&HH.pricing().custom)Relay.send('hh/pricing',HH.pricing(),true);BSYNC.share();if(!this.resent){this.resent=true;Services.process.resend()}}}).catch(()=>{});
   },
-  hello(){Relay.send('console',{at:Date.now()},true)}
+  hello(){Relay.send('console',{at:Date.now(),z:Relay.canZip?1:0},true)}   // z: phones may send compressed snapshots
 };
 setInterval(()=>{if(Relay.connected())LINK.hello()},20000);
 /* ---- Call insights and Coaching can work from a real phone visit ----
