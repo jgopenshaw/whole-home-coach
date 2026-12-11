@@ -168,8 +168,10 @@ const WebRec = (() => {
       const items = (await all()).sort((a, b) => a.k < b.k ? -1 : 1);
       for (const it of items) {
         let r;
-        if (it.finish) r = await fetch(it.url + '?action=finish&rid=' + it.rid, { method: 'POST', headers: { 'x-upload-token': it.tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ total: it.total, duration_ms: it.dur, gaps: [] }) });
-        else r = await fetch(`${it.url}?action=chunk&rid=${it.rid}&seq=${it.seq}&start_ms=${it.start}&duration_ms=${it.dur}`, { method: 'PUT', headers: { 'x-upload-token': it.tok, 'Content-Type': 'audio/webm' }, body: it.blob });
+        // a request that hangs on a weak signal must not block every later chunk: give up after 60 s and retry
+        const signal = window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined;
+        if (it.finish) r = await fetch(it.url + '?action=finish&rid=' + it.rid, { method: 'POST', signal, headers: { 'x-upload-token': it.tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ total: it.total, duration_ms: it.dur, gaps: [] }) });
+        else r = await fetch(`${it.url}?action=chunk&rid=${it.rid}&seq=${it.seq}&start_ms=${it.start}&duration_ms=${it.dur}`, { method: 'PUT', signal, headers: { 'x-upload-token': it.tok, 'Content-Type': 'audio/webm' }, body: it.blob });
         if (r.ok || [403, 404, 410].includes(r.status)) await del(it.k);
         else break;   // 409 (not registered yet) or offline: try later, keep order
       }

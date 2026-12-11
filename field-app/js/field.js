@@ -11,7 +11,7 @@ function renderField(){
   const nm=$('.msgs');if(nm)nm.scrollTop=nm.scrollHeight;
   });
 }
-function statusBar(){return ''}
+function statusBar(){return window.NET?NET.barHTML():''}   // signal banner (js/net.js)
 const J=()=>F.job||Services.jobs.byId();
 function phoneHTML(){
   let inner='';

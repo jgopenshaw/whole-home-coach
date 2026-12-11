@@ -37,6 +37,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Live link holds up on weak signal (new in 0.11.0)
+
+Techs work in basements, attics and homes with one bar. See [docs/CONNECTIVITY.md](docs/CONNECTIVITY.md) for what each part does with weak or no signal.
+
+- **The live view stays current:** only the newest visit snapshot is sent, and newer ones replace a waiting copy instead of queueing. Snapshots are compressed when the console can read them (about 14 KB becomes about 1.9 KB), and sent at most every 2 seconds on 3G or slower. On a 16 kbit/s line, the console now stays at most 5 spoken lines behind the phone, down from 13.
+- **Faster reconnect:** a dead connection is found in about 20 seconds. The link reconnects at once when signal, a Wi-Fi/cell switch or the screen comes back.
+- **Leader messages always arrive, once:** messages, guidance, discount answers, live prompts and the weekly focus are kept on the console and resent every 4 seconds until the phone confirms, for up to 30 minutes. The console shows "N messages waiting to reach the phone", and tells the leader to call if a message can't get through. The phone applies each message only once, even after a restart. A live prompt that arrives more than 5 minutes late is dropped.
+- **Signal banner on the phone:** "No signal", "Weak signal: [leader] has not seen your visit for N minutes", or "No answer from [leader] yet". Nothing shows on a good connection. The console marks "Signal lost" after 45 seconds instead of 90.
+- **Recorder in the browser:** each upload times out after 60 seconds, so one stuck upload can't block the rest.
+
 ## Pilot dry run plan (new in 0.10.0)
 
 [docs/PILOT_DRY_RUN.md](docs/PILOT_DRY_RUN.md) is the two-day check before the first real customer is recorded. Day 1 is 17 tests on the techs' own phones against the real backend:

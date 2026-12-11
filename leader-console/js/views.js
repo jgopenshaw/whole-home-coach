@@ -243,7 +243,7 @@ function mockCard(t){const el=Math.floor((Date.now()-T0)/1000);const of=9;
 const REMOTE={};   // techId -> {s: latest snapshot, seen: ms}
 function remoteCard(id){
   const r=REMOTE[id],s=r.s,j=s.job||{};const age=Date.now()-r.seen;const el=s.t0?Math.max(0,Math.floor((Date.now()-s.t0)/1000)):0;
-  const lost=s.screen!=='sync'&&age>90000;
+  const lost=s.screen!=='sync'&&age>45000;   // phones resend every 20 s even when nothing changes: two missed = signal lost
   return {id:'r:'+id,remote:true,techId:id,name:s.tech||id,home:j.home||'Visit',job:(j.booked||'Visit')+' · live phone',started:s.screen!=='brief'||!!s.t0,
     clock:s.t0?String(Math.floor(el/60)).padStart(2,'0')+':'+String(el%60).padStart(2,'0'):'—',mins:Math.floor(el/60),
     stepLabel:s.stepLabel,stepN:s.screen==='sync'?s.of:s.screen==='step'?s.idx+1:0,of:s.of,
@@ -260,7 +260,7 @@ function remoteDetailHTML(c){
   const s=c.s,first=c.name.split(' ')[0];
   const lastQ=[...(s.coach||[])].reverse().find(m=>m.from==='me');
   const head=`<div class="card"><div class="rec-top"><div><span class="eyebrow">${esc(c.job)}</span><h2>${esc(c.name)} · ${esc(c.home)}</h2></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${recPill(c.rec,true)}<span class="pill ${c.lost?'warn':'pass'}">${c.lost?'Signal lost':'Live from phone'}</span>${c.rec==='on'?`<span class="pill plain">${s.engine==='apple'?'Phone dictation':'On-phone speech'}</span>`:c.rec==='starting'&&s.micState?`<span class="pill plain">${esc(s.micState)}</span>`:''}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${recPill(c.rec,true)}<span class="pill ${c.lost?'warn':'pass'}">${c.lost?'Signal lost':'Live from phone'}</span>${waitingFor(c.techId).length?`<span class="pill warn" title="Weak signal at the home. Whole-Home Coach keeps resending until the phone confirms.">${waitingFor(c.techId).length} message${waitingFor(c.techId).length>1?'s':''} waiting to reach the phone</span>`:''}${c.rec==='on'?`<span class="pill plain">${s.engine==='apple'?'Phone dictation':'On-phone speech'}</span>`:c.rec==='starting'&&s.micState?`<span class="pill plain">${esc(s.micState)}</span>`:''}</div></div>
     ${s.waiting?`<div class="banner fail" style="margin-top:10px;display:grid;gap:8px"><span><b>${esc(first)} is waiting on your answer.</b>${lastQ?` "${esc(lastQ.text)}"`:''}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-act="rapprove" data-t="${c.techId}" data-d="0.10">Approve 10% sign-today</button><button class="btn small" data-act="rquick" data-t="${c.techId}" data-m="No discount on this one. Hold the price and lead with the value of option 2.">Decline</button><span class="tip">Or type a reply below.</span></div></div>`:''}
     ${s.safety?`<div class="banner fail" style="margin-top:10px"><b>Safety flag.</b>&nbsp;Call ${esc(first)}.</div>`:''}
@@ -287,7 +287,13 @@ function remoteDetailHTML(c){
     <form class="compose" id="monForm" style="padding:10px 0 0"><input class="input" id="monMsg" value="${esc(V.msgDraft||'')}" placeholder="Message ${esc(first)} (shows on their phone right away)" autocomplete="off"><button class="btn primary" data-act="monmsg">Send</button></form>
    </div>`;
 }
-function rsend(id,obj,note){Relay.send('tech/'+id+'/inbox',obj).then(ok=>toast(ok?note:'Not sent: the live link is offline. Check Settings.'))}
+// Kept and resent until the phone says it got it (weak signal in the home), so nothing the leader sends is lost
+function rsend(id,obj,note){Relay.sendReliable('tech/'+id+'/inbox',obj).then(ok=>toast(ok?note:'Saved. It goes to the phone as soon as the live link is back.'))}
+function waitingFor(id){return Relay.pending('tech/'+id+'/inbox').filter(p=>Date.now()-p.at>5000)}
+Relay.onAck((p,topic,why)=>{const id=(p.topic||'').split('/')[1];const who=(REMOTE[id]&&REMOTE[id].s.tech)||'the phone';
+  if(why==='expired')toast(`A message to ${who} could not be delivered in 30 minutes. Call them.`);
+  else if(Date.now()-p.at>8000)toast(`Delivered to ${who}`);
+  if(V.view==='monitor'){const a=document.activeElement;if(!(a&&a.id==='monMsg'&&a.value))renderMonitor()}});
 const _monmsg=ACT.monmsg;
 Object.assign(ACT,{
   monmsg:()=>{const id=V.mon||V.monShown||'';if(!id.startsWith('r:'))return _monmsg();const v=(V.msgDraft||'').trim();if(!v)return;const r=REMOTE[id.slice(2)];
