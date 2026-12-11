@@ -37,6 +37,21 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Recordings never stay stuck (new in 0.7.0)
+
+Before, the full transcript ran in the background of one request, and nothing retried it. A long visit could hit the time limit and stay "Transcribing" forever. A phone lost before it sent "finish" left the recording open. A transcription error was final.
+
+- **Sweep every 10 minutes** (`.github/workflows/sweep-recordings.yml`, which calls the recording function with `?action=sweep`):
+  - retries a transcript stuck for 20 minutes or more, or one that failed (up to 3 tries in all)
+  - transcribes uploads that are complete but were never transcribed
+  - closes a recording when the phone hasn't sent anything for 6 hours, and transcribes the pieces that arrived
+  - marks recordings where no audio ever arrived
+  - notes recordings with pieces still waiting on a phone after 2 hours
+  - transcribes at most 2 recordings per run; the rest wait for the next run
+- **Long visits:** the transcription service now fetches the joined audio from a 1-hour private link instead of the function sending the whole file, so long visits stay inside the function's limits.
+- **Database** (migration `20261211000004_recording_sweep.sql`): `recordings` gets `status_at`, `attempts` and `last_chunk_at`, kept up to date by triggers. `recordings_to_sweep()` can be called only by the service role (the scheduled job), never by a tech, leader or admin, because it lists every company. `backend/tests/sweep_test.sql` proves this.
+- **Setup:** uses the same repository secrets as the nightly audio cleanup, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The sweep does nothing until they are set. Without a Deepgram key, nothing is transcribed (as before).
+
 ## Android phone setup (new in 0.6.0)
 
 Phone makers close background apps to save battery, which can stop a recording in the tech's pocket.

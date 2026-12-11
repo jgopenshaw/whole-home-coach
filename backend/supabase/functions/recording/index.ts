@@ -13,6 +13,8 @@
 //   POST ?action=retranscribe  leader re-runs the full transcript: body {recording_id} (signed in)
 //   POST ?action=purge     deletes raw audio past each company's retention period (scheduled daily;
 //                          Authorization: Bearer <service role key>)
+//   POST ?action=sweep     every 10 minutes (same key): retries transcripts stuck or failed, transcribes
+//                          recordings whose phone never sent "finish", reports pieces still missing (lib.ts sweepPlan)
 //
 // Chunks join byte for byte into the full file (ADTS framing). When every chunk is in, the
 // function joins them into full.aac, sends it to the transcription engine with speaker labels,
@@ -31,7 +33,7 @@
 // with relevance = 'background'; the AI pass marks more lines 'off_topic'. Nothing is deleted.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { base64ToBytes, buildSegments, byteaToBytes, bytesToBytea, classifySpeakers, concatChunks, levelTimeline, pickEmployeeSpeaker, sha256Hex } from "./lib.ts";
+import { base64ToBytes, buildSegments, byteaToBytes, bytesToBytea, classifySpeakers, concatChunks, levelTimeline, pickEmployeeSpeaker, sha256Hex, sweepPlan, type SweepRow } from "./lib.ts";
 import { aiCleanup, CLEANUP_MODEL } from "./ai_cleanup.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -66,6 +68,7 @@ Deno.serve(async (req) => {
     if (action === "finish" && req.method === "POST") return await finish(req, url);
     if (action === "retranscribe" && req.method === "POST") return await retranscribe(req);
     if (action === "purge" && req.method === "POST") return await purge(req);
+    if (action === "sweep" && req.method === "POST") return await sweep(req);
     if (action === "health") return json({ ok: true, transcription: DG_KEY ? DG_MODEL : "off", live: LIVE && !!DG_KEY });
     return json({ error: "unknown action" }, 400);
   } catch (e) {
@@ -190,6 +193,7 @@ async function finalize(rid: string, force = false) {
     .select("*").maybeSingle();
   const rec = claim.data;
   if (!rec) return;
+  await admin.from("recordings").update({ attempts: (rec.attempts || 0) + 1 }).eq("id", rid);
   try {
     const { data: chunks } = await admin.from("audio_chunks").select("seq, storage_path, start_ms, levels").eq("recording_id", rid).order("seq");
     const parts: Uint8Array[] = [];
@@ -207,7 +211,10 @@ async function finalize(rid: string, force = false) {
 
     await admin.from("recordings").update({ status: "processing" }).eq("id", rid);
     const t0 = Date.now();
-    const dg = await deepgram(full, rec.codec === "aac_adts" ? "audio/aac" : "audio/webm");
+    // Deepgram fetches the file itself from a short-lived link: the function does not hold a long call's audio
+    // in memory while it waits, so long visits stay inside the function's limits. Bytes only as a fallback.
+    const signed = await admin.storage.from(BUCKET).createSignedUrl(fullPath, 3600);
+    const dg = signed.data?.signedUrl ? await deepgramUrl(signed.data.signedUrl) : await deepgram(full, rec.codec === "aac_adts" ? "audio/aac" : "audio/webm");
     const utterances = dg?.results?.utterances || [];
     const employee = pickEmployeeSpeaker(utterances);
     const raw = buildSegments(utterances, { offsetMs: 0, employee, engine: "deepgram:" + DG_MODEL });
@@ -276,6 +283,49 @@ async function deepgram(body: Uint8Array, type: string): Promise<any> {
   });
   if (!r.ok) throw new Error("transcription " + r.status + ": " + (await r.text()).slice(0, 300));
   return await r.json();
+}
+
+// deno-lint-ignore no-explicit-any
+async function deepgramUrl(url: string): Promise<any> {
+  const q = new URLSearchParams({ model: DG_MODEL, smart_format: "true", punctuate: "true", diarize: "true", utterances: "true", language: "en-US" });
+  const r = await fetch("https://api.deepgram.com/v1/listen?" + q, {
+    method: "POST", headers: { Authorization: "Token " + DG_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ url }),
+  });
+  if (!r.ok) throw new Error("transcription " + r.status + ": " + (await r.text()).slice(0, 300));
+  return await r.json();
+}
+
+// ---------- sweep: nothing stays stuck ----------
+// Runs every 10 minutes (.github/workflows/sweep-recordings.yml). Transcribes at most 2 recordings per run, one
+// after the other, so a run stays inside the function's time limit; the rest wait for the next run.
+async function sweep(req: Request) {
+  if ((req.headers.get("Authorization") || "") !== "Bearer " + SERVICE) return json({ error: "not allowed" }, 403);
+  const { data: rows, error } = await admin.rpc("recordings_to_sweep");
+  if (error) return json({ error: error.message }, 500);
+  const plan = sweepPlan((rows || []) as SweepRow[]);
+  const done: { id: string; do: string; why: string; ok?: boolean }[] = [];
+  let runs = 0;
+  for (const a of plan) {
+    if (a.do === "waiting") {
+      await admin.from("recordings").update({ error: "Waiting for the phone: " + a.why }).eq("id", a.id);
+      done.push(a); continue;
+    }
+    if (a.do === "no_audio") {
+      await admin.from("recordings").update({ status: "failed", error: "No audio arrived from the phone" }).eq("id", a.id);
+      done.push(a); continue;
+    }
+    if (runs >= 2) continue;
+    runs++;
+    if (a.do === "close") {
+      const row = (rows as SweepRow[]).find((r) => r.id === a.id)!;
+      await admin.from("recordings").update({ status: "uploading", chunks_expected: row.chunks_received, ended_at: new Date().toISOString(),
+        error: "The phone never sent the end of the recording; transcribed what arrived" }).eq("id", a.id);
+      await finalize(a.id);
+    } else await finalize(a.id, a.force);
+    const { data: after } = await admin.from("recordings").select("status").eq("id", a.id).maybeSingle();
+    done.push({ ...a, ok: after?.status === "transcribed" || (!DG_KEY && after?.status === "uploaded") });
+  }
+  return json({ ok: true, open: (rows || []).length, actions: done, deferred: plan.filter((a) => a.do === "finalize" || a.do === "close").length - runs });
 }
 
 // ---------- raw audio retention ----------

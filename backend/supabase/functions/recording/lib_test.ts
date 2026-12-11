@@ -1,4 +1,4 @@
-import { buildSegments, concatChunks, pickEmployeeSpeaker, sha256Hex } from "./lib.ts";
+import { buildSegments, concatChunks, pickEmployeeSpeaker, sha256Hex, sweepPlan, type SweepRow } from "./lib.ts";
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": " + JSON.stringify(a) + " != " + JSON.stringify(b)); };
 
 Deno.test("chunks join in order", () => {
@@ -91,4 +91,27 @@ Deno.test("level timeline joins chunks", () => {
   if (levelAt(t, 0, 200) !== -30) throw new Error("levelAt " + levelAt(t, 0, 200));
   if (levelTimeline([{ start_ms: 0, levels: null }]) !== null) throw new Error("null expected");
   if (NO_LEVEL !== 255) throw new Error("NO_LEVEL");
+});
+
+
+Deno.test("sweep: stuck, failed, complete, abandoned and missing recordings", () => {
+  const now = Date.parse("2026-12-20T18:00:00Z");
+  const ago = (min: number) => new Date(now - min * 60000).toISOString();
+  const row = (id: string, o: Partial<SweepRow>): SweepRow => ({ id, status: "uploading", status_at: ago(1), started_at: ago(60), last_chunk_at: ago(1),
+    chunks_expected: null, chunks_received: 0, attempts: 0, error: null, ...o });
+  const plan = sweepPlan([
+    row("stuck", { status: "processing", status_at: ago(25), attempts: 1 }),
+    row("busy", { status: "processing", status_at: ago(5), attempts: 1 }),
+    row("gave-up", { status: "processing", status_at: ago(60), attempts: 3 }),
+    row("failed", { status: "failed", status_at: ago(15), attempts: 1, error: "transcription 503" }),
+    row("no-audio", { status: "failed", status_at: ago(15), attempts: 0, error: "No audio was recorded" }),
+    row("complete", { chunks_expected: 4, chunks_received: 4 }),
+    row("missing", { chunks_expected: 10, chunks_received: 7, last_chunk_at: ago(180), started_at: ago(240) }),
+    row("missing-recent", { chunks_expected: 10, chunks_received: 7, last_chunk_at: ago(10) }),
+    row("abandoned", { status: "recording", chunks_received: 50, last_chunk_at: ago(7 * 60), started_at: ago(9 * 60) }),
+    row("empty", { status: "recording", chunks_received: 0, last_chunk_at: null, started_at: ago(8 * 60) }),
+    row("live", { status: "recording", chunks_received: 40, last_chunk_at: ago(1), started_at: ago(80) }),
+  ], now);
+  const by = Object.fromEntries(plan.map((a) => [a.id, a.do]));
+  eq(by, { stuck: "finalize", failed: "finalize", complete: "finalize", missing: "waiting", abandoned: "close", empty: "no_audio" }, "plan");
 });

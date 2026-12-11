@@ -1,0 +1,22 @@
+# Every 10 minutes: make sure no recording stays stuck. Retries transcripts that timed out or failed,
+# transcribes recordings whose phone never sent "finish", and notes pieces still waiting on a phone
+# (functions/recording ?action=sweep). Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY;
+# does nothing until they are set. GitHub may run scheduled jobs a few minutes late.
+name: sweep-recordings
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch:
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Sweep unfinished recordings
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::secrets not set; skipping"; exit 0; fi
+          out=$(curl -sS --max-time 400 -X POST "$URL/functions/v1/recording?action=sweep" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "$out"
+          echo "$out" | grep -q '"ok":true' || { echo "::error::sweep failed"; exit 1; }

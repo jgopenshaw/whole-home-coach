@@ -58,4 +58,4 @@ Planning numbers from list prices, not quotes. Usage at your volume can be lower
 
 ## Tests
 
-`tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) and `tests/learning_test.sql` (no customer data in the learning store, useful data kept) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.
+`tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) `tests/learning_test.sql` (no customer data in the learning store, useful data kept) and `tests/sweep_test.sql` (the recording sweep: only the scheduled job can list unfinished recordings) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.
