@@ -159,6 +159,9 @@ const VS = (() => {
         rows.push({ interaction_id: iid, scorecard: 'compliance', total: c.pct, max: 100, items: { req: c.req, done: c.done, critical: c.critItems }, scored_by: 'rule' }) }
       if (tr === 'tech') { const sc = scoreCard(); const ad = sc.cats[0];
         rows.push({ interaction_id: iid, scorecard: 'process_adherence', total: ad[1], max: 100, items: { missed: sc.miss }, scored_by: 'rule' });
+        if (sc.sc) { const t = sc.sc;   // the real 100-point technician score; moments carry times, not words
+          rows.push({ interaction_id: iid, scorecard: 'tech_visit', total: t.total, max: 100, tier: t.tier, strengths: t.strengths, improvements: t.improvements,
+            items: { lines: t.lines, missed: t.missed, labeled: t.labeled }, scored_by: 'rule' }) }
         const pr = proposal(); const tier = pr.tiers.find(t => t.key === F.chosen);
         Backend.put('options', pr.tiers.map((t, i) => ({ interaction_id: iid, position: i, title: t.name, price: t.total || null, items: t.lines || null, chosen: t.key === F.chosen })), 'interaction_id,position');
         if (/sold/i.test(F.data.f_outcome || '') && tier) sold = tier.total || null }
@@ -167,6 +170,9 @@ const VS = (() => {
     try { const pr = priorities(); if (pr.length) Backend.put('priorities', pr.slice(0, 8).map((p, i) => ({ interaction_id: iid, topic: p.key, weight: p.score, rank: i + 1, evidence: p.quotes.slice(0, 6), source: 'rule' })), 'interaction_id,topic,source') } catch (e) { }
     capture({ status: 'completed', ended_at: new Date().toISOString(), outcome: (payload && payload.outcome) || F.data.f_outcome || null,
       summary: payload && payload.summary || null, sold_amount: sold });
+    // the server scores the visit again from the full recording when it arrives; ask now too, so a visit
+    // without a recording still gets its server score (function "rescore")
+    Backend.call('rescore', { interaction_id: iid });
     if (payload) Backend.put('integration_syncs', [{ interaction_id: iid, system: 'servicetitan', status: 'simulated', request: payload }], 'id', true);
   }
 

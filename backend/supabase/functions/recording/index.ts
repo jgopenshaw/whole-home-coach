@@ -260,6 +260,9 @@ async function finalize(rid: string, force = false) {
       latency_ms: Date.now() - t0, cost_usd: +(secs / 60 * 0.0043).toFixed(5),
     });
     await admin.from("recordings").update({ status: "transcribed", error: null }).eq("id", rid);
+    // score the visit again from the full recording (same rules as the apps; function "rescore")
+    await fetch(URL_ + "/functions/v1/rescore", { method: "POST", headers: { Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" },
+      body: JSON.stringify({ interaction_id: rec.interaction_id }) }).then((r) => r.ok || console.error("rescore", r.status)).catch((e) => console.error("rescore", e));
     await admin.from("events").insert({
       tenant_id: rec.tenant_id, type: "transcript.final_ready", entity: "recordings", entity_id: rid, interaction_id: rec.interaction_id,
       payload: { segments: segs.length, duration_ms: Math.round(secs * 1000) },

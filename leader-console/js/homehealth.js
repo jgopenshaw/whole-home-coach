@@ -296,15 +296,15 @@
     if (PER.has(m)) { fill(m, 0); fill(m, 1, ALT[m]); S.cu = 1 } else fill(m);
   }
   const TX = {
-    hh_hvac: [['T', 'Upstairs and downstairs each have their own system. The upstairs one is a heat pump, about fourteen years old.'], ['H', 'Is it on its last legs? It runs all afternoon in July and that floor is still miserable.', { tp: ['upstairs', 'life'], tone: 'worried', hl: ['last legs', 'miserable'], cue: 'Age plus the upstairs complaint. Show repair and replacement side by side later.' }]],
+    hh_hvac: [['T', 'Upstairs and downstairs each have their own system. The upstairs one is a heat pump, about fourteen years old.'], ['H', 'Is it on its last legs? It runs all afternoon in July and that floor is still miserable.', { tp: ['comfort', 'reliability'], tone: 'worried', hl: ['last legs', 'miserable'], cue: 'Age plus the upstairs complaint. Show repair and replacement side by side later.' }]],
     hh_air: [['T', 'Let me pull the filter and look past it, into the return.'], ['H', 'Honestly the house is so dusty. I dust on Saturday and it is back by Tuesday.', { tone: 'stressed', hl: ['so dusty'], cue: 'Dust named. The return plenum confirms it: tie it back in her words.' }]],
     hh_wh: [['H', 'The water heater makes a popping noise sometimes.', { tp: ['noise'] }], ['T', 'That is sediment. It is eleven years old, so it is in the replacement window.']],
     hh_water: [['T', 'Your water tested at seventeen grains. That is very hard.'], ['H2', 'That explains the spots on every glass.']],
-    hh_ins: [['T', 'You have about six inches of blown fiberglass up here, around R-15.'], ['H', 'Is that why the upstairs is so hot?', { tp: ['upstairs'], tone: 'raised pitch', hl: ['so hot'], cue: 'Third time the upstairs has come up. Tie it to the attic and the heat load.' }]],
+    hh_ins: [['T', 'You have about six inches of blown fiberglass up here, around R-15.'], ['H', 'Is that why the upstairs is so hot?', { tp: ['comfort'], tone: 'raised pitch', hl: ['so hot'], cue: 'Third time the upstairs has come up. Tie it to the attic and the heat load.' }]],
     hh_load: [['T', 'I size each system to the house itself, not to what is there now.'], ['H2', 'The other company just said we would get the same size.', { cue: 'Competing bid copied the old size. The heat load is your difference.' }]],
     hh_elec: [['T', 'The panel is about twenty-four years old, 125 amps, with no surge protection.'], ['H2', 'The lights do dim when the AC kicks on.']],
-    hh_score: [['T', 'Let me start with the one that matters most for your family.'], ['H', 'The upstairs. That is what we care about most.', { tp: ['upstairs'], tone: 'emphatic', signal: true, cue: 'She named the priority. Lead with cooling, insulation and sizing.' }]],
-    hh_bundle: [['H2', 'That is more than we expected. Can you do any better on the price?', { tp: ['price'], cue: 'Price objection. Isolate it first, then show the monthly option.' }], ['T', 'Setting price aside for a second, does this fix what you wanted fixed?'], ['H', 'It does. The upstairs and the dust are what we care about.', { tp: ['upstairs'], signal: true }]]
+    hh_score: [['T', 'Let me start with the one that matters most for your family.'], ['H', 'The upstairs. That is what we care about most.', { tp: ['comfort'], tone: 'emphatic', signal: true, cue: 'She named the priority. Lead with cooling, insulation and sizing.' }]],
+    hh_bundle: [['H2', 'That is more than we expected. Can you do any better on the price?', { tp: ['price'], cue: 'Price objection. Isolate it first, then show the monthly option.' }], ['T', 'Setting price aside for a second, does this fix what you wanted fixed?'], ['H', 'It does. The upstairs and the dust are what we care about.', { tp: ['comfort'], signal: true }]]
   };
 
   /* ---------------- console: builder card, section library, admin pricing ---------------- */

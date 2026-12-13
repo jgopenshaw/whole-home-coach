@@ -33,21 +33,29 @@ const BS={
 const AIMORE=['Bring up what they said mattered most before you say any number. Coach can show you their top priority on the options screen.','Use the reading, not the adjective: "0.78 against a 0.5 max" lands better than "your ductwork is bad".','If they mention a competitor by name, ask what they liked about them. It tells you what to stack.'];
 const PLAYBOOK=[];
 function rpState(){return V.rp||(V.rp={i:0,picks:[],typed:''})}
+/* Technician visit score. A visit that has run is scored live with the shared 100-point rules (scoring.js
+   techVisitScore): process adherence 25, discovery 15, listening for priorities 15, presenting options 20,
+   objection handling 10, closing 15, each with a reason and the moment it came from. Only the demo, before the
+   visit is run, shows the example card. */
+function techInput(){
+  let opts=[];try{const pr=proposal();opts=pr.tiers.map(t=>({title:t.name,price:t.total||null,monthly:t.monthly||null,chosen:t.key===F.chosen}))}catch(e){}
+  return {proc:P,data:F.data,lines:visitLines(),options:opts,outcome:F.data.f_outcome||null};
+}
 function scoreCard(){
-  const live=F.screen==='sync'||(F.screen==='step'&&F.idx>2);
-  const vs=visibleSteps();let req=0,done=0;for(const s of vs)for(const f of s.fields)if(f.required){req++;if(isAnswered(f))done++}
-  const adher=live&&req?Math.round(done/req*100):92;
-  const miss=live?liveMissed():[{step:'Indoor unit and airflow',what:'Duct static pressure not recorded'}];
-  const pr=priorities();const top=pr[0]?TOPICS[pr[0].key].short.toLowerCase():'upstairs comfort';
+  const live=F.screen==='sync'||(F.screen==='step'&&F.idx>2)||(typeof REAL==='function'&&REAL());
+  if(live&&window.Scoring){
+    const sc=Scoring.techVisitScore(techInput());
+    const miss=sc.missed.map(m=>({step:m.step,sid:m.sid,what:m.items.join(', ')+' not recorded'}));
+    return {live:true,sc,overall:sc.total,tier:sc.tier,cats:sc.lines.map(l=>[l.label,Math.round(l.pts/l.max*100),l.why,l]),miss};
+  }
   const cats=[
-    ['Process adherence',adher,miss.length?`${miss.length} required item${miss.length>1?'s':''} missed`:'Every required item recorded'],
+    ['Process adherence',92,'1 required item missed'],
     ['Discovery',90,'Asked why today, how long they will stay, and who decides'],
-    ['Listening for priorities',86,`Picked up "${top}" and came back to it`],
+    ['Listening for priorities',86,'Picked up "comfort" and came back to it'],
     ['Presenting options',88,'Showed all three options, top to bottom'],
     ['Objection handling',64,'Went to a discount before re-anchoring on value'],
     ['Closing',94,'Closed on the "could you come Thursday?" signal']];
-  const overall=Math.round(cats.reduce((t,c)=>t+c[1],0)/cats.length);
-  return {live,cats,overall,miss};
+  return {live:false,cats,overall:Math.round(cats.reduce((t,c)=>t+c[1],0)/cats.length),miss:[{step:'Indoor unit and airflow',what:'Duct static pressure not recorded'}]};
 }
 function scoreColor(n){return n>=85?'var(--pass)':n>=70?'var(--warn)':'var(--fail)'}
 function renderCoaching(){
@@ -58,20 +66,21 @@ function renderCoaching(){
   const rpAvg=r.picks.length?Math.round(r.picks.reduce((t,p)=>t+p.s,0)/r.picks.length):null;
   keepFocus(()=>{$('#app').innerHTML=(window.COACH_OPEN||'')+`
   <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · Dylan R. · Alvarez residence</span><h2 style="font-size:28px">Coaching</h2></div>
-   <span class="muted" style="font-size:13px;max-width:460px">${sc.live?'Scored from this visit\'s transcript and checklist.':'Example score for the demo visit. Run the visit to score it live.'} Scores and benchmarks are mock.</span></div>
+   <span class="muted" style="font-size:13px;max-width:460px">${sc.live?'Scored from this visit\'s transcript and checklist with the same rules the server uses. The full recording scores it again when it arrives.':'Example score for the demo visit. Run the visit to score it live.'}</span></div>
   <div class="ins">
    <div class="card"><div class="rec-top"><h3>Call score</h3><span class="price" style="font-size:40px;color:${scoreColor(sc.overall)}">${sc.overall}<span style="font-size:18px;color:var(--muted)"> / 100</span></span></div>
-    <div class="prio" style="margin-top:10px">${sc.cats.map(c=>`<div class="prow"><b style="font-weight:600">${c[0]}</b><span class="sc">${c[1]}</span><div class="bar"><i style="width:${c[1]}%;background:${scoreColor(c[1])}"></i></div><small>${esc(c[2])}</small></div>`).join('')}</div>
-    <div class="tip" style="margin-top:10px">Pod average this month: 79. Dylan's last 10 calls: 76 → 84.</div></div>
+    <div class="prio" style="margin-top:10px">${sc.cats.map(c=>`<div class="prow"><b style="font-weight:600">${esc(c[0])}</b><span class="sc">${c[3]?c[3].pts+' / '+c[3].max:c[1]}</span><div class="bar"><i style="width:${c[1]}%;background:${scoreColor(c[1])}"></i></div><small>${esc(c[2])}${c[3]&&c[3].moment?` <span class="mono">${esc(c[3].moment.at)}</span>`:''}</small></div>`).join('')}</div>
+    ${sc.live?`<div class="tip" style="margin-top:10px">${esc(sc.tier)}: 85 and up is strong, 70 to 84 is developing.</div>`:'<div class="tip" style="margin-top:10px">Sample: pod average this month 79; Dylan\'s last 10 calls 76 → 84.</div>'}</div>
    <div style="display:grid;gap:16px">
-    <div class="card"><h3>What you did well</h3><div class="ins-list">
+    ${sc.live?`<div class="card"><h3>What you did well</h3><div class="ins-list">${sc.sc.strengths.length?sc.sc.strengths.map(t=>`<div class="ins-item"><span>${esc(t)}</span></div>`).join(''):'<div class="ins-item"><span>Nothing scored full marks yet. Pick one thing below for the next visit.</span></div>'}</div></div>
+    <div class="card"><h3>Opportunities</h3><div class="ins-list">${sc.sc.improvements.map(t=>`<div class="ins-item"><span>${esc(t)}</span></div>`).join('')}${sc.miss.map(m=>`<div class="ins-item"><span>${esc(m.what)} on "${esc(m.step)}".</span><span class="src">Process</span></div>`).join('')}${!sc.sc.improvements.length&&!sc.miss.length?'<div class="ins-item"><span>Nothing to fix from this visit.</span></div>':''}</div></div>`:`    <div class="card"><h3>What you did well</h3><div class="ins-list">
      <div class="ins-item"><span>Let Karen describe the upstairs in her own words and wrote it down.</span><span class="src">00:24</span></div>
      <div class="ins-item"><span>Showed the meter next to the label on the capacitor instead of just saying "it's bad".</span><span class="src">Indoor</span></div>
      <div class="ins-item"><span>Caught "could you come Thursday?" and closed on it.</span><span class="src">Close</span></div></div></div>
     <div class="card"><h3>Opportunities</h3><div class="ins-list">
      <div class="ins-item"><span>Asked for a discount before tying price back to the upstairs. Practise it below.</span><span class="src">Options</span></div>
      ${sc.miss.map(m=>`<div class="ins-item"><span>${esc(m.what)} on "${esc(m.step)}". Without it the airflow option is a guess.</span><span class="src">Process</span></div>`).join('')}
-     <div class="ins-item"><span>Didn't mention the CO alarms when presenting, even though Karen raised it twice.</span><span class="src">Voice</span></div></div></div>
+     <div class="ins-item"><span>Didn't mention the CO alarms when presenting, even though Karen raised it twice.</span><span class="src">Voice</span></div></div></div>`}
    </div>
    <div class="card"><h3>Coaching tips for your next call</h3><div class="ins-list">
      <div class="ins-item"><span><b>Value before discount.</b> When they push on price, ask which issue matters most and point to the option that fixes it.</span><span class="pill ai">Practise now ↓</span></div>

@@ -263,37 +263,31 @@ function keepFocus(fn){const a=document.activeElement;const id=a&&a.id;let ss=nu
    Each line: [speaker, text, {fill, cue, tp (topic), tone, hl (emphasised words), signal, ask}]
    ========================================================= */
 const SPK={T:'Dylan (tech)',R:'Dylan (rep)',H:'Karen',H2:'Tom',M:'Live mic',L:'Lead'};
-const TOPICS={
-  upstairs:{label:'Upstairs is too hot',short:'Upstairs comfort'},
-  safety:{label:'Family safety (CO)',short:'CO safety'},
-  bills:{label:'High power bills',short:'Power bills'},
-  life:{label:'How long the system will last',short:'System life'},
-  price:{label:'Staying on budget',short:'Budget'},
-  noise:{label:'Clicking noise at start-up',short:'Noise'}
-};
+// customer priority topics: the generic set the server also scores with (scoring.js SCORE_TOPICS)
+const TOPICS=window.Scoring?Scoring.SCORE_TOPICS:{};
 const TONEW={stressed:2,worried:2,'raised pitch':1.5,emphatic:1.5,calm:0};
 const TX={
  arrive:[['T',"Hi, I'm Dylan with Demo Home Services. Is it OK if my app listens today so my team can help me in real time?"],
   ['H',"Sure, that's fine."],
   ['T',"What made today the day you called us?"],
-  ['H',"Honestly the upstairs is miserable. The bedrooms run five or six degrees hotter, and our August bill was $412.",{tp:['upstairs','bills'],tone:'stressed',hl:['miserable','$412'],fill:{f_concern:'Upstairs bedrooms run 5 to 6 degrees hotter. August bill was $412.',f_comfort:['Uneven rooms','High bills']},cue:'Heard "miserable" with stress on the upstairs. Filled their concern. Ask how long they plan to stay.'}],
+  ['H',"Honestly the upstairs is miserable. The bedrooms run five or six degrees hotter, and our August bill was $412.",{tp:['comfort','bills'],tone:'stressed',hl:['miserable','$412'],fill:{f_concern:'Upstairs bedrooms run 5 to 6 degrees hotter. August bill was $412.',f_comfort:['Uneven rooms','High bills']},cue:'Heard "miserable" with stress on the upstairs. Filled their concern. Ask how long they plan to stay.'}],
   ['T',"How long are you planning to be in the house?"],
-  ['H2',"We're not going anywhere. Kids are in school here, and I work from home upstairs, so the upstairs really matters.",{tp:['upstairs'],tone:'emphatic',hl:['upstairs really matters'],fill:{f_stay:'5+ yrs'},cue:'Second mention of the upstairs, from Tom this time. Long-term owners with a home office: comfort will outweigh price.'}]],
+  ['H2',"We're not going anywhere. Kids are in school here, and I work from home upstairs, so the upstairs really matters.",{tp:['comfort'],tone:'emphatic',hl:['upstairs really matters'],fill:{f_stay:'5+ yrs'},cue:'Second mention of the upstairs, from Tom this time. Long-term owners with a home office: comfort will outweigh price.'}]],
  equip:[['T',"This looks like the original system. About fourteen years old."],
-  ['H',"The builder put it in. Nobody's touched it except a guy who added freon two years ago. Is it on its last legs?",{tp:['life'],tone:'worried',hl:['last legs'],cue:'Refrigerant added before usually means a leak. Watch subcooling on the outdoor step. They are already wondering about system life.'}]],
+  ['H',"The builder put it in. Nobody's touched it except a guy who added freon two years ago. Is it on its last legs?",{tp:['reliability'],tone:'worried',hl:['last legs'],cue:'Refrigerant added before usually means a leak. Watch subcooling on the outdoor step. They are already wondering about system life.'}]],
  indoor:[['H',"Is that what's been making the clicking noise when it starts?",{tp:['noise'],tone:'calm'}],
   ['T',"Could be. This capacitor is reading low."],
   ['H',"Honestly we change the filter whenever we remember.",{cue:'Filter habit noted. 90-day filter reminders go in the follow-up plan.'}]],
  outdoor:[['H2',"That cottonwood out front sheds all over the unit every spring."],
   ['T',"Yeah, the coil is packed on two sides. I'll show you a photo.",{cue:'Seasonal coil cleaning fits this home. Tagged for a spring reminder.'}],
-  ['H',"Would a clean coil help the upstairs at all? It is so hot up there.",{tp:['upstairs','bills'],tone:'raised pitch',hl:['so hot up there'],cue:'Third time the upstairs has come up. It is their number one issue.'}]],
+  ['H',"Would a clean coil help the upstairs at all? It is so hot up there.",{tp:['comfort','bills'],tone:'raised pitch',hl:['so hot up there'],cue:'Third time the upstairs has come up. It is their number one issue.'}]],
  hp:[['T',"Switching it to heat now to check the defrost."]],
  gas:[['H',"Wait, we don't actually have a carbon monoxide detector. Should we?",{tp:['safety'],tone:'raised pitch',hl:["don't actually have"],cue:'Say yes. No CO alarm is a safety item: it fails "CO monitor installed" and prices an $89 install.'}],
   ['T',"You should, one on each floor. I'll note it."]],
  review:[['H',"The CO thing really scares me with the kids in the house.",{tp:['safety'],tone:'worried',hl:['really scares me'],cue:'Strong worry about CO and the kids. Lead the review with the safety items.'}],
-  ['H2',"Be honest. How much life does this system really have left?",{tp:['life'],tone:'emphatic',hl:['really have left'],signal:true,cue:'Buying signal: second question about system life. Present the replacement option seriously.'}]],
+  ['H2',"Be honest. How much life does this system really have left?",{tp:['reliability'],tone:'emphatic',hl:['really have left'],signal:true,cue:'Buying signal: second question about system life. Present the replacement option seriously.'}]],
  present:[['H2',"That's more than I was expecting. Can you do any better on the price?",{tp:['price'],tone:'calm',cue:'Price objection. More than 5% off needs Marcus. Tap "Ask Marcus" to request the sign-today discount.',ask:'present'}],
-  ['H',"As long as the upstairs gets fixed and we get the CO alarms, I'm happy.",{tp:['upstairs','safety'],tone:'emphatic',hl:['upstairs gets fixed','CO alarms'],signal:true,cue:'She named her two priorities again. Point to the airflow evaluation and the CO monitor in option 2.'}],
+  ['H',"As long as the upstairs gets fixed and we get the CO alarms, I'm happy.",{tp:['comfort','safety'],tone:'emphatic',hl:['upstairs gets fixed','CO alarms'],signal:true,cue:'She named her two priorities again. Point to the airflow evaluation and the CO monitor in option 2.'}],
   ['H',"If we did option two, could you come Thursday?",{signal:true,cue:'Closing signal. Confirm Thursday and move to close.'}]],
 /* sales rep track demo (Alvarez family, replacement consult). Lines are written to set off the live coach triggers. */
  warmup:[['R',"Hi Karen, I'm Dylan. Thanks for having me back after the tune-up. Is it OK if my app listens so my team can help me in real time?"],
@@ -307,12 +301,12 @@ const TX={
   ['R',"Great. So the way these systems work, your current unit is a single stage, it runs full blast or not at all, and a two stage or variable speed system would modulate, the newer ones are far more efficient and quieter, and there are rebates and a lot of options we can talk about later once I see the ductwork and the attic and how the returns are laid out."],
   ['H',"Okay."],
   ['R',"What would you change about how the house feels?"],
-  ['H',"Honestly the upstairs is miserable. The bedrooms are so hot, and our August bill was $412.",{tp:['upstairs','bills'],tone:'stressed',hl:['miserable','$412']}],
-  ['H',"And it's loud. It clunks every time it starts. Tom works from home upstairs and says he can't think.",{tp:['noise','upstairs'],tone:'emphatic',hl:["can't think"]}]],
+  ['H',"Honestly the upstairs is miserable. The bedrooms are so hot, and our August bill was $412.",{tp:['comfort','bills'],tone:'stressed',hl:['miserable','$412']}],
+  ['H',"And it's loud. It clunks every time it starts. Tom works from home upstairs and says he can't think.",{tp:['noise','comfort'],tone:'emphatic',hl:["can't think"]}]],
  audit:[['R',"Your static pressure is 0.78 and the SEER on this unit is maybe 10."],
   ['H',"I have no idea what that means."],
   ['R',"Fair. It means the system can't pull the heat out of the upstairs, which is why those bedrooms are hot and why the bill is so high. Come look at this return with me."],
-  ['H',"Oh wow, that's tiny for the whole upstairs.",{tp:['upstairs']}]],
+  ['H',"Oh wow, that's tiny for the whole upstairs.",{tp:['comfort']}]],
  summary:[['R',"So you want the upstairs even, the bills down, and a quieter start-up. And what we found is the small return and a 14 year old system. Did I get that right?"],
   ['H',"Yes, that's exactly it."]],
  options:[['R',"Let me start with the basic option, it's the cheapest. It's a straight swap for $9,400."],
@@ -321,7 +315,7 @@ const TX={
  objections:[['H2',"Hi, it's Tom on speaker. What would the monthly payment be on the middle one?",{tp:['price']}],
   ['R',"About $149 a month. Other than the payment, is there anything else that would keep you from moving forward?"],
   ['H',"We did get other quotes. And I want to talk it over with Tom properly.",{tp:['price']}],
-  ['H2',"If it fixes my office upstairs, the payment is fine.",{tp:['upstairs'],tone:'emphatic',hl:['fixes my office']}]],
+  ['H2',"If it fixes my office upstairs, the payment is fine.",{tp:['comfort'],tone:'emphatic',hl:['fixes my office']}]],
  salesclose:[['R',"Which option would you like to move forward with?"],
   ['H',"Let's do it, the middle one. When can you install?",{signal:true}],
   ['R',"Tuesday the 15th at 8. Let me walk you through the scope line by line and the financing terms."]],
@@ -343,14 +337,23 @@ function playStep(){
     refresh();later(go,F.auto?1700:2800)};
   later(go,900);
 }
+/* The visit's transcript in the shared scoring shape (scoring.js): role, time, step, topics. */
+const ROLE_OF={T:'employee',R:'employee',H:'customer',H2:'customer',M:'unknown'};
+function atMs(at){const m=/^(\d+):(\d\d)$/.exec(at||'');return m?((+m[1])*60+(+m[2]))*1000:null}
+function visitLines(){
+  return F.tx.filter(l=>!l.cue&&l.text).map(l=>({ms:l.ms!=null?l.ms:atMs(l.at),at:l.at,rid:l.rid||null,role:ROLE_OF[l.sp]||'other',label:l.sp,
+    text:l.text,tone:l.o&&l.o.tone||null,tp:l.o&&l.o.tp||null,relevance:'conversation',sid:l.si||(stepByTitle(l.step)||{}).id||null}));
+}
+function stepByTitle(t){return t?(P.steps||[]).find(s=>s.title===t):null}
+/** Customer priorities: only customer lines count (and unlabeled live-mic lines); a stressed tone or a line said
+ *  louder than usual counts more. Same rule as the server (scoring.js prioritiesFrom). */
 function priorities(){
-  const m={};
-  for(const l of F.tx){if(!l.o||!l.o.tp)continue;for(const t of l.o.tp){const p=m[t]=m[t]||{key:t,mentions:0,tones:[],score:0,quotes:[]};p.mentions++;const w=TONEW[l.o.tone]||0;if(w)p.tones.push(l.o.tone);p.score+=1+w;p.quotes.push({at:l.at,who:SPK[l.sp],text:l.text})}}
-  return Object.values(m).sort((a,b)=>b.score-a.score);
+  if(!window.Scoring)return [];
+  return Scoring.prioritiesFrom(visitLines()).map(p=>Object.assign(p,{tones:p.emphasis?['emphasis']:[],quotes:p.quotes.map(q=>Object.assign({who:'Customer'},q))}));
 }
 function prioRows(list,max){const top=list[0]?list[0].score:1;
-  return list.slice(0,max||6).map(p=>`<div class="prow"><b style="font-weight:600">${esc(TOPICS[p.key].label)}</b><span class="sc">${p.score.toFixed(1)}</span><div class="bar"><i style="width:${Math.round(p.score/top*100)}%"></i></div><small>Said ${p.mentions}×${p.tones.length?` · tone: ${[...new Set(p.tones)].join(', ')}`:''}</small></div>`).join('')}
-const ADDRESSES=[[/static|return|duct|plenum|airflow|system,/i,['upstairs','bills']],[/coil/i,['bills','upstairs']],[/CO |combustion|flame|gas valve|flue|limit/i,['safety']],[/CO monitor/i,['safety']],[/capacitor|start kit/i,['noise','life']],[/matched system|16 SEER2/i,['life','bills','upstairs']],[/Comfort Club/i,['life']]];
+  return list.slice(0,max||6).map(p=>`<div class="prow"><b style="font-weight:600">${esc(TOPICS[p.key].label)}</b><span class="sc">${p.score.toFixed(1)}</span><div class="bar"><i style="width:${Math.round(p.score/top*100)}%"></i></div><small>Said ${p.mentions}×${p.emphasis?` · ${p.emphasis}× with emphasis`:''}</small></div>`).join('')}
+const ADDRESSES=[[/static|return|duct|plenum|airflow|system,/i,['comfort','bills']],[/coil/i,['bills','comfort']],[/CO |combustion|flame|gas valve|flue|limit/i,['safety']],[/CO monitor/i,['safety']],[/capacitor|start kit/i,['noise','reliability']],[/matched system|16 SEER2/i,['reliability','bills','comfort']],[/Comfort Club/i,['reliability']]];
 function speaksTo(t){const s=new Set();for(const l of t.lines)for(const [re,tps] of ADDRESSES)if(re.test(l.name))tps.forEach(x=>s.add(x));return [...s]}
 function prioReminder(where){
   const pr=priorities();if(!pr.length)return '';
@@ -425,9 +428,8 @@ function demoFillOnly(s,fields){const keep={};for(const f of s.fields)if(!fields
 /* ---------- Real microphone (on-device speech model, or browser speech as backup) ----------
    No speaker labels yet. Priorities come from repeated topic words, weighted by emphasis
    when the on-device engine measured a phrase as louder or higher than the speaker's norm. */
-const TOPIC_WORDS=[[/upstairs|too hot|hot up|uneven|bedroom/i,'upstairs'],[/\bbills?\b|power bill|electric|energy|\$\d/i,'bills'],[/carbon|monoxide|\bco\b|safe|kids/i,'safety'],[/how long|last|old|life|replace/i,'life'],[/price|cost|afford|budget|expensive|cheaper|discount/i,'price'],[/nois|click|loud|rattl|bang/i,'noise']];
 function micLine(text,meta){
-  if(!text)return;const tp=[...new Set(TOPIC_WORDS.filter(([re])=>re.test(text)).map(x=>x[1]))];
+  if(!text)return;const tp=window.Scoring?Scoring.tagTopics(text):[];
   const o=tp.length?{tp}:{};if(meta&&meta.tone)o.tone=meta.tone;
   F.tx.push({at:clock(),sp:'M',text,o,step:curStep()?curStep().title:'',si:curStep()?curStep().id:'',sec:meta&&meta.sec||null,
     ms:meta&&meta.ms!=null?meta.ms:window.Rec&&Rec.active()?Math.max(0,Rec.elapsedMs()-Math.round((meta&&meta.sec||2)*1000)):(F.t0?Date.now()-F.t0:0),rid:window.Rec&&Rec.active()?Rec.info().id:null});

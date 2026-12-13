@@ -158,6 +158,7 @@ function leaveUnless(steps){const req=steps.flatMap(s=>s.fields.filter(f=>f.requ
 /* ---------------- process compliance (same rule for every role) ----------------
    score = required items done / required items, in visible steps.
    Any compliance-critical item left open, or compliance-critical trigger fired, caps the score at 50% and marks the call non-compliant. */
+/* @server-rules:begin compliance */
 function compliance(proc,data,fired){
   const steps=(proc&&proc.steps||[]).filter(s=>!s.cond||!s.cond.length||s.cond.includes((data||{}).f_systype));
   const per=steps.map(s=>{const req=s.fields.filter(f=>f.required);const done=req.filter(f=>isDoneVal((data||{})[f.id])).length;
@@ -168,6 +169,7 @@ function compliance(proc,data,fired){
   let pct=req?Math.round(done/req*100):100;if(critItems.length||critTrig.length)pct=Math.min(pct,50);
   return {pct,req,done,per,critItems,critTrig,ok:pct===100&&!critItems.length&&!critTrig.length};
 }
+/* @server-rules:end compliance */
 
 /* ---------------- conversation wrap-up for CSR and call center calls ---------------- */
 function convSyncItems(){

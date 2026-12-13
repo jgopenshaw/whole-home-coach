@@ -37,6 +37,48 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Every visit scored again from the full recording (new in 0.14.0)
+
+Before, call scores and "what matters most to the customer" were worked out only on the phone, from live text that stops when the screen goes off. The full transcript that arrives later was never scored, and the technician score's categories were fixed example numbers even on real visits.
+
+- **One set of rules everywhere.** `js/scoring.js` (shared by both apps) holds:
+  - the generic customer topics (comfort, energy bills, safety, reliability, budget, noise, air quality, water, timing)
+  - customer priorities
+  - talk time
+  - step timing
+  - the real 100-point technician score
+
+  `scripts/gen-server-rules.mjs` copies it, with the scoring parts of `sales.js` and `tenancy.js`, into `backend/supabase/functions/rescore/rules.gen.ts`. CI fails if that copy is out of date.
+- **Server re-scoring** (function `rescore`) runs after each full transcript, when the phone finishes a visit, and when a leader presses **Score again**. It saves the score marked as scored from the transcript, the customer's top priorities with the moments they said them, and talk time. Only the server can write transcript scores (a database trigger, tested).
+  - **A visit with two recordings:** each recording uses its best transcript, shifted by when it started.
+  - **Process steps:** each line belongs to the step the employee was on at that time.
+- **Technician visit score, 100 points.** Each line comes with a reason and the call moment it came from:
+
+  | Line | Points | What it looks for |
+  |---|---|---|
+  | Process adherence | 25 | Required items recorded |
+  | Discovery | 15 | Their concern in their words; how long they plan to stay and who decides; open questions before the findings |
+  | Listening for priorities | 15 | Came back to their top concern when presenting; recorded it; let them talk |
+  | Presenting options | 20 | More than one option; every failed item backed by a reading, note or photo; monthly payments shown |
+  | Objection handling | 10 | Asked what was behind it before answering; held the price before any discount |
+  | Closing | 15 | Outcome recorded; asked for a decision; next step set |
+
+  Tiers are 85 (strong) and 70 (developing). The phone uses the same rules on a real visit; only the demo shows its example card before the visit is run.
+- **Customer priorities.** Only customer lines count; the employee raising a topic doesn't. A line said louder than that speaker's usual, or in a stressed tone, counts as emphasis. TV and other-room voices are left out.
+- **No customer words in scores.** Score moments carry a time and a recording, never words; the console shows the transcript line at that moment. Scores go to the learning store as before; quotes stay in `priorities`, which never leaves the company's own tables.
+- **Console Review card** on each visit:
+  - the score and tier, and who scored it
+  - what they did well and what to work on
+  - the top customer priorities, each with a ▶ button into the right recording
+  - options shown and chosen, and missed steps
+  - talk time (share, longest stretch, talk-overs)
+  - every score line with its moment
+  - **Score again**
+
+  The visit list shows the best score: the leader's own, then the full recording's, then the phone's.
+- **Who may write which score:** techs may write only the phone's own score; before, a tech could also write one marked as the leader's. Leader scores need a leader. Transcript and AI scores come from the server only.
+- **A recorded failed check now counts as done.** Before, every failed check a tech recorded counted against their process compliance.
+
 ## Transcripts know the trade's words and the company's words (new in 0.13.0)
 
 Every transcription request (the full transcript after the call, and live text when it's on) tells Deepgram which words to listen for (keyterms). Three sources, most specific first:
@@ -189,7 +231,7 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
-- Shared files are identical in both apps: `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`. Change one, copy to the other.
+- Shared files are identical in both apps: `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
 - Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.

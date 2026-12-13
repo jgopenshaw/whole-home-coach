@@ -96,7 +96,7 @@ function renderVisit() {
   const steps = (b.steps || []).map(s => `<div class="ins-item"><span>${esc({ entered: 'Started', completed: 'Finished', missed: 'Missed', guided_back: 'Guided back', returned: 'Went back to', skipped: 'Skipped' }[s.event] || s.event)} <b>${esc(s.step_title || s.step_id)}</b>${s.detail && s.detail.what ? ' · ' + esc(s.detail.what) : ''}</span><span class="src">${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(s.actor)}</span></div>`).join('');
   const chk = (b.checklist || []).filter(c => c.value != null).map(c => `<div class="ins-item"><span>${c.passed === true ? '✓ ' : c.passed === false ? '✕ ' : ''}${esc(c.label || c.item_id)}</span><span class="src">${esc(typeof c.value === 'object' ? (c.value.r || c.value.v || JSON.stringify(c.value)).toString().slice(0, 60) : String(c.value).slice(0, 60))}</span></div>`).join('');
   const coach = (b.coach || []).map(c => `<div class="ins-item"><span><b>${esc({ question: 'Asked Coach', ai_answer: 'Coach', leader_message: 'Leader', escalation: 'Sent to leader', cue: 'Cue', trigger: 'Live trigger', guide_back: 'Guided back' }[c.kind] || c.kind)}</b> · ${esc((c.text || '').slice(0, 220))}</span><span class="src">${new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('');
-  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: 'Sales call score', compliance: 'Process compliance', process_adherence: 'Process adherence', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
+  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: 'Sales call score', tech_visit: 'Technician visit score', compliance: 'Process compliance', process_adherence: 'Process adherence', talk_time: 'Employee talk time %', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(SCORED_BY[s.scored_by] || s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
   const notes = (b.notes || []).map(n => `<div class="ins-item"><span>${esc(n.text)}</span><span class="src">${fmtWhen(n.created_at)}</span></div>`).join('');
   $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:26px">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="recjson">Download record (JSON)</button></div></div>
@@ -106,11 +106,12 @@ function renderVisit() {
         ${RECS.audio[r.id] ? `<audio controls preload="metadata" src="${esc(RECS.audio[r.id])}" id="aud_${r.id}" style="width:100%"></audio>` : '<div class="muted">The full audio appears here once every piece has uploaded.</div>'}
         ${['uploaded', 'transcribed', 'failed'].includes(r.status) ? `<div><button class="btn small" data-act="recretx" data-id="${r.id}">Make the full transcript again</button></div>` : ''}</div>`).join('') : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'}
      </div>
+     ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
       <div class="tip">${tx.length ? esc(srcLabel[curSrc] || '') + '. Click a line to hear it.' : 'No text yet.'}${aside.length ? ` ${aside.length} line${aside.length > 1 ? 's' : ''} set aside as background (TV, radio, other rooms): kept in the record, left out of coaching and AI training. <button class="btn small" data-act="recbg">${RECS.showBg ? 'Hide them' : 'Show them'}</button>` : ''}</div>
       <div class="msgs" style="max-height:420px;overflow:auto">${shown.map(l => { const bg = l.relevance && l.relevance !== 'conversation';
-        return `<div class="tx ${l.speaker === 'employee' ? 'me' : 'ho'}${bg ? ' bg' : ''}" data-act="recseek" data-ms="${l.start_ms}" style="cursor:pointer"><span class="sp mono">${fmtMs(l.start_ms)} ${spk(l.speaker)}${l.tone ? ` <span class="tone">${esc(l.tone)}</span>` : ''}${bg ? ` <span class="tone">${esc(why(l))}</span>` : ''}</span><span>${esc(l.text)}</span>${RECS.showBg && l.id && l.speaker !== 'employee' ? `<button class="btn small" data-act="recrel" data-id="${l.id}" data-v="${bg ? 'conversation' : 'background'}">${bg ? 'Part of the visit' : 'Not part of the visit'}</button>` : ''}</div>` }).join('')}</div></div>
+        return `<div class="tx ${l.speaker === 'employee' ? 'me' : 'ho'}${bg ? ' bg' : ''}" data-act="recseek" data-ms="${l.start_ms}" data-rid="${esc(l.recording_id || '')}" style="cursor:pointer"><span class="sp mono">${fmtMs(l.start_ms)} ${spk(l.speaker)}${l.tone ? ` <span class="tone">${esc(l.tone)}</span>` : ''}${bg ? ` <span class="tone">${esc(why(l))}</span>` : ''}</span><span>${esc(l.text)}</span>${RECS.showBg && l.id && l.speaker !== 'employee' ? `<button class="btn small" data-act="recrel" data-id="${l.id}" data-v="${bg ? 'conversation' : 'background'}">${bg ? 'Part of the visit' : 'Not part of the visit'}</button>` : ''}</div>` }).join('')}</div></div>
      <div class="card" style="display:grid;gap:8px"><h3>Recording consent</h3>${consent}</div>
      <div class="card" style="display:grid;gap:8px"><h3>Scores</h3>${scores}
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label class="lbl" style="max-width:120px"><span>Your score (0-100)</span><input class="input" id="recScore" type="number" min="0" max="100"></label><button class="btn" data-act="recscore">Save score</button></div></div>
@@ -169,7 +170,7 @@ Object.assign(ACT, {
   recback: () => { RECS.sel = null; RECS.bundle = null; renderVisits() },
   recbg: () => { RECS.showBg = !RECS.showBg; renderVisit() },
   recrel: async a => { const { error } = await Backend.db().rpc('set_segment_relevance', { p_id: +a.dataset.id, p_relevance: a.dataset.v }); if (error) return toast(error.message); toast(a.dataset.v === 'conversation' ? 'Moved back into the conversation' : 'Set aside as background'); reloadTranscript(RECS.src) },
-  recseek: a => { const au = document.querySelector('audio'); if (au) { au.currentTime = (+a.dataset.ms || 0) / 1000; au.play().catch(() => { }) } },
+  recseek: a => { const au = (a.dataset.rid && document.getElementById('aud_' + a.dataset.rid)) || document.querySelector('audio'); if (au) { au.currentTime = (+a.dataset.ms || 0) / 1000; au.play().catch(() => { }) } },
   recretx: async a => { const r = await Backend.db().functions.invoke('recording?action=retranscribe', { body: { recording_id: a.dataset.id } }); toast(r.error ? 'Could not start: ' + (r.error.message || r.error) : 'Making the transcript again. Refresh in a minute.') },
   recnote: async () => { const t = ($('#recNote').value || '').trim(); if (!t) return; const { error } = await Backend.db().from('notes').insert({ interaction_id: RECS.sel, member_id: Backend.me().id, about_member_id: RECS.bundle.employee && RECS.bundle.employee.id, kind: 'coaching', text: t }); if (error) return toast(error.message); toast('Note saved'); openVisit(RECS.sel) },
   recscore: async () => { const v = +($('#recScore').value); if (!(v >= 0 && v <= 100)) return toast('Enter 0 to 100'); const { error } = await Backend.db().from('scores').upsert({ interaction_id: RECS.sel, member_id: RECS.bundle.employee && RECS.bundle.employee.id, scorecard: 'leader', total: v, max: 100, scored_by: 'leader' }, { onConflict: 'interaction_id,scorecard,scored_by' }); if (error) return toast(error.message); toast('Score saved'); openVisit(RECS.sel) },
@@ -239,5 +240,75 @@ Object.assign(ACT, {
     if (error) { VOCAB.msg = 'Not saved: ' + error.message; VOCAB.err = true }
     else { VOCAB.list = Array.isArray(data) ? data : []; VOCAB.err = false; VOCAB.msg = `Saved ${VOCAB.list.length} word${VOCAB.list.length === 1 ? '' : 's'}.` }
     renderSettings();
+  }
+});
+
+/* ---------- Review card (visit page) ----------
+   The visit's score (the leader's own, then the full-recording score, then the phone's), what went well and what
+   to work on, the customer's top priorities with a play button into the recording, options shown and chosen,
+   missed steps, talk time, and every score line with the moment it came from. "Score again" asks the server
+   to score the visit again from everything saved (function "rescore"). Moments carry a time and a recording,
+   never words: the line shown beside a moment comes from the transcript. */
+const REVIEW = { busy: false, msg: '' };
+const SCORED_BY = { leader: 'Your score', transcript: 'From the full recording', ai: 'From the AI review', rule: 'From the phone' };
+function recOffset(b, rid) { const r = (b.recordings || []).find(x => x.id === rid); const t0 = Date.parse(b.interaction.started_at || '') || 0; return r && t0 ? Math.max(0, Date.parse(r.started_at) - t0) : 0 }
+function lineAt(b, ms, rid) {   // the transcript line at a visit moment (within 4 s), for the words beside a moment
+  let best = null, gap = 4000;
+  for (const l of b.transcript || []) { const at = l.start_ms + (l.recording_id ? recOffset(b, l.recording_id) : 0); const g = Math.abs(at - ms); if ((!rid || !l.recording_id || l.recording_id === rid) && g < gap) { gap = g; best = l } }
+  return best;
+}
+function playBtn(m, label) { return m && m.ms != null ? `<button class="btn small" data-act="recplay" data-ms="${m.ms}" data-rid="${esc(m.rid || '')}" aria-label="Play ${esc(label || 'this moment')} at ${esc(m.at || '')}">▶ ${esc(m.at || '')}</button>` : (m && m.at ? `<span class="src">${esc(m.at)}</span>` : '') }
+function bestScore(b) {
+  const ord = { leader: 0, transcript: 1, ai: 2, rule: 3 };
+  const main = (b.scores || []).filter(s => ['leader', 'tech_visit', 'sales_100'].includes(s.scorecard)).sort((x, y) => ord[x.scored_by] - ord[y.scored_by] || (x.scorecard === 'tech_visit' ? -1 : 1));
+  return main[0] || (b.scores || []).filter(s => s.scorecard === 'compliance').sort((x, y) => ord[x.scored_by] - ord[y.scored_by])[0] || null;
+}
+function reviewHTML(b) {
+  const sc = bestScore(b);
+  const detail = (b.scores || []).find(s => s.scorecard === (sc && sc.scorecard) && s.scored_by === 'transcript') || (b.scores || []).find(s => s.scorecard === (sc && sc.scorecard) && s.items && (s.items.lines || s.items.cats)) || sc;
+  const talk = ((b.scores || []).find(s => s.scorecard === 'talk_time') || {}).items || (detail && detail.items && detail.items.talk) || null;
+  const pr = (b.priorities || []).filter(p => p.source === 'transcript').length ? (b.priorities || []).filter(p => p.source === 'transcript') : (b.priorities || []);
+  const topics = window.Scoring ? Scoring.SCORE_TOPICS : {};
+  const col = n => n >= 85 ? 'var(--pass)' : n >= 70 ? 'var(--warn)' : 'var(--fail)';
+  const lines = detail && detail.items ? (detail.items.lines || (detail.items.cats || []).flatMap(c => c.items || [])) : [];
+  const missed = detail && detail.items && detail.items.missed || [];
+  const opts = b.options || [];
+  const money = n => n == null ? '' : '$' + Math.round(+n).toLocaleString('en-US');
+  const said = m => { if (!m || m.ms == null) return ''; const l = lineAt(b, m.ms, m.rid); return l ? `<div class="muted" style="font-size:12.5px">"${esc(String(l.text).slice(0, 160))}"</div>` : '' };
+  return `<div class="card" id="reviewCard" style="display:grid;gap:12px;grid-column:1/-1">
+    <div class="rec-top"><h3>Review</h3><div style="display:flex;gap:8px;align-items:center">${REVIEW.msg ? `<span class="muted" role="status">${esc(REVIEW.msg)}</span>` : ''}<button class="btn" data-act="rescore" ${REVIEW.busy ? 'disabled' : ''}>${REVIEW.busy ? 'Scoring…' : 'Score again'}</button></div></div>
+    ${sc ? `<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="price" style="font-size:40px;color:${col(sc.total)}">${Math.round(sc.total)}<span style="font-size:18px;color:var(--muted)"> / ${sc.max || 100}</span></span>
+      <span class="pill ${sc.total >= 85 ? 'pass' : sc.total >= 70 ? 'warn' : 'fail'}">${esc(sc.tier || (sc.total >= 85 ? 'Strong' : sc.total >= 70 ? 'Developing' : 'At risk'))}</span>
+      <span class="muted">${esc({ tech_visit: 'Technician visit score', sales_100: 'Sales call score', compliance: 'Process compliance' }[sc.scorecard] || sc.scorecard)} · ${esc(SCORED_BY[sc.scored_by] || sc.scored_by)}</span></div>`
+      : '<div class="muted">No score yet. The visit is scored when the phone finishes it and again when the full recording arrives.</div>'}
+    <div class="ins">
+     <div style="display:grid;gap:6px"><b>What they did well</b>${(detail && detail.strengths || []).map(t => `<div class="ins-item"><span>${esc(t)}</span></div>`).join('') || '<div class="muted">Nothing scored full marks.</div>'}</div>
+     <div style="display:grid;gap:6px"><b>What to work on</b>${(detail && detail.improvements || []).map(t => `<div class="ins-item"><span>${esc(t)}</span></div>`).join('') || '<div class="muted">Nothing to fix from this visit.</div>'}</div>
+     <div style="display:grid;gap:6px"><b>What mattered most to the customer</b>${pr.slice(0, 3).map(p => { const q = (p.evidence || [])[0]; return `<div class="ins-item" data-topic="${esc(p.topic)}"><span><b>${esc((topics[p.topic] || {}).label || p.topic)}</b> · said ${(p.evidence || []).length}×${(p.evidence || []).some(e => e.loud || e.tone) ? ', with emphasis' : ''}${q && q.text ? `<div class="muted" style="font-size:12.5px">"${esc(String(q.text).slice(0, 160))}"</div>` : ''}</span>${playBtn(q, (topics[p.topic] || {}).short)}</div>` }).join('') || '<div class="muted">No customer priorities heard yet.</div>'}</div>
+     <div style="display:grid;gap:6px"><b>Options shown</b>${opts.map(o => `<div class="ins-item"><span>${o.chosen ? '<span class="pill pass">Chosen</span> ' : ''}${esc(o.title)}</span><span class="src">${money(o.price)}</span></div>`).join('') || '<div class="muted">No options recorded.</div>'}</div>
+     <div style="display:grid;gap:6px"><b>Missed steps</b>${missed.map(m => `<div class="ins-item"><span><b>${esc(m.step)}</b> · ${esc((m.items || []).join(', '))}</span></div>`).join('') || '<div class="muted">Every required item recorded.</div>'}</div>
+     <div style="display:grid;gap:6px"><b>Talk time</b>${talk && talk.employee_pct != null ? `<div class="ins-item"><span>${esc((b.employee || {}).name || 'Employee')} talked ${talk.employee_pct}%, the customer ${100 - talk.employee_pct}%</span></div>
+       <div class="ins-item"><span>Longest stretch without the customer: ${fmtMs(talk.longest_ms || 0)}</span>${playBtn(talk.longest_at, 'longest stretch')}</div>
+       <div class="ins-item"><span>Talked over the customer ${talk.talkovers || 0}×</span>${playBtn((talk.talkover_at || [])[0], 'a talk-over')}</div>` : '<div class="muted">Needs the full recording with speakers.</div>'}</div>
+    </div>
+    ${lines.length ? `<div style="display:grid;gap:6px"><b>Every score line</b>${lines.map(l => `<div class="ins-item"><span><b>${esc(l.label)}</b> <span class="mono">${l.pts} / ${l.max}</span> · ${esc(l.why || '')}${said(l.moment)}</span>${playBtn(l.moment, l.label)}</div>`).join('')}</div>` : ''}
+  </div>`;
+}
+Object.assign(ACT, {
+  recplay: a => {
+    const b = RECS.bundle, ms = +a.dataset.ms || 0, rid = a.dataset.rid || '';
+    const au = (rid && document.getElementById('aud_' + rid)) || document.querySelector('audio');
+    if (!au) return toast('The audio is not ready yet.');
+    au.currentTime = Math.max(0, ms - (rid ? recOffset(b, rid) : 0)) / 1000; au.play().catch(() => { }); au.scrollIntoView({ block: 'center' });
+  },
+  rescore: async () => {
+    if (!RECS.sel) return;
+    REVIEW.busy = true; REVIEW.msg = ''; renderVisit();
+    const { data, error } = await Backend.db().functions.invoke('rescore', { body: { interaction_id: RECS.sel } });
+    REVIEW.busy = false;
+    REVIEW.msg = error || (data && data.error) ? 'Could not score it again: ' + ((data && data.error) || error.message) : 'Scored again just now.';
+    const r = await Backend.db().rpc('interaction_bundle', { p_id: RECS.sel, p_transcript_source: RECS.src || null });
+    if (r.data) RECS.bundle = r.data;
+    if (V.view === 'visits') renderVisit();
   }
 });
