@@ -37,6 +37,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Guiding principles and the follow-up email (new in 0.23.0)
+
+- **Guiding principles for every AI that writes or judges** (summary, follow-up email, call review, coach drafts; not the clean-up). Three blocks:
+  - the company's own text: Settings > AI guiding principles, at most 12,000 characters, managers and admins; blank = a built-in default that names no company
+  - a fixed communication method
+  - fixed ethics rules
+
+  See docs/AI_GUIDING_PRINCIPLES.md. Saving the built-in text unchanged keeps the company on the built-in.
+- **Follow-up email:** after the summary and the review, Sonnet writes an email built on what mattered most to the customer: subject under 60 characters, plain text, 120 to 250 words, no exclamation marks. It comes with notes for the tech: what it answers, the customer's three questions, concerns to have ready (with a guiding question each), and what to check before sending. A follow-up already sent is never rewritten; if the call fails, the summary's shorter email stays. It has its own card on the phone, and the console shows it with the notes.
+
 ## Post-call review, model choices and the outside-AI switch (new in 0.22.0)
 
 - **Post-call review on Claude Haiku:** one call per finished visit, run at the same times as the summary. It finds the customer's priorities, objections, buying signals, follow-ups, risks, a marketing profile without names, and steps not covered. On sales calls it also gives the 100-point scorecard per line, with a reason and a quote. The scorecard is totaled only when every line is scored, with tiers at 85 and 70. It is shown in the console's **Call review** card. Each run replaces only earlier AI rows.

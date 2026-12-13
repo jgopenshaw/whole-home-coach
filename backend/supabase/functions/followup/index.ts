@@ -22,11 +22,16 @@
 // (missed, actor ai, post_call) and scores (sales_100, scored_by ai), replacing only earlier AI rows.
 // Only priorities, steps and scores reach the AI learning store (insights never do).
 // Secrets: ANTHROPIC_API_KEY (without it: status 'off', nothing written, nothing breaks). SUMMARY_MODEL, ANALYSIS_MODEL (optional).
+// Then the follow-up email (email.ts, Claude Sonnet, Part 21), built on the summary and the review, with notes for
+// the employee. Skipped once the follow-up was sent; if it fails the summary's shorter email stays.
+// Every writing or judging AI here gets the company's guiding principles (_shared/principles.ts).
 // A company with tenants.outside_ai = false never has its data sent to Claude: status 'blocked'.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { firstName, summarize, SUMMARY_MODEL, type Line, type VisitInput } from "./summary.ts";
 import { analyze, ANALYSIS_MODEL, SALES_SCORECARD, stepsOf, tierOf } from "./analyze.ts";
+import { composeEmail, EMAIL_MODEL, type ReviewPart, type SummaryPart } from "./email.ts";
+import { DEFAULT_PRINCIPLES } from "../_shared/principles.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -50,6 +55,8 @@ Deno.serve(async (req) => {
     if (action === "summarize" && req.method === "POST") return await summarizeReq(req, b);
     if (action === "sweep" && req.method === "POST") return await sweep(req);
     if (action === "health") return json(await health(req));
+    // the built-in guiding principles, for the console's editor (company configuration, no customer data)
+    if (action === "principles") return json({ ok: true, default: DEFAULT_PRINCIPLES });
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     console.error(action, e);
@@ -70,7 +77,7 @@ async function health(req: Request) {
       }
     } catch (_) { /* unknown: keep the plain answer */ }
   }
-  return { ok: true, ai: on ? SUMMARY_MODEL : "off", review: on ? ANALYSIS_MODEL : "off" };
+  return { ok: true, ai: on ? SUMMARY_MODEL : "off", review: on ? ANALYSIS_MODEL : "off", email: on ? EMAIL_MODEL : "off" };
 }
 const isService = (req: Request) => (req.headers.get("Authorization") || "") === "Bearer " + SERVICE;
 function userClient(req: Request): SupabaseClient {
@@ -92,7 +99,8 @@ async function summarizeReq(req: Request, b: any) {
   if (!AI_KEY) return json({ ok: true, status: "off" });
   if (!b.force && await transcriptPending(iid)) return json({ ok: true, status: "waiting" });
   const [sum, review] = await Promise.all([writeSummary(iid), writeReview(iid)]);
-  return json({ ...sum, review: review.status });
+  const email = sum.status === "done" ? await writeEmail(iid) : { status: "skipped" };   // builds on both
+  return json({ ...sum, review: review.status, email: email.status });
 }
 
 /** A recording that is still on its way to a full transcript: wait for it, the recording function calls back. */
@@ -106,7 +114,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
   const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, prev] = await Promise.all([
-    admin.from("tenants").select("name, outside_ai").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -129,6 +137,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
     outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
     checklist: chk.data || [], options: opts.data || [], priorities: pr.filter((p) => p.source === prSrc), transcript: lines,
     transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
+    principles: ten.data?.ai_principles,
   };
   const t0 = Date.now();
   try {
@@ -175,7 +184,8 @@ async function sweep(req: Request) {
   for (const r of (data || []) as { interaction_id: string }[]) {
     if (!DG_KEY || !(await transcriptPending(r.interaction_id))) {
       const [sum, review] = await Promise.all([writeSummary(r.interaction_id), writeReview(r.interaction_id)]);
-      done.push({ id: r.interaction_id, status: sum.status + " / review " + review.status });
+      const email = sum.status === "done" ? await writeEmail(r.interaction_id) : { status: "skipped" };
+      done.push({ id: r.interaction_id, status: sum.status + " / review " + review.status + " / email " + email.status });
     }
   }
   return json({ ok: true, done });
@@ -189,7 +199,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
     .select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data, process_version_id").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, pv] = await Promise.all([
-    admin.from("tenants").select("name, outside_ai").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -213,6 +223,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
       checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines,
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src, steps,
+      principles: ten.data?.ai_principles,
     }, AI_KEY);
     const run = await admin.from("model_runs").insert({
       tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: r.model,
@@ -266,6 +277,68 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
     const msg = String((e as Error)?.message || e);
     console.error("review", iid, msg);
     await admin.from("model_runs").insert({ tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: ANALYSIS_MODEL,
+      latency_ms: Date.now() - t0, ok: false, error: msg.slice(0, 500) });
+    return { ok: false, status: "failed", error: msg };
+  }
+}
+
+// ---------- follow-up email draft (Claude Sonnet, email.ts, Part 21) ----------
+// Runs after the summary and the review are saved, and builds on both. Writes the email into the visit's
+// 'communication' insight (email_subject, email_body, email_notes); the text message the summary wrote stays.
+// If this fails, the summary's own shorter email stays as the draft.
+export async function writeEmail(iid: string): Promise<{ ok: boolean; status: string; error?: string }> {
+  const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at").eq("id", iid).maybeSingle();
+  if (!i) return { ok: false, status: "missing" };
+  const [ten, mem, cust, chk, opts, pri, tx, ins] = await Promise.all([
+    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
+    i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
+    admin.from("options").select("title, price, chosen").eq("interaction_id", iid).order("position"),
+    admin.from("priorities").select("topic, rank, evidence").eq("interaction_id", iid).order("rank"),
+    admin.from("transcript_segments").select("source, start_ms, speaker, text, tone, relevance").eq("interaction_id", iid).order("start_ms").limit(20000),
+    admin.from("insights").select("id, kind, payload").eq("interaction_id", iid).eq("source", "ai").in("kind", ["summary", "communication", "objection", "followup_action"]).order("id"),
+  ]);
+  if (!ten.data || ten.data.outside_ai === false) return { ok: true, status: "blocked" };
+  const rows = (ins.data || []) as { id: number; kind: string; payload: Record<string, unknown> }[];
+  const comm = rows.filter((r) => r.kind === "communication").pop();
+  if (!comm) return { ok: true, status: "no_summary" };
+  if (comm.payload.status === "sent") return { ok: true, status: "already_sent" };   // never change what the customer already has
+  const all = (tx.data || []) as (Line & { source: string; relevance?: string })[];
+  const src = ["server_final", "manual", "server_live", "device_live"].find((s) => all.some((l) => l.source === s)) || null;
+  const lines = all.filter((l) => l.source === src && (!l.relevance || l.relevance === "conversation"));
+  const prio = (pri.data || []) as { topic: string; rank: number | null; evidence?: { why?: string }[] }[];
+  const review: ReviewPart = {
+    priorities: prio.map((p) => ({ topic: p.topic, why: (p.evidence || [])[0]?.why || null })).slice(0, 5),
+    objections: rows.filter((r) => r.kind === "objection").map((r) => r.payload as ReviewPart["objections"][number]),
+    followup_actions: rows.filter((r) => r.kind === "followup_action").map((r) => r.payload as ReviewPart["followup_actions"][number]),
+  };
+  const t0 = Date.now();
+  try {
+    const r = await composeEmail({
+      company: ten.data?.name || "the company", employee: mem.data?.full_name || "the technician", track: i.track, visitType: null,
+      outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
+      checklist: chk.data || [], options: opts.data || [], priorities: prio.map((p) => ({ topic: p.topic, rank: p.rank })), transcript: lines,
+      transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
+      summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, principles: ten.data?.ai_principles,
+    }, AI_KEY);
+    await admin.from("model_runs").insert({
+      tenant_id: i.tenant_id, interaction_id: iid, task: "followup_email", model: r.model,
+      input_ref: { transcript_source: src, lines: lines.length, priorities: review.priorities.length, objections: review.objections.length, own_principles: !!ten.data?.ai_principles },
+      output: r.email ? { words: r.email.body.split(/\s+/).length, back_pocket: r.email.back_pocket.length, checks: r.email.check_before_sending.length } : { refused: true },
+      latency_ms: Date.now() - t0, cost_usd: r.costUsd, ok: !!r.email, error: r.refused ? "refused" : null,
+    });
+    if (!r.email) return { ok: true, status: "refused" };
+    const e = r.email;
+    const up = await admin.from("insights").update({ payload: { ...comm.payload, email_subject: e.subject, email_body: e.body,
+      email_notes: { built_on: e.built_on, three_questions: e.three_questions, back_pocket: e.back_pocket, check_before_sending: e.check_before_sending, model: r.model, at: new Date().toISOString() } } })
+      .eq("id", comm.id);
+    if (up.error) throw new Error(up.error.message);
+    return { ok: true, status: "done" };
+  } catch (e) {
+    const msg = String((e as Error)?.message || e);
+    console.error("email", iid, msg);
+    await admin.from("model_runs").insert({ tenant_id: i.tenant_id, interaction_id: iid, task: "followup_email", model: EMAIL_MODEL,
       latency_ms: Date.now() - t0, ok: false, error: msg.slice(0, 500) });
     return { ok: false, status: "failed", error: msg };
   }

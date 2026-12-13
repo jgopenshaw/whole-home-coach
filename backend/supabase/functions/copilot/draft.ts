@@ -10,6 +10,7 @@
 // Style means the wording, length and tone of the leader's written replies. Never a voice.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { principlesBlock } from "../_shared/principles.ts";
 
 // Sonnet 5.5 at low effort: well under a cent a draft.
 export const COPILOT_MODEL = Deno.env.get("COPILOT_MODEL") || "claude-sonnet-5-5";
@@ -34,6 +35,7 @@ export type DraftInput = {
   heard: Msg[];           // last lines heard in the home, oldest first
   replies: Reply[];       // leader's recent answers, newest first (drafts they sent, and replies they typed)
   edits: Edit[];          // drafts the leader changed, newest first
+  principles?: string | null;   // the company's guiding principles (tenants.ai_principles); empty = the default
 };
 export type Topic = "price" | "discount" | "technical" | "process" | "scheduling" | "objection" | "other";
 export type Draft = { answer: string; topic: Topic; confidence: number; check_first: boolean; reason: string };
@@ -62,6 +64,12 @@ Rules:
 - Never coach pressure, scare talk, or anything misleading for the customer.
 - Do not mention that you are an AI or that this is a draft. The tech sees only what the leader sends.
 - When the leader changed an earlier draft, follow the change: it shows what they want.`;
+
+/** The coach's system prompt, with the company's guiding principles. */
+export function draftSystem(principles: string | null | undefined): string {
+  return SYSTEM + "\n\n" + principlesBlock(principles,
+    "In each draft: coach the tech the way these principles lead customers. When the tech faces a concern, prefer a guiding question the tech can ask the customer over a speech.");
+}
 
 const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
 const money = (v: unknown) => (typeof v === "number" ? "$" + v.toLocaleString("en-US") : String(v ?? ""));
@@ -182,7 +190,7 @@ export async function draftAnswer(v: DraftInput, apiKey: string): Promise<{ draf
     model: COPILOT_MODEL,
     max_tokens: 2000,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    system: SYSTEM,
+    system: draftSystem(v.principles),
     messages: [{ role: "user", content: buildPrompt(v) }],
   };
   if (takesFallback(COPILOT_MODEL)) { req.betas = ["server-side-fallback-2026-07-01"]; req.fallbacks = "default"; }

@@ -33,6 +33,7 @@ function renderSettings(){
   <div class="ins">
    ${accountHTML()}
    ${typeof vocabHTML==='function'?vocabHTML():''}
+   ${typeof principlesHTML==='function'?principlesHTML():''}
    ${window.HH?HH.adminHTML():''}
    ${orgHTML()}
    <div class="card" style="display:grid;gap:12px;align-content:start"><h3>Connections</h3>
