@@ -503,3 +503,18 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:13px;margin-t
 /* post-call summary and follow-up (js/followup.js) */
 .fu-h{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667);margin:10px 0 4px}
 .fu-li{font-size:14px;margin:3px 0;line-height:1.4}
+
+/* My calls (js/mycalls.js, upgrade 17) */
+.mc-call{display:grid;gap:4px;margin-bottom:10px}
+.mc-head{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px}
+.mc-head:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+.mc-line{display:flex;gap:8px;font-size:14px;line-height:1.35;margin-top:4px}
+.mc-line>span{width:16px;flex:none;font-weight:700}
+.mc-line small{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.mc-line.good>span{color:var(--pass)}.mc-line.work>span{color:var(--warn)}.mc-line.note>span{color:var(--ai)}
+.mc-foot{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mc-more{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.mc-commit{margin-bottom:12px;border-color:var(--ai)}
+.mc-week{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;text-align:center}
+.mc-week>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
+.mc-week b{display:block;font-size:22px}.mc-week small{color:var(--muted);font-size:12px}
