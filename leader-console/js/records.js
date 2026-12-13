@@ -46,6 +46,7 @@ async function loadVisits() {
 function renderVisits() {
   if (!signedIn()) { $('#app').innerHTML = notLive('Visits'); return }
   if (RECS.list === null && !RECS.loading) { loadVisits().then(() => { if (V.view === 'visits') renderVisits() }) }
+  if (window.__openVisit) { const id = window.__openVisit; window.__openVisit = null; return openVisit(id) }   // link from the daily review email
   if (RECS.sel) return renderVisit();
   const ppl = (RECS.team && RECS.team.members || []).filter(m => ['tech', 'sales', 'csr', 'agent'].includes(m.role));
   const rows = RECS.list || [];
@@ -53,6 +54,7 @@ function renderVisits() {
   $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((Backend.me().team || {}).name || Backend.me().tenant && Backend.me().tenant.name || '')}</span><h2 style="font-size:28px">Visits</h2></div>
     <div style="display:flex;gap:8px;align-items:center"><select class="input" id="recMember" style="max-width:220px"><option value="">Everyone</option>${ppl.map(m => `<option value="${m.id}" ${RECS.member === m.id ? 'selected' : ''}>${esc(m.full_name)}</option>`).join('')}</select><button class="btn" data-act="recreload">Refresh</button></div></div>
     ${RECS.err ? `<div class="cue warn">${esc(RECS.err)}</div>` : ''}
+    ${typeof queueHTML === 'function' ? queueHTML() : ''}
     <div class="card" style="padding:0;overflow:auto"><table class="rtable"><thead><tr><th>When</th><th>Who</th><th>Customer</th><th>Type</th><th>Consent</th><th>Recording</th><th>Length</th><th>Score</th><th>Status</th></tr></thead><tbody>
     ${RECS.loading && !rows.length ? '<tr><td colspan="9" class="muted">Loading…</td></tr>' : rows.length ? rows.map(r => `<tr data-act="recopen" data-id="${r.id}" style="cursor:pointer"><td>${fmtWhen(r.started_at)}</td><td>${esc(r.employee)}</td><td>${esc(r.customer || r.external_job_id || '')}</td><td>${esc((TRACKS[r.track] || {}).name || r.track)}</td>
       <td>${r.consent === 'granted' ? '<span class="pill pass">Yes</span>' : r.consent === 'declined' ? '<span class="pill plain">Declined</span>' : r.consent === 'revoked' ? '<span class="pill warn">Stopped</span>' : '<span class="pill fail">Missing</span>'}</td>
@@ -166,7 +168,7 @@ Object.assign(ACT, {
   csidemo: () => { Services.store.set('whcoach_console_demo', true); render() },
   csignin: () => { Services.store.set('whcoach_console_demo', false); render() },
   csignout: async () => { await Backend.signOut(); Services.store.set('whcoach_console_demo', false); RECS.list = null; RECS.team = null; render() },
-  recreload: () => { RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
+  recreload: () => { if (window.RQ) { RQ.data = null; RQ.loaded = false; RQ.err = '' } RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
   recopen: a => openVisit(a.dataset.id),
   recback: () => { RECS.sel = null; RECS.bundle = null; renderVisits() },
   recbg: () => { RECS.showBg = !RECS.showBg; renderVisit() },

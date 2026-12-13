@@ -155,7 +155,7 @@ const VS = (() => {
     try {
       if (tr === 'sales') { const sc = salesScore(F, Object.values(F.fired || {}), null);
         rows.push({ interaction_id: iid, scorecard: 'sales_100', total: sc.total, max: 100, tier: sc.tier && (sc.tier.name || sc.tier.label || String(sc.tier)), items: sc.cats, improvements: (sc.takeaways || []).map(t => t.text || t.label || String(t)), scored_by: 'rule' }) }
-      if (isConv(tr) || tr === 'sales') { const c = compliance(P, F.data, Object.values(F.fired || {}));
+      { const c = compliance(P, F.data, Object.values(F.fired || {}));   // every track: required items done (pod checklist completion, review queue)
         rows.push({ interaction_id: iid, scorecard: 'compliance', total: c.pct, max: 100, items: { req: c.req, done: c.done, critical: c.critItems }, scored_by: 'rule' }) }
       if (tr === 'tech') { const sc = scoreCard(); const ad = sc.cats[0];
         rows.push({ interaction_id: iid, scorecard: 'process_adherence', total: ad[1], max: 100, items: { missed: sc.miss }, scored_by: 'rule' });

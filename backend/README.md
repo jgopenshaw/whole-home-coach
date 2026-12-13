@@ -26,6 +26,7 @@ Read next: [AI integration](../docs/AI_INTEGRATION.md) · [Customer data and AI 
    - `SUPABASE_PROJECT_REF`: the id in the project URL (`https://<this part>.supabase.co`)
    - `SUPABASE_DB_PASSWORD`: from step 1
    - `DEEPGRAM_API_KEY` (optional but recommended): console.deepgram.com > API Keys. New accounts get $200 of free credit
+   - `DIGEST_EMAIL_FROM` and `CONSOLE_URL` (optional): the sender address for the 6 AM review email to pod leaders (uses `RESEND_API_KEY`; falls back to `HEALTH_EMAIL_FROM`) and the console's web address, so each call in the email is a link
    - `ANTHROPIC_API_KEY` (optional but recommended): console.anthropic.com > API Keys. Turns on the post-call summary and follow-up draft (a few cents a visit) and marks TV, radio and side talk in transcripts. Without it both stay off and nothing breaks. `SUMMARY_MODEL` (optional) picks the summary model; the default is `claude-sonnet-5-5`
    - `RESEND_API_KEY`, `HEALTH_EMAIL_TO`, `HEALTH_EMAIL_FROM` (optional): the daily health email
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API): only for the daily audio clean-up
