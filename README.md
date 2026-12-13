@@ -37,6 +37,23 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Transcripts know the trade's words and the company's words (new in 0.13.0)
+
+Every transcription request (the full transcript after the call, and live text when it's on) tells Deepgram which words to listen for (keyterms). Three sources, most specific first:
+1. **The company's own words:** leader console → Settings → **Transcript vocabulary**, one per line. Use it for brands you install, membership plan and offer names, and your own job words. Pod leaders, managers and admins can edit it; techs see it read-only. It's saved for the whole company through `set_vocabulary` (leaders only; cleans the list) and read with `get_vocabulary`.
+2. **The visit's price book:** option names, membership plan, add-ons and replacement lines, once the process has one (Upgrade 13).
+3. **Built-in terms for the visit's trades** (`backend/supabase/functions/recording/vocab.ts`):
+   - heating and cooling: brands, parts and test words such as superheat, subcooling, static pressure, R-454B and SEER2
+   - water heaters and plumbing
+   - water treatment
+   - electrical panels
+   - insulation
+   - indoor air quality
+
+   HVAC is always included. Each Home Health section switched on in the visit's process adds its trade, and a whole-home visit gets every trade. When several trades apply, terms are taken in turn from each list, so every trade is represented.
+
+**Limits:** duplicates (ignoring case) are dropped, and the list is capped at 90 terms and about 420 estimated tokens, under Deepgram's 500, company words first. An entry with commas or line breaks is split into separate terms, because Deepgram treats a whole value as one literal term. The list is cached 5 minutes per visit, and the number sent is logged on the transcription's model run. There's no extra cost.
+
 ## Live link: Supabase Realtime as a third path (new in 0.12.0)
 
 The live monitor ran only over two free public relays (emqx, hivemq) with no uptime promise. On a network that blocks them, the leader saw nothing.

@@ -25,6 +25,10 @@
 // Secrets (supabase secrets set ...): DEEPGRAM_API_KEY (optional: without it audio is stored but
 // not transcribed), LIVE_TRANSCRIBE=on|off (default off; on = leader also sees text within a minute while the phone screen is off, about double the transcription cost). SUPABASE_URL, SUPABASE_ANON_KEY and
 // SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// Vocabulary: every transcription request names the words to listen for (Deepgram keyterms): the company's list
+// (tenants.settings.vocabulary, leader console > Settings), the process's price book, and built-in terms for the
+// visit's trades (vocab.ts). No extra cost. The count sent is logged on the model run.
+//
 // ANTHROPIC_API_KEY (optional): after the full transcript, an AI pass marks lines that are not
 // part of the tech-customer conversation (TV, radio, other rooms). AI_CLEANUP_MODEL overrides the model.
 //
@@ -35,6 +39,7 @@
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { base64ToBytes, buildSegments, byteaToBytes, bytesToBytea, classifySpeakers, concatChunks, levelTimeline, pickEmployeeSpeaker, sha256Hex, sweepPlan, type SweepRow } from "./lib.ts";
 import { aiCleanup, CLEANUP_MODEL } from "./ai_cleanup.ts";
+import { addKeyterms, buildKeyterms, tradesFor } from "./vocab.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -214,7 +219,8 @@ async function finalize(rid: string, force = false) {
     // Deepgram fetches the file itself from a short-lived link: the function does not hold a long call's audio
     // in memory while it waits, so long visits stay inside the function's limits. Bytes only as a fallback.
     const signed = await admin.storage.from(BUCKET).createSignedUrl(fullPath, 3600);
-    const dg = signed.data?.signedUrl ? await deepgramUrl(signed.data.signedUrl) : await deepgram(full, rec.codec === "aac_adts" ? "audio/aac" : "audio/webm");
+    const terms = await keytermsFor(rec.tenant_id, rec.interaction_id);
+    const dg = signed.data?.signedUrl ? await deepgramUrl(signed.data.signedUrl, terms) : await deepgram(full, rec.codec === "aac_adts" ? "audio/aac" : "audio/webm", terms);
     const utterances = dg?.results?.utterances || [];
     const employee = pickEmployeeSpeaker(utterances);
     const raw = buildSegments(utterances, { offsetMs: 0, employee, engine: "deepgram:" + DG_MODEL });
@@ -250,7 +256,7 @@ async function finalize(rid: string, force = false) {
     await admin.from("model_runs").insert({
       tenant_id: rec.tenant_id, interaction_id: rec.interaction_id, task: "transcribe_diarize", model: "deepgram:" + DG_MODEL,
       model_version: dg?.metadata?.model_info ? Object.values(dg.metadata.model_info as Record<string, { version?: string }>)[0]?.version : null,
-      input_ref: { recording_id: rid, path: fullPath }, output: { segments: segs.length, employee_speaker: employee, duration_s: secs, speakers },
+      input_ref: { recording_id: rid, path: fullPath, keyterms: terms.length }, output: { segments: segs.length, employee_speaker: employee, duration_s: secs, speakers },
       latency_ms: Date.now() - t0, cost_usd: +(secs / 60 * 0.0043).toFixed(5),
     });
     await admin.from("recordings").update({ status: "transcribed", error: null }).eq("id", rid);
@@ -266,7 +272,7 @@ async function finalize(rid: string, force = false) {
 
 async function liveTranscribe(rec: { id: string; interaction_id: string; tenant_id: string }, seq: number, startMs: number, bytes: Uint8Array) {
   try {
-    const dg = await deepgram(bytes, "audio/aac");
+    const dg = await deepgram(bytes, "audio/aac", await keytermsFor(rec.tenant_id, rec.interaction_id));
     const segs = buildSegments(dg?.results?.utterances || [], { offsetMs: startMs, employee: null, engine: "deepgram:" + DG_MODEL });
     if (!segs.length) return;
     await admin.from("transcript_segments").upsert(segs.map((s, k) => ({
@@ -275,9 +281,33 @@ async function liveTranscribe(rec: { id: string; interaction_id: string; tenant_
   } catch (e) { console.error("live", rec.id, seq, e); }
 }
 
+// The words to listen for on this visit: company list, the process's price book and the visit's trades (vocab.ts).
+// Cached 5 minutes per visit: live mode asks every 30 seconds.
+const termCache = new Map<string, { at: number; terms: string[] }>();
+async function keytermsFor(tenantId: string, interactionId: string): Promise<string[]> {
+  const hit = termCache.get(interactionId);
+  if (hit && Date.now() - hit.at < 300000) return hit.terms;
+  let terms: string[] = [];
+  try {
+    const [{ data: t }, { data: i }] = await Promise.all([
+      admin.from("tenants").select("settings").eq("id", tenantId).maybeSingle(),
+      admin.from("interactions").select("process_version_id, field_data").eq("id", interactionId).maybeSingle(),
+    ]);
+    const pv = i?.process_version_id ? (await admin.from("process_versions").select("definition").eq("id", i.process_version_id).maybeSingle()).data : null;
+    const visitType = i?.field_data?.job?.booked ?? null;
+    terms = buildKeyterms({ company: t?.settings?.vocabulary, process: pv?.definition, trades: tradesFor(pv?.definition, visitType) });
+  } catch (e) { console.error("keyterms", interactionId, e); terms = buildKeyterms({}); }
+  termCache.set(interactionId, { at: Date.now(), terms });
+  if (termCache.size > 500) termCache.delete(termCache.keys().next().value!);
+  return terms;
+}
+function dgQuery(terms: string[]) {
+  return addKeyterms(new URLSearchParams({ model: DG_MODEL, smart_format: "true", punctuate: "true", diarize: "true", utterances: "true", language: "en-US" }), terms, DG_MODEL);
+}
+
 // deno-lint-ignore no-explicit-any
-async function deepgram(body: Uint8Array, type: string): Promise<any> {
-  const q = new URLSearchParams({ model: DG_MODEL, smart_format: "true", punctuate: "true", diarize: "true", utterances: "true", language: "en-US" });
+async function deepgram(body: Uint8Array, type: string, terms: string[] = []): Promise<any> {
+  const q = dgQuery(terms);
   const r = await fetch("https://api.deepgram.com/v1/listen?" + q, {
     method: "POST", headers: { Authorization: "Token " + DG_KEY, "Content-Type": type }, body: body as BufferSource,
   });
@@ -286,8 +316,8 @@ async function deepgram(body: Uint8Array, type: string): Promise<any> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function deepgramUrl(url: string): Promise<any> {
-  const q = new URLSearchParams({ model: DG_MODEL, smart_format: "true", punctuate: "true", diarize: "true", utterances: "true", language: "en-US" });
+async function deepgramUrl(url: string, terms: string[] = []): Promise<any> {
+  const q = dgQuery(terms);
   const r = await fetch("https://api.deepgram.com/v1/listen?" + q, {
     method: "POST", headers: { Authorization: "Token " + DG_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ url }),
   });

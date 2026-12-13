@@ -32,6 +32,7 @@ function renderSettings(){
   $('#app').innerHTML=`<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${LEAD}'s pod</span><h2 style="font-size:28px">Settings</h2></div></div>
   <div class="ins">
    ${accountHTML()}
+   ${typeof vocabHTML==='function'?vocabHTML():''}
    ${window.HH?HH.adminHTML():''}
    ${orgHTML()}
    <div class="card" style="display:grid;gap:12px;align-content:start"><h3>Connections</h3>

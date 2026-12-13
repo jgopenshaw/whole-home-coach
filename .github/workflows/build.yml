@@ -40,12 +40,14 @@ jobs:
           grep -q "ALL HEALTH TESTS PASSED" health.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/realtime_test.sql | tee realtime.out
           grep -q "ALL REALTIME TESTS PASSED" realtime.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/vocabulary_test.sql | tee vocabulary.out
+          grep -q "ALL VOCABULARY TESTS PASSED" vocabulary.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
         working-directory: backend/supabase/functions/recording
         run: |
-          deno test lib_test.ts
+          deno test lib_test.ts vocab_test.ts
           deno check index.ts
       - name: Health report function tests and type check
         working-directory: backend/supabase/functions/health

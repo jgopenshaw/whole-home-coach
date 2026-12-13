@@ -22,7 +22,10 @@ const check = (name, ok, detail) => { out[name] = ok ? 'pass' : 'FAIL ' + (detai
   await page.route('https://fake.supabase.co/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
   await page.route(/huggingface|jsdelivr|emqx|hivemq|fonts\.g/, r => r.abort());
   await page.goto(BASE); await page.waitForSelector('#siEmail');
-  await page.fill('#siEmail', 'tech.a@x.com'); await page.click('[data-act=sisend]'); await page.waitForSelector('#siCode');
+  await page.waitForFunction(() => window.Backend && Backend.status().on && Backend.status().store !== 'memory');   // app finished starting
+  await page.fill('#siEmail', 'tech.a@x.com');
+  for (let i = 0; i < 3 && !(await page.locator('#siCode').count()); i++) { await page.click('[data-act=sisend]'); await page.waitForTimeout(800) }
+  await page.waitForSelector('#siCode');
   await page.fill('#siCode', '123456'); await page.click('[data-act=siverify]');
   await page.waitForSelector('[data-act=nvopen]');
   await page.waitForTimeout(400);
