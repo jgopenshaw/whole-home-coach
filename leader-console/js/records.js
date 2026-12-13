@@ -98,7 +98,7 @@ function renderVisit() {
   const steps = (b.steps || []).map(s => `<div class="ins-item"><span>${esc({ entered: 'Started', completed: 'Finished', missed: 'Missed', guided_back: 'Guided back', returned: 'Went back to', skipped: 'Skipped' }[s.event] || s.event)} <b>${esc(s.step_title || s.step_id)}</b>${s.detail && s.detail.what ? ' · ' + esc(s.detail.what) : ''}</span><span class="src">${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(s.actor)}</span></div>`).join('');
   const chk = (b.checklist || []).filter(c => c.value != null).map(c => `<div class="ins-item"><span>${c.passed === true ? '✓ ' : c.passed === false ? '✕ ' : ''}${esc(c.label || c.item_id)}</span><span class="src">${esc(typeof c.value === 'object' ? (c.value.r || c.value.v || JSON.stringify(c.value)).toString().slice(0, 60) : String(c.value).slice(0, 60))}</span></div>`).join('');
   const coach = (b.coach || []).map(c => `<div class="ins-item"><span><b>${esc({ question: 'Asked Coach', ai_answer: 'Coach', leader_message: 'Leader', escalation: 'Sent to leader', cue: 'Cue', trigger: 'Live trigger', guide_back: 'Guided back' }[c.kind] || c.kind)}</b> · ${esc((c.text || '').slice(0, 220))}</span><span class="src">${new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('');
-  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: 'Sales call score', tech_visit: 'Technician visit score', compliance: 'Process compliance', process_adherence: 'Process adherence', talk_time: 'Employee talk time %', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(SCORED_BY[s.scored_by] || s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
+  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: s.scored_by === 'ai' ? 'Sales call score (AI)' : 'Sales call score', tech_visit: 'Technician visit score', compliance: 'Process compliance', process_adherence: 'Process adherence', talk_time: 'Employee talk time %', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(SCORED_BY[s.scored_by] || s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
   const notes = (b.notes || []).map(n => `<div class="ins-item"><span>${esc(n.text)}</span><span class="src">${fmtWhen(n.created_at)}</span></div>`).join('');
   $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:26px">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="recjson">Download record (JSON)</button></div></div>
@@ -109,6 +109,7 @@ function renderVisit() {
         ${['uploaded', 'transcribed', 'failed'].includes(r.status) ? `<div><button class="btn small" data-act="recretx" data-id="${r.id}">Make the full transcript again</button></div>` : ''}</div>`).join('') : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'}
      </div>
      ${summaryCardHTML(b)}
+     ${reviewCardHTML(b)}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
@@ -353,8 +354,38 @@ Object.assign(ACT, {
     let data = null, error = null;
     try { ({ data, error } = await Backend.db().functions.invoke('followup', { body: { action: 'summarize', interaction_id: RECS.sel, force: true } })) } catch (e) { error = e }
     RECS.sumBusy = false;
-    RECS.sumMsg = error ? 'Could not write it: ' + (error.message || error) : data && data.status === 'off' ? 'AI summaries are off: the Claude key is not set on the server (see backend/README.md).' : data && data.status === 'done' ? '' : 'Not written (' + (data && data.status || 'unknown') + ').';
+    RECS.sumMsg = error ? 'Could not write it: ' + (error.message || error) : data && data.status === 'off' ? 'AI summaries are off: the Claude key is not set on the server (see backend/README.md).' : data && data.status === 'blocked' ? 'AI is switched off for this company (outside AI providers not allowed).' : data && data.status === 'done' ? '' : 'Not written (' + (data && data.status || 'unknown') + ').';
     if (!error && data && data.status === 'done') return openVisit(RECS.sel);
     renderVisit();
   }
 });
+
+/* ---------- Call review: post-call AI review (functions/followup, Claude Haiku, Part 20) ---------- */
+function reviewCardHTML(b) {
+  const ins = (b.insights || []).filter(x => x.source === 'ai');
+  const of = k => ins.filter(x => x.kind === k).map(x => x.payload || {});
+  const pri = (b.priorities || []).filter(p => p.source === 'ai').sort((a, c) => (a.rank || 99) - (c.rank || 99));
+  const sc = (b.scores || []).find(s => s.scorecard === 'sales_100' && s.scored_by === 'ai');
+  const obj = of('objection'), sig = of('buying_signal'), act = of('followup_action'), risk = of('risk'), mk = of('marketing_segment')[0];
+  const missed = (b.steps || []).filter(s => s.actor === 'ai' && s.detail && s.detail.post_call);
+  if (!pri.length && !sc && !obj.length && !sig.length && !act.length && !mk) return '';
+  const li = t => `<div class="ins-item"><span>${t}</span></div>`;
+  const q = (t, at) => t ? ` <i class="muted">"${esc(t)}"${at ? ' ' + esc(at) : ''}</i>` : '';
+  const tierCls = n => n >= 85 ? 'pass' : n >= 70 ? 'warn' : 'fail';
+  const cats = { disc: 'Discovery', pres: 'Presentation', obj: 'Objections', close: 'Closing' };
+  return `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><h3>Call review <span class="pill ai">AI</span></h3>
+    ${sc ? `<div><span class="pill ${tierCls(sc.total)}">${Math.round(sc.total)} / 100 · ${esc(sc.tier || '')}</span></div>` : ''}
+    <div class="ins" style="gap:12px">
+     <div style="display:grid;gap:4px"><span class="eyebrow">What matters most to them</span>${pri.map(p => { const e = (p.evidence || [])[0] || {}; return li(`<b>${esc(p.topic)}</b>${e.why ? ': ' + esc(e.why) : ''}${q(e.text, e.at)}`) }).join('') || '<div class="muted">None found.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Objections</span>${obj.map(o => li(`<span class="pill ${o.resolved ? 'pass' : 'warn'}">${o.resolved ? 'Resolved' : 'Open'}</span> <b>${esc(o.objection)}</b>${o.response ? ' · answered: ' + esc(o.response) : ''}${q(o.quote, o.at)}`)).join('') || '<div class="muted">None raised.</div>'}
+      <span class="eyebrow" style="margin-top:6px">Buying signals</span>${sig.map(x => li(`${esc(x.signal)}${q(x.quote, x.at)}`)).join('') || '<div class="muted">None noted.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up actions</span>${act.map(a => li(`${esc(a.what)} · ${esc(a.who)} · ${esc(a.when)}`)).join('') || '<div class="muted">None.</div>'}
+      ${risk.length ? `<span class="eyebrow" style="margin-top:6px">Risks</span>${risk.map(r => li(`${esc(r.risk)}${q(r.quote)}`)).join('')}` : ''}
+      ${missed.length ? `<span class="eyebrow" style="margin-top:6px">Steps not covered</span>${missed.map(m => li(`<b>${esc(m.step_title || m.step_id)}</b>: ${esc(m.detail.what || '')}`)).join('')}` : ''}
+      ${mk ? `<span class="eyebrow" style="margin-top:6px">Marketing profile</span>${li(`${esc(mk.segment || '')}${(mk.interests || []).length ? ' · interested in ' + esc(mk.interests.join(', ')) : ''}${mk.timeline ? ' · ' + esc(mk.timeline) : ''}${mk.financing_interest ? ' · asked about financing' : ''}`)}` : ''}</div>
+     ${sc ? `<div style="display:grid;gap:4px"><span class="eyebrow">Scorecard</span>${(sc.items || []).map(x => li(`<b>${x.points}/${x.max}</b> ${esc(cats[x.cat] ? cats[x.cat] + ': ' : '')}${esc(x.label || x.id)} · ${esc(x.reason || '')}${q(x.quote, x.at)}`)).join('')}
+      ${(sc.strengths || []).length ? `<span class="eyebrow" style="margin-top:6px">Strengths</span>${sc.strengths.map(t => li(esc(t))).join('')}` : ''}
+      ${(sc.improvements || []).length ? `<span class="eyebrow" style="margin-top:6px">Work on next</span>${sc.improvements.map(t => li(esc(t))).join('')}` : ''}</div>` : ''}
+    </div>
+    <div class="tip">Written by AI after the call (Claude Haiku), from the full recording when there is one. Your own score always counts over it.</div></div>`;
+}

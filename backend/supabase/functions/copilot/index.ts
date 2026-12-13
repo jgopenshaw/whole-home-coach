@@ -8,7 +8,8 @@
 //   GET  ?action=health -> {ok, ai}
 // Safety questions are never drafted (status 'safety'). Discounts, prices outside the price book and promises are
 // flagged check_first ("Check before sending"). Drafts are not exported to the AI learning store.
-// Secrets: ANTHROPIC_API_KEY (without it: status 'off', and the console hides the draft). COPILOT_MODEL (optional).
+// Secrets: ANTHROPIC_API_KEY (without it: status 'off', and the console hides the draft). COPILOT_MODEL (optional, default Sonnet 5.5).
+// A company with tenants.outside_ai = false gets status 'blocked': its questions never go to Claude (the console stays quiet).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { COPILOT_MODEL, draftAnswer, isSafety, type Edit, type Msg, type Reply } from "./draft.ts";
@@ -62,6 +63,9 @@ async function draft(req: Request) {
   if (!AI_KEY) return json({ ok: true, status: "off" });
 
   const L = ctx.leader as { id: string; name: string; team_id: string | null; tenant_id: string };
+  // a company that does not allow outside AI never has its questions sent to Claude (unreadable = not allowed)
+  const { data: ten } = await admin.from("tenants").select("outside_ai").eq("id", L.tenant_id).maybeSingle();
+  if (!ten || ten.outside_ai === false) return json({ ok: true, status: "blocked" });
   const interaction = ctx.interaction as { id: string; team_id: string | null } | null;
   const ex = (ctx.examples || {}) as { replies?: Reply[]; edits?: Edit[] };
   const step = str(b.step, 200) || null;

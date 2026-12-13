@@ -46,6 +46,7 @@ jobs:
           grep -q "ALL RESCORE TESTS PASSED" rescore.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/followup_test.sql | tee followup.out
           grep -q "ALL FOLLOWUP TESTS PASSED" followup.out
+          grep -q "ALL OUTSIDE AI TESTS PASSED" followup.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/review_queue_test.sql | tee review_queue.out
           grep -q "ALL REVIEW QUEUE TESTS PASSED" review_queue.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/my_calls_test.sql | tee my_calls.out
@@ -73,7 +74,7 @@ jobs:
       - name: Post-call summary function tests and type check
         working-directory: backend/supabase/functions/followup
         run: |
-          deno test --allow-env summary_test.ts
+          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts
           deno check index.ts
       - name: Coach draft function tests and type check
         working-directory: backend/supabase/functions/copilot

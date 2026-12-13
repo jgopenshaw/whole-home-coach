@@ -37,6 +37,12 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Post-call review, model choices and the outside-AI switch (new in 0.22.0)
+
+- **Post-call review on Claude Haiku:** one call per finished visit, run at the same times as the summary. It finds the customer's priorities, objections, buying signals, follow-ups, risks, a marketing profile without names, and steps not covered. On sales calls it also gives the 100-point scorecard per line, with a reason and a quote. The scorecard is totaled only when every line is scored, with tiers at 85 and 70. It is shown in the console's **Call review** card. Each run replaces only earlier AI rows.
+- **Models:** Sonnet writes the summary, the follow-up and the coach drafts. Haiku does the transcript clean-up (was Opus) and the review. See backend/README.md to change them.
+- **Outside AI off per company:** `tenants.outside_ai = false` stops the summary, the review, coach drafts and server transcription for that company. Audio is still stored. Set it with one line of SQL (backend/README.md).
+
 ## Coach drafts with leader approval (new in 0.21.0)
 
 - **When a tech is waiting on the leader,** the live monitor shows a **Coach draft** under "waiting on your answer". It is written from the step's goal, items and talking points, the price book (only once it is marked as real; otherwise "Quote on site"), the last lines heard in the home, and this leader's own past replies.

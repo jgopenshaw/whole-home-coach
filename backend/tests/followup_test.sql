@@ -67,3 +67,21 @@ do $$ declare r record; hit boolean; begin
 end $$;
 update tenants set ai_tenant_coach = false, ai_shared_learning = false where slug = 'pilot';
 select 'ALL FOLLOWUP TESTS PASSED';
+-- Part 20: outside AI off for a company
+do $$ begin if not (select outside_ai from tenants where slug = 'pilot') then raise exception 'outside_ai should default to true'; end if; end $$;
+set role authenticated; set request.jwt.sub = '00000000-0000-0000-0000-0000000000a2';
+insert into interactions (id, client_ref, track, status, ended_at) values ('f0000000-0000-4000-8000-000000000009', 'fu-9', 'tech', 'completed', now() - interval '20 minutes');
+reset role;
+do $$ begin if not exists (select 1 from public.followup_due(20) where interaction_id = 'f0000000-0000-4000-8000-000000000009') then raise exception 'visit should be due'; end if; end $$;
+update tenants set outside_ai = false where slug = 'pilot';
+do $$ begin if exists (select 1 from public.followup_due(20) where interaction_id = 'f0000000-0000-4000-8000-000000000009') then raise exception 'LEAK: sweep still picks a company with outside AI off'; end if; end $$;
+-- a company admin cannot switch it back on from the app
+set role authenticated; set request.jwt.sub = '00000000-0000-0000-0000-0000000000c1';
+do $$ begin
+  update tenants set outside_ai = false where id = private.my_tenant();
+  raise exception 'LEAK: a company admin changed outside_ai';
+exception when insufficient_privilege then null; end $$;
+do $$ begin update tenants set name = name where id = private.my_tenant(); end $$;   -- other settings still work
+reset role;
+update tenants set outside_ai = true where slug = 'pilot';
+select 'ALL OUTSIDE AI TESTS PASSED';
