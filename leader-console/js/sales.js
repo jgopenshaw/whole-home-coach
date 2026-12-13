@@ -16,7 +16,7 @@
 const ST_SALES='Job › Sales checklist (mock)';
 function task(id,label,help,o={}){return Object.assign({id,type:'task',label,help:help||'',required:true,st:ST_SALES},o)}
 const PRICE_WORDS=['price','cost','costs','dollars','$','per month','a month','financing','finance','payment','seer','tonnage','warranty','discount','special','promotion','rebate','model number','brand'];
-function trig(id,o){return Object.assign({id,kind:'phrase',who:'anyone',phrases:[],also:[],unless:[],scope:'visit',withinMin:null,unlessDone:[],threshold:50,minWords:60,maxWords:6,repeat:false,on:true},o)}
+/* trig() lives in psychology.js, which loads first so every built-in process can use it while seeding. */
 
 function salesSeed(){
   const steps=[
@@ -28,13 +28,16 @@ function salesSeed(){
     task('k_rapport','Build authentic rapport from visible home cues and treat the home with respect'),
     task('k_dm','Confirm all financial decision-makers are present or accounted for'),
     task('k_agenda','Set a transparent agenda: learn their goals, thorough home and system check, tailored options, decide together if there is a fit today'),
+    psyItem('k_psy_permission','permission','Ask permission to start and say "no" is a fine answer'),
     {id:'f_dm',type:'pick',label:'Decision-makers',options:['All present','One joining by phone','One missing: set a joint time'],required:true,st:'Job › Custom field (mock)',demo:'One joining by phone'}
    ],
    triggers:[
     trig('t_price_early',{label:'Rep jumps into pricing or specs in the first 5 minutes',who:'rep',phrases:PRICE_WORDS.slice(),withinMin:5,unlessDone:['k_agenda','k_dm'],
       prompt:'Earn trust first. Set the agenda and confirm who makes the decision before any price or specs.'}),
     trig('t_partner_missing',{label:'Homeowner mentions a missing partner or spouse',who:'homeowner',phrases:['wife','husband','spouse','partner','fiance'],also:["not here","isn't here","not home","at work","out of town","can't make","couldn't make","won't be","traveling","working late","later tonight","away"],
-      prompt:'Don\'t shortcut the decision group. Clarify when they can join (phone or video) before you quote anything.'})
+      prompt:'Don\'t shortcut the decision group. Clarify when they can join (phone or video) before you quote anything.'}),
+    psyTriggers.replaceEarly(),
+    ...psyTriggers.guards()
    ]},
   {id:'ss_disc',key:'discovery',title:'Deep discovery and pain uncovering',time:'15–20 min',
    goal:'Take the time to learn what they want to solve beyond price: comfort, health and bill pain, recurring repairs, how long they will stay, and what is driving the decision emotionally.',
@@ -44,6 +47,8 @@ function salesSeed(){
     task('k_probe','Thoroughly probe comfort, health and bill pain (hot/cold spots, humidity, air quality, noise, recurring repairs)'),
     task('k_stay','Ask how long they plan to stay in the home'),
     task('k_emotion','Capture emotional drivers (peace of mind, sleep, protecting family and pets, avoiding peak-weather breakdowns)'),
+    psyItem('k_psy_implication','implication','Ask an implication question: what does the problem lead to?'),
+    psyItem('k_psy_priority','priority','Get their number one priority in their own words'),
     {id:'f_pains',type:'multi',label:'Pain points heard',options:['Hot / cold spots','Humidity','Indoor air quality','Noise','High bills','Recurring repairs','Safety'],required:true,st:'Job › Tags',demo:['Hot / cold spots','High bills','Noise']},
     {id:'f_stay',type:'pick',label:'Plan to stay in the home',options:['Under 2 yrs','2 to 5 yrs','5+ yrs'],st:'Customer › Custom field (mock)',demo:'5+ yrs'},
     {id:'f_drivers',type:'longtext',label:'Emotional drivers (their words)',st:'Job › Summary',demo:'Tom works from home upstairs and "can\'t think" in the heat. Karen wants peace of mind with the kids and the dog in summer.'}
@@ -54,7 +59,8 @@ function salesSeed(){
     trig('t_shallow',{kind:'shallow',label:'Rep accepts a surface-level answer without probing deeper',scope:'step',maxWords:6,
       prompt:'"{quote}" is a surface answer. Dig one level deeper: how does it affect their day, their sleep or their monthly cost?'}),
     trig('t_pain',{label:'Homeowner shares a comfort, health, bill or noise issue',who:'homeowner',phrases:['hot','cold','too warm','freezing','humid','sticky','muggy','dust','allerg','stuffy','noise','noisy','loud','rattl','bill','utility','uneven','can\'t sleep','broke down','repair'],repeat:true,
-      prompt:'Pain point heard: "{phrase}". Tag it for the summary and the options.'})
+      prompt:'Pain point heard: "{phrase}". Tag it for the summary and the options.'}),
+    psyTriggers.worry()
    ]},
   {id:'ss_audit',key:'audit',title:'Interactive home and system audit',time:'15–20 min',
    goal:'A thorough, unhurried inspection done together: equipment condition and age, ductwork and airflow, comfort and efficiency, with physical proof for every finding and each one tied back to a pain point from discovery.',
@@ -64,6 +70,7 @@ function salesSeed(){
     task('k_inspect','Thorough, unhurried inspection: equipment condition, age, ductwork and airflow, comfort and efficiency'),
     task('k_evidence','Show physical proof (photos, readings, worn components), no guesswork or jargon shortcuts'),
     task('k_tie','Connect every finding back to a pain point from discovery'),
+    psyItem('k_psy_goodnews','goodnews','Share the good news: what is working well'),
     {id:'f_age',type:'reading',label:'System age',unit:'yrs',st:'Equipment › Install year',demo:14},
     {id:'f_findings',type:'longtext',label:'Key findings in plain language',st:'Job › Summary',demo:'Return is undersized for the upstairs, so it can\'t pull the heat out. 14-year-old system, coil packed with cottonwood.'},
     {id:'f_photos',type:'photo',label:'Evidence photos',st:'Job › Attachments',demo:3}
@@ -84,6 +91,7 @@ function salesSeed(){
     task('k_recap','Recap what they care about and what the inspection uncovered, plainly and honestly'),
     task('k_agree','Confirm explicit agreement on the root problem and required scope before showing numbers'),
     task('k_transition','Transition clearly into tailored solutions'),
+    psyItem('k_psy_recap','recap','Recap in their words and ask "Did I get that right?"'),
     {id:'f_agreed',type:'longtext',label:'Root problem and scope they agreed to',required:true,st:'Job › Summary',demo:'Even out the upstairs (return upgrade), lower the summer bills, quieter start-up.'}
    ],
    triggers:[
@@ -101,6 +109,8 @@ function salesSeed(){
     task('k_monthly','Lead with monthly payment alongside total investment and financing, emphasizing quality, protection and outcomes'),
     task('k_why','Explain why each tier is structured that way'),
     task('k_fit','Ask which option fits their home and goals best'),
+    psyItem('k_psy_math','math','On systems 10+ years old, show the repair-vs-replace math'),
+    psyItem('k_psy_costwait','costwait','If they lean toward waiting, give the honest cost of waiting once'),
     {id:'f_option',type:'pick',label:'Option they lean toward',options:['Best','Better','Good','Undecided'],st:'Estimate › Selected option',demo:'Better'},
     {id:'f_fin',type:'pick',label:'Financing interest',options:['Monthly payments','Pay in full','Undecided'],st:'Customer › Custom field (mock)',demo:'Monthly payments'}
    ],
@@ -108,7 +118,9 @@ function salesSeed(){
     trig('t_cheap_first',{label:'Rep shows only one option or leads with the cheapest tier',who:'rep',scope:'after',phrases:['cheapest','lowest price','basic option','budget option','just one option','only option','one option','single quote','start with the good','starting with the basic','start with the basic'],
       prompt:'Anchor with Best / Premium first and frame it around full comfort, protection and the monthly payment.'}),
     trig('t_sticker',{label:'Homeowner reacts to the total price',who:'homeowner',scope:'after',phrases:['how much','that\'s a lot','wow','whoa','more than i expected','more than i was expecting','expensive','pricey','sticker','that much','yikes'],
-      prompt:'Reframe around the monthly payment and long-term value. Don\'t cut scope or rush to a discount before you isolate the concern.'})
+      prompt:'Reframe around the monthly payment and long-term value. Don\'t cut scope or rush to a discount before you isolate the concern.'}),
+    psyTriggers.waiting(),
+    psyTriggers.monologue()
    ]},
   {id:'ss_obj',key:'objections',title:'Isolate and resolve objections',time:'As needed',
    goal:'Listen with full patience and zero defensiveness, isolate the true objection (monthly payment, total price, partner, other quotes, timing) rather than guessing, and only then use approved incentives or financing, cleanly.',
@@ -117,6 +129,7 @@ function salesSeed(){
     task('k_listen','Listen calmly with full patience and zero defensiveness'),
     task('k_isolate','Isolate the true objection first rather than guessing'),
     task('k_incent','Use approved incentives or financing cleanly, only after isolating (no sloppy discounting or vague promises)'),
+    psyItem('k_label','label','Label the concern before answering it'),
     {id:'f_obj',type:'multi',label:'True objection',options:['Monthly payment','Total price','Spouse / partner','Other quotes','Timing','None'],st:'Job › Tags',demo:['Monthly payment','Spouse / partner']}
    ],
    triggers:[
@@ -135,6 +148,8 @@ function salesSeed(){
     task('k_review','Review scope, pricing and financing terms, timeline and expectations line by line'),
     task('k_confirm','Confirm payment / financing and scheduling'),
     task('k_handoff','Log a thorough handoff note for operations and installation'),
+    psyItem('k_psy_cancel','cancel','Explain the right to cancel before they sign'),
+    psyItem('k_psy_calm','calmclose','Calm close: ask once, then stop talking'),
     {id:'f_outcome',type:'pick',label:'Outcome',options:['Sold today','Follow-up scheduled','Not sold'],required:true,st:'Job › Outcome tag',demo:'Sold today'},
     {id:'f_install',type:'text',label:'Install date',st:'Install job › Start',demo:'Tue Dec 15, 8:00 AM'},
     {id:'f_handoff',type:'longtext',label:'Install handoff note',st:'Install job › Notes',demo:'Better option, 3 ton, return upgrade upstairs. Dog in the backyard. Karen prefers texts. Financing approved, 120 months.'},
@@ -147,13 +162,13 @@ function salesSeed(){
       prompt:'Ask directly: "Which option would you like to move forward with today?"'})
    ]}
   ];
-  return {id:'tpl_sales',track:'sales',builtin:true,name:'Whole-home consultative sales',version:1,steps};
+  return {id:'tpl_sales',track:'sales',builtin:true,name:'Whole-home consultative sales',version:2,rev:2,steps};
 }
 
 /* ---------------- live coach trigger engine ---------------- */
 /* @server-rules:begin sales-triggers */
 const REP_SP=['T','R'],HO_SP=['H','H2'];
-const TRIG_KINDS={phrase:'Words heard',talk:'Rep talk ratio',shallow:'Rep moves on after a short answer',leave:'Rep leaves the step with items open'};
+const TRIG_KINDS={phrase:'Words heard',talk:'Rep talk ratio',monologue:'Rep talks without a pause',shallow:'Rep moves on after a short answer',leave:'Rep leaves the step with items open'};
 const TRIG_SCOPES={step:'Only during this step',after:'From this step on',visit:'Any time in the visit'};
 const TRIG_WHO={rep:'Rep',homeowner:'Homeowner',anyone:'Anyone'};
 function txMins(at){const m=/^(\d+):(\d\d)$/.exec(at||'');return m?(+m[1])+(+m[2])/60:null}
@@ -179,6 +194,13 @@ function evalTriggers(proc,v){
         let rep=0,ho=0,first=null;for(const x of lines){if(x.si!==si)continue;const w=String(x.l.text).split(/\s+/).length;if(REP_SP.includes(x.l.sp))rep+=w;else if(HO_SP.includes(x.l.sp))ho+=w;else continue;
           if(rep+ho>=(t.minWords||60)&&rep/(rep+ho)*100>(t.threshold||50)&&!first){first=x.l}}
         if(first)push({key:t.id,t,s,line:first,at:first.at,ratio:Math.round(rep/(rep+ho)*100)});
+        continue;
+      }
+      if(t.kind==='monologue'){   // the rep keeps talking, with no homeowner line, past minWords words in this step
+        let run=0,start=null;for(const x of lines){if(x.si!==si)continue;const sp=x.l.sp;
+          if(HO_SP.includes(sp)){run=0;start=null;continue}if(!REP_SP.includes(sp))continue;
+          if(!start)start=x.l;run+=String(x.l.text).split(/\s+/).length;
+          if(run>=(t.minWords||120)){push({key:t.id,t,s,line:start,at:start.at,words:run});break}}
         continue;
       }
       if(t.kind==='shallow'){   // rep asks a question, homeowner gives a short answer, rep moves on without a follow-up question
@@ -268,9 +290,11 @@ function salesScore(v,fired,adj){
     R.pace={pts:p,why:talk==null?(done('k_fit')?'Asked which option fits (talk time needs speaker labels).':'Talk time needs speaker labels.'):`Rep talk time ${talk}%${done('k_fit')?', asked which option fits':''}.`}}
   // Objections
   { let p=done('k_listen')?10:objHeard?5:8;
-    R.calm={pts:p,why:done('k_listen')?'Listened calmly through the objections.':objHeard?'Objections came up; calm listening not recorded.':'No objections came up.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))}}
-  { let p=done('k_isolate')?10:objHeard?2:7;
-    R.isolate={pts:p,why:done('k_isolate')?'Isolated the real objection before solving.':objHeard?'Objection heard but not isolated before solving.':'No objection to isolate.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))||mom(has('t_obj_spouse')),neg:!!objHeard&&!done('k_isolate')}}
+    // ethics guards: each pressure or scare line costs 4 points, 8 at most
+    const bad=has('t_psy_pressure').concat(has('t_psy_scare'));const cost=Math.min(8,4*bad.length);p=Math.max(0,p-cost);
+    R.calm={pts:p,why:(done('k_listen')?'Listened calmly through the objections.':objHeard?'Objections came up; calm listening not recorded.':'No objections came up.')+(bad.length?` ${bad.length} pressure or scare line${bad.length>1?'s':''} (−${cost}).`:''),moment:mom(bad)||mom(has('t_obj_price'))||mom(has('t_obj_shop')),neg:bad.length>0}}
+  { const lab=done('k_label');let p=done('k_isolate')?10:objHeard?(lab?4:2):7;
+    R.isolate={pts:p,why:done('k_isolate')?'Isolated the real objection before solving.':objHeard?(lab?'Labeled the concern, but did not isolate the real objection before solving.':'Objection heard but not isolated before solving.'):'No objection to isolate.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))||mom(has('t_obj_spouse')),neg:!!objHeard&&!done('k_isolate')}}
   { const disc=+(v.leadDiscount||0);let p=disc&&!done('k_isolate')?1:disc?4:done('k_incent')||!objHeard?5:4;
     R.margin={pts:p,why:disc?`Used a ${Math.round(disc*100)}% discount${done('k_isolate')?' after isolating':' before isolating the objection'}.`:'No discount given.',moment:firstLine(/discount|% off|knock off|best price/i),neg:!!disc&&!done('k_isolate')}}
   // Closing

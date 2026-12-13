@@ -18,7 +18,7 @@
       once: one active template per track per team, and any number
       of saved templates. tech = diagnostic workflow (in-home);
       sales = in-home consultative sales; csr = inbound calls and
-      booking; outbound = call center lead calls (Volo NXT campaigns).
+      booking; outbound = call center lead calls (partner campaigns).
    4. Compliance: every process scores 0-100% from its required items
       and its compliance-critical triggers, the same way for every
       role, so "100% process compliance" means one thing everywhere.
@@ -41,7 +41,7 @@ const TENANT_DEMO={
       {id:'pod_marcus',name:'Marcus\'s pod',kind:'pod',lead:'Marcus R.',tracks:['tech','sales'],members:6}]},
     {id:'bu_cc',name:'Contact center',teams:[
       {id:'tm_csr',name:'Inbound CSR team',kind:'team',lead:'Ana L.',tracks:['csr'],members:5},
-      {id:'tm_out',name:'Outbound lead gen (Volo NXT campaign)',kind:'team',lead:'Chris P.',tracks:['outbound'],members:8}]}
+      {id:'tm_out',name:'Outbound lead gen (partner campaign)',kind:'team',lead:'Chris P.',tracks:['outbound'],members:8}]}
   ]
 };
 
@@ -63,7 +63,7 @@ const TRACK_DEFS={
   tech:    {name:'Technicians',sub:'Diagnostic workflows',person:'tech',people:'techs',role:'tech',conv:false,party:'Homeowners',st:'ServiceTitan job',seed:()=>seed()},
   sales:   {name:'Sales consultants',sub:'Consultative in-home sales',person:'rep',people:'reps',role:'sales',conv:true,party:'Homeowners',st:'ServiceTitan job',seed:()=>salesSeed()},
   csr:     {name:'CSRs',sub:'Inbound calls and booking',person:'CSR',people:'CSRs',role:'csr',conv:true,party:'Caller',st:'ServiceTitan booking',seed:()=>csrSeed()},
-  outbound:{name:'Call center',sub:'Outbound lead calls (Volo NXT)',person:'agent',people:'agents',role:'agent',conv:true,party:'Lead',st:'CRM lead record',seed:()=>outboundSeed()}
+  outbound:{name:'Call center',sub:'Outbound lead calls (partner campaigns)',person:'agent',people:'agents',role:'agent',conv:true,party:'Lead',st:'CRM lead record',seed:()=>outboundSeed()}
 };
 const TRACK_IDS=Object.keys(TRACK_DEFS);
 function trackDef(tr){return TRACK_DEFS[tr]||TRACK_DEFS.tech}
@@ -79,9 +79,10 @@ function csrSeed(){
    goal:'Answer warmly, give your name and the company name, and say the call may be recorded before anything else.',
    coach:'Say: "Thanks for calling, this is [name]. This call may be recorded so we can serve you better. How can I help today?"',
    fields:[t('c_greet','Greet with your name and the company name'),t('c_disclose','Recording disclosure said at the start of the call',null,{compliance:true}),
+     psyItem('k_psy_permission','permission','Ask before the questions ("Is it OK if I ask a few quick questions?")',ST_CSR),
      {id:'f_ctype',type:'pick',label:'Caller type',options:['New customer','Existing customer','Club / plan member'],required:true,st:ST_CSR,demo:'Existing customer'}],
    triggers:[trig('t_c_late_disclose',{label:'Talking about the problem before the recording disclosure',who:'rep',phrases:['what seems','what\'s going on','tell me about'],withinMin:1,unlessDone:['c_disclose'],compliance:true,
-     prompt:'Give the recording disclosure now, before you go further.'})]},
+     prompt:'Give the recording disclosure now, before you go further.'}),...psyTriggers.guards()]},
   {id:'cs_safe',key:'safety',title:'Safety screen',time:'Under 1 min',
    goal:'Rule out an emergency first: gas smell, CO alarm, burning smell, water near electrical, no heat with vulnerable people in the home.',
    coach:'If there is a gas smell or CO alarm: tell them to leave the home and call the gas company or 911, then escalate to the on-call lead.',
@@ -92,10 +93,11 @@ function csrSeed(){
    goal:'Learn what is happening, since when, what they have tried, and what matters most to them (comfort, cost, timing, health).',
    coach:'Ask open questions and let them talk: "When did you first notice it? What would make this visit a win for you?"',
    fields:[t('c_open','Asked open questions about the problem'),t('c_priority','Asked what matters most to them'),
+     psyItem('k_psy_priority','priority','Write their number one priority in their own words for the tech',ST_CSR),psyItem('k_label','label','Label the concern before answering it',ST_CSR),
      {id:'f_issue',type:'pick',label:'Issue',options:['No cool','No heat','Noise','High bills','Tune-up','Replacement quote','Other'],required:true,st:ST_CSR,demo:'No cool'},
      {id:'f_cnotes',type:'longtext',label:'Notes for the tech',required:true,st:ST_CSR,demo:'Upstairs unit, warm air since Sunday. Kids at home. Wants a morning slot.'}],
    triggers:[trig('t_c_price_phone',{label:'Caller asks for a repair price over the phone',who:'homeowner',phrases:['how much','what does it cost','price for','ballpark'],
-     prompt:'Do not quote repairs by phone. Explain the diagnostic fee and that the tech will give options with prices before any work.'})]},
+     prompt:'Do not quote repairs by phone. Explain the diagnostic fee and that the tech will give options with prices before any work.'}),psyTriggers.worry()]},
   {id:'cs_offer',key:'offer',title:'Membership and offer',time:'1 min',
    goal:'Check plan membership and current offers; offer the plan when it fits what they told you.',
    fields:[t('c_member','Checked membership status'),t('c_offer','Offered the plan or current offer when it fits',null,{required:false})]},
@@ -107,14 +109,14 @@ function csrSeed(){
      {id:'f_outcome',type:'pick',label:'Outcome',options:['Booked','Callback scheduled','Not booked'],required:true,st:ST_CSR,demo:'Booked'}]},
   {id:'cs_close',key:'close',title:'Close the call',time:'30 sec',
    goal:'Thank them, recap the booking, and ask if there is anything else.',
-   fields:[t('c_recap','Recapped the booking and thanked the caller')],
+   fields:[t('c_recap','Recapped the booking and thanked the caller'),psyItem('k_psy_recap','recap','Recap what they told you in their words and ask "Did I get that right?"',ST_CSR)],
    triggers:[trig('t_c_leave',{kind:'leave',label:'Call ended with required items open',prompt:'Required items are still open on this call. Go back and finish them.'})]}
   ];
   leaveUnless(steps);
-  return {id:'tpl_csr',track:'csr',builtin:true,name:'Inbound call to booked appointment',version:1,steps};
+  return {id:'tpl_csr',track:'csr',builtin:true,name:'Inbound call to booked appointment',version:2,rev:2,steps};
 }
 
-/* ---------------- built-in call center template: outbound lead call (Volo NXT campaigns) ---------------- */
+/* ---------------- built-in call center template: outbound lead call (partner campaigns) ---------------- */
 const ST_OUT='CRM › Lead record (mock)';
 function outboundSeed(){
   const t=(id,l,h,o)=>task(id,l,h,Object.assign({st:ST_OUT},o||{}));
@@ -126,30 +128,33 @@ function outboundSeed(){
   {id:'ob_open',key:'greet',title:'Opening and disclosure',time:'First 20 sec',
    goal:'Say who you are, which company you are calling for and why, and that the call is recorded, then ask permission to continue.',
    coach:'Say: "Hi, this is [name] calling on behalf of [company] about the home comfort check you asked about. This call is recorded. Is now a good time for two minutes?"',
-   fields:[t('o_ident','Gave your name and the company you call for'),t('o_disclose','Recording disclosure said',null,{compliance:true}),t('o_permission','Asked if now is a good time')],
+   fields:[t('o_ident','Gave your name and the company you call for'),t('o_disclose','Recording disclosure said',null,{compliance:true}),t('o_permission','Asked if now is a good time'),
+     psyItem('k_psy_permission','permission','Say "no" is a fine answer',ST_OUT)],
    triggers:[trig('t_o_optout',{label:'Lead asks to stop calls',who:'homeowner',phrases:['stop calling','do not call','don\'t call','take me off','remove me','unsubscribe'],compliance:true,
-     prompt:'Honor it now: confirm they will not be called again, mark Do Not Call, and end the call politely.'})]},
+     prompt:'Honor it now: confirm they will not be called again, mark Do Not Call, and end the call politely.'}),...psyTriggers.guards()]},
   {id:'ob_qual',key:'discovery',title:'Qualify',time:'1-3 min',
    goal:'Confirm they own the home, the system age and type, the problem or interest, timing, and who makes the decision.',
    fields:[t('o_owner','Confirmed homeowner'),t('o_need','Asked about the problem or interest and the timing'),t('o_dm','Asked who else is part of the decision'),
+     psyItem('k_psy_implication','implication','Ask an implication question: what does the problem lead to?',ST_OUT),psyItem('k_psy_priority','priority','Get their number one priority in their own words',ST_OUT),
      {id:'f_age',type:'pick',label:'System age',options:['Under 5 yrs','5-10 yrs','10-15 yrs','15+ yrs','Not sure'],required:true,st:ST_OUT,demo:'10-15 yrs'},
      {id:'f_interest',type:'pick',label:'Interest',options:['Repair','Tune-up','Replacement','Just checking'],required:true,st:ST_OUT,demo:'Replacement'}],
    triggers:[trig('t_o_pitch',{label:'Agent pitches price or equipment before qualifying',who:'rep',phrases:['special','discount','rebate','financing','per month','brand new system'],scope:'step',unlessDone:['o_need'],
-     prompt:'Qualify first: ask about the problem, timing and decision-makers before any offer.'})]},
+     prompt:'Qualify first: ask about the problem, timing and decision-makers before any offer.'}),psyTriggers.worry()]},
   {id:'ob_set',key:'book',title:'Set the appointment',time:'1-2 min',
    goal:'Offer two times, book one with all decision-makers present, confirm address and best phone, and say what happens next.',
    fields:[t('o_two','Offered two specific times'),t('o_confirm','Confirmed address, phone and decision-makers for the visit'),
+     psyItem('k_label','label','Label the concern before answering it',ST_OUT),psyItem('k_psy_calm','calmclose','Calm close: offer the times once, then stop talking',ST_OUT),
      {id:'f_slot',type:'text',label:'Appointment set',required:false,st:ST_OUT,demo:'Thu 4-6 PM'},
      {id:'f_outcome',type:'pick',label:'Outcome',options:['Appointment set','Callback','Not interested','Do Not Call requested','Wrong number'],required:true,st:ST_OUT,demo:'Appointment set'}],
    triggers:[trig('t_o_notint',{label:'Lead says not interested',who:'homeowner',phrases:['not interested','no thanks','we\'re good'],
      prompt:'Respect it. Ask once if a free check later in the season would help; if not, thank them and close.'})]},
   {id:'ob_close',key:'close',title:'Wrap-up',time:'30 sec',
    goal:'Recap, thank them, and log the outcome so the CSR and field team get a clean handoff.',
-   fields:[t('o_recap','Recapped and thanked the lead'),{id:'f_handoff',type:'longtext',label:'Handoff note for the CSR / tech',required:true,st:ST_OUT,demo:'14-yr-old system, wants replacement options, both owners home Thursday.'}],
+   fields:[t('o_recap','Recapped and thanked the lead'),psyItem('k_psy_recap','recap','Recap in their words and ask "Did I get that right?"',ST_OUT),{id:'f_handoff',type:'longtext',label:'Handoff note for the CSR / tech',required:true,st:ST_OUT,demo:'14-yr-old system, wants replacement options, both owners home Thursday.'}],
    triggers:[trig('t_o_leave',{kind:'leave',label:'Call ended with required items open',prompt:'Required items are still open on this call. Finish them before the next dial.'})]}
   ];
   leaveUnless(steps);
-  return {id:'tpl_outbound',track:'outbound',builtin:true,name:'Outbound lead call (Volo NXT campaign)',version:1,steps};
+  return {id:'tpl_outbound',track:'outbound',builtin:true,name:'Outbound lead call (partner campaign)',version:2,rev:2,steps};
 }
 
 /* A 'leave' trigger fires only if the call ends with required items open. */
