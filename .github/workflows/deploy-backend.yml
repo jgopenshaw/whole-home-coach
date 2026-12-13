@@ -5,6 +5,11 @@
 #   SUPABASE_PROJECT_REF   the project's id (the part before .supabase.co in the project URL)
 #   SUPABASE_DB_PASSWORD   the database password chosen when the project was created
 #   DEEPGRAM_API_KEY       optional: transcription with speaker labels (console.deepgram.com > API Keys)
+#   ANTHROPIC_API_KEY      optional: Claude (transcript clean-up now; summaries, reviews and coach drafts later)
+#   RESEND_API_KEY, HEALTH_EMAIL_TO, HEALTH_EMAIL_FROM   optional: the daily health email
+# Supabase CLI 3 (pinned below): "db push" needs --remote to reach the hosted database, "link" reads the
+# password from SUPABASE_DB_PASSWORD (it ignores -p), and every change to a hosted project asks for a yes,
+# which this unattended run gives up front (SUPABASE_YES=1 and --yes).
 name: deploy-backend
 on:
   push:
@@ -19,6 +24,12 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      # CLI 3 asks before changing a hosted project; this run has no one to answer, so say yes up front.
+      SUPABASE_YES: "1"
+      # optional keys at job level, so each step's "if" can see them (a step's own env is not visible to its "if")
+      DG: ${{ secrets.DEEPGRAM_API_KEY }}
+      AK: ${{ secrets.ANTHROPIC_API_KEY }}
+      RS: ${{ secrets.RESEND_API_KEY }}
     steps:
       # Check the secrets first, so nothing is downloaded and the run passes (with a note) until Supabase is set up.
       - name: Check the secrets are set
@@ -34,26 +45,31 @@ jobs:
       - name: Link project
         if: env.skip != '1'
         working-directory: backend
-        run: supabase link --project-ref "$PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
+        # the CLI reads the database password from SUPABASE_DB_PASSWORD (CLI 3 ignores -p on link)
+        run: supabase link --project-ref "$PROJECT_REF"
       - name: Apply database migrations
         if: env.skip != '1'
         working-directory: backend
-        run: supabase db push -p "$SUPABASE_DB_PASSWORD"
+        # CLI 3: db push targets the local database unless --remote is given
+        run: supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --yes
       - name: Deploy the recording function
         if: env.skip != '1'
         working-directory: backend
-        run: supabase functions deploy recording --no-verify-jwt --project-ref "$PROJECT_REF"
+        run: supabase functions deploy recording --no-verify-jwt --remote="$PROJECT_REF" --yes
       - name: Deploy the health report function
         if: env.skip != '1'
         working-directory: backend
-        run: supabase functions deploy health --project-ref "$PROJECT_REF"
+        run: supabase functions deploy health --remote="$PROJECT_REF" --yes
       - name: Health report email (optional)
         if: env.skip != '1' && env.RS != ''
         working-directory: backend
-        env: { RS: "${{ secrets.RESEND_API_KEY }}", TO: "${{ secrets.HEALTH_EMAIL_TO }}", FROM: "${{ secrets.HEALTH_EMAIL_FROM }}" }
-        run: supabase secrets set RESEND_API_KEY="$RS" HEALTH_EMAIL_TO="$TO" HEALTH_EMAIL_FROM="$FROM" --project-ref "$PROJECT_REF"
+        env: { TO: "${{ secrets.HEALTH_EMAIL_TO }}", FROM: "${{ secrets.HEALTH_EMAIL_FROM }}" }
+        run: supabase secrets set RESEND_API_KEY="$RS" HEALTH_EMAIL_TO="$TO" HEALTH_EMAIL_FROM="$FROM" --remote="$PROJECT_REF" --yes
       - name: Transcription key
         if: env.skip != '1' && env.DG != ''
         working-directory: backend
-        env: { DG: "${{ secrets.DEEPGRAM_API_KEY }}" }
-        run: supabase secrets set DEEPGRAM_API_KEY="$DG" LIVE_TRANSCRIBE=off --project-ref "$PROJECT_REF"
+        run: supabase secrets set DEEPGRAM_API_KEY="$DG" LIVE_TRANSCRIBE=off --remote="$PROJECT_REF" --yes
+      - name: Claude key (transcript clean-up)
+        if: env.skip != '1' && env.AK != ''
+        working-directory: backend
+        run: supabase secrets set ANTHROPIC_API_KEY="$AK" --remote="$PROJECT_REF" --yes
