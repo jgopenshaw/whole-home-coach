@@ -63,6 +63,7 @@ async function consolePage(role, own) {
     window.__rows = { tenants: [{ ai_principles: own || null }] };
     window.__fn = { followup: async b => b.action === 'principles' ? { data: { ok: true, default: 'Our foundation: care, honesty and quality.\nBUILT-IN' }, error: null } : { data: {}, error: null } };
     window.__rpc = { set_ai_principles: async a => ({ data: (a.p_text || '').trim() || null, error: null }),
+      set_ai_company: async a => ({ data: { facts: (a.p_facts || '').trim() || null, avoid: a.p_avoid }, error: null }),
       interaction_bundle: async () => ({ data: { interaction: { id: 'i1', started_at: new Date().toISOString(), track: 'tech', status: 'completed' }, employee: { id: 'm1', name: 'Jordan Ellis' }, field_data: { job: { home: 'Job 1' } },
         recordings: [], transcript: [], consent: [], steps: [], checklist: [], coach: [], notes: [], options: [], priorities: [], scores: [],
         insights: [{ kind: 'summary', source: 'ai', payload: { headline: 'Weak capacitor', findings: [], safety_flags: [], cares_about: [], options_shown: [] } }, { kind: 'communication', source: 'ai', payload: comm }] }, error: null }) } }, [role, own, COMM]);
@@ -86,11 +87,19 @@ async function consolePage(role, own) {
   call = (await p.evaluate(() => window.__sb.calls)).filter(c => c[0] === 'set_ai_principles').pop();
   check('console: a manager saves the company\'s own principles', call && /fix it right/.test(call[1].p_text) && /Your own/.test(await p.textContent('#prinCard h3')) && /Saved/.test(await p.textContent('#prinCard')));
   await p.locator('#prinCard').screenshot({ path: '/tmp/shots/p21-principles.png' });
+  // Part 22: approved facts and the don't-say list
+  check('console: empty facts say the AI makes no company claims; examples are placeholders only', /If this is empty, the AI makes no claims about your company/.test(await p.textContent('#prinCard')) && await p.inputValue('#factsText') === '' && /\[year\]/.test(await p.getAttribute('#factsText', 'placeholder')));
+  await p.fill('#factsText', 'Licensed for heating and cooling, plumbing and electrical.');
+  await p.fill('#avoidText', "We'll beat anyone's price\n\n  I understand  ");
+  await p.click('[data-act=factsave]'); await p.waitForTimeout(400);
+  const fc = (await p.evaluate(() => window.__sb.calls)).filter(c => c[0] === 'set_ai_company').pop();
+  check('console: a manager saves the facts and the phrases (one per line, blanks dropped)', fc && fc[1].p_facts.startsWith('Licensed') && JSON.stringify(fc[1].p_avoid) === JSON.stringify(["We'll beat anyone's price", 'I understand']) && /Saved/.test(await p.textContent('#factsMsg')), fc);
 }
 {
   const p = await consolePage('lead', 'We fix it right the first time.');
   await p.evaluate(() => { V.view = 'settings'; render() }); await p.waitForSelector('#prinCard', { timeout: 6000 }); await p.waitForTimeout(400);
   check('console: a pod leader reads the principles but cannot change them', (await p.locator('#prinText[disabled]').count()) === 1 && !(await p.locator('[data-act=prinsave]').count()));
+  check('console: a pod leader cannot change the facts or phrases', (await p.locator('#factsText[disabled]').count()) === 1 && (await p.locator('#avoidText[disabled]').count()) === 1 && !(await p.locator('[data-act=factsave]').count()));
 }
 check('no page errors', !errors.length, errors);
 console.log(JSON.stringify(out, null, 1)); console.log(fails.length ? 'FAILS\n' + fails.join('\n') : 'ALL PASS');

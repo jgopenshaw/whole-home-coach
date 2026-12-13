@@ -10,7 +10,7 @@
 // Style means the wording, length and tone of the leader's written replies. Never a voice.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { principlesBlock } from "../_shared/principles.ts";
+import { principlesBlock, type AiCompany } from "../_shared/principles.ts";
 
 // Sonnet 5.5 at low effort: well under a cent a draft.
 export const COPILOT_MODEL = Deno.env.get("COPILOT_MODEL") || "claude-sonnet-5-5";
@@ -36,6 +36,8 @@ export type DraftInput = {
   replies: Reply[];       // leader's recent answers, newest first (drafts they sent, and replies they typed)
   edits: Edit[];          // drafts the leader changed, newest first
   principles?: string | null;   // the company's guiding principles (tenants.ai_principles); empty = the default
+  facts?: string | null;        // its approved customer-facing facts
+  avoid?: string[] | null;      // its "don't say" phrases
 };
 export type Topic = "price" | "discount" | "technical" | "process" | "scheduling" | "objection" | "other";
 export type Draft = { answer: string; topic: Topic; confidence: number; check_first: boolean; reason: string };
@@ -66,9 +68,9 @@ Rules:
 - When the leader changed an earlier draft, follow the change: it shows what they want.`;
 
 /** The coach's system prompt, with the company's guiding principles. */
-export function draftSystem(principles: string | null | undefined): string {
+export function draftSystem(principles: string | null | undefined, company?: AiCompany): string {
   return SYSTEM + "\n\n" + principlesBlock(principles,
-    "In each draft: coach the tech the way these principles lead customers. When the tech faces a concern, prefer a guiding question the tech can ask the customer over a speech.");
+    "In each draft: coach the tech the way these principles lead customers. When the tech faces a concern, prefer a guiding question the tech can ask the customer over a speech. Proof points and guarantees only from the approved facts.", company);
 }
 
 const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t);
@@ -190,7 +192,7 @@ export async function draftAnswer(v: DraftInput, apiKey: string): Promise<{ draf
     model: COPILOT_MODEL,
     max_tokens: 2000,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    system: draftSystem(v.principles),
+    system: draftSystem(v.principles, v),
     messages: [{ role: "user", content: buildPrompt(v) }],
   };
   if (takesFallback(COPILOT_MODEL)) { req.betas = ["server-side-fallback-2026-07-01"]; req.fallbacks = "default"; }

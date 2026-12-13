@@ -408,11 +408,13 @@ function emailNotesHTML(n) {
    The company's values and how it leads customers to a decision. Every AI (summary and follow-up, follow-up
    email, call review, coach drafts) builds on them without reciting them. Empty = the built-in default. The
    ethics rules (no false urgency, no scare talk, no fake social proof) always apply and are not edited here. */
-const PRIN = { text: null, def: '', busy: false, msg: '', open: false };
+const PRIN = { text: null, def: '', facts: '', avoid: [], busy: false, msg: '', fmsg: '', open: false };
 async function loadPrinciples() {
   const db = Backend.db();
-  const [t, d] = await Promise.all([db.from('tenants').select('ai_principles').maybeSingle(), db.functions.invoke('followup', { body: { action: 'principles' } })]);
+  const [t, d] = await Promise.all([db.from('tenants').select('ai_principles, ai_company_facts, ai_avoid_phrases').maybeSingle(), db.functions.invoke('followup', { body: { action: 'principles' } })]);
   PRIN.text = (t.data && t.data.ai_principles) || '';
+  PRIN.facts = (t.data && t.data.ai_company_facts) || '';
+  PRIN.avoid = (t.data && t.data.ai_avoid_phrases) || [];
   PRIN.def = (d.data && d.data.default) || '';
   PRIN.msg = t.error ? t.error.message : '';
 }
@@ -426,7 +428,15 @@ function principlesHTML() {
     ${PRIN.open || own ? `<textarea class="input" id="prinText" rows="14" ${can ? '' : 'disabled'} style="font-size:14px">${esc(PRIN.text || PRIN.def)}</textarea>
     <div class="tip">${(PRIN.text || PRIN.def).length.toLocaleString()} of 12,000 characters.</div>` : `<div><button class="btn" data-act="prinopen">Show the principles</button></div>`}
     ${PRIN.msg ? `<div class="tip">${esc(PRIN.msg)}</div>` : ''}
-    ${can && (PRIN.open || own) ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="prinsave" ${PRIN.busy ? 'disabled' : ''}>Save principles</button>${own ? `<button class="btn" data-act="prinreset" ${PRIN.busy ? 'disabled' : ''}>Go back to the built-in principles</button>` : ''}</div>` : !can ? '<div class="tip">Your manager or admin sets these.</div>' : ''}</div>`;
+    ${can && (PRIN.open || own) ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="prinsave" ${PRIN.busy ? 'disabled' : ''}>Save principles</button>${own ? `<button class="btn" data-act="prinreset" ${PRIN.busy ? 'disabled' : ''}>Go back to the built-in principles</button>` : ''}</div>` : !can ? '<div class="tip">Your manager or admin sets these.</div>' : ''}
+    <h3 style="margin-top:8px" id="factsHead">Approved facts about your company</h3>
+    <div class="tip">The only things the AI may say about your company to a customer: years in business, reviews, partners, licenses, certifications, guarantees and offers. Paste only facts approved for customers. Leave out internal rules such as discount limits, pay or sales numbers. If this is empty, the AI makes no claims about your company.</div>
+    <textarea class="input" id="factsText" rows="8" maxlength="8000" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: Locally owned since [year]&#10;Licensed for heating and cooling, plumbing and electrical (license numbers)&#10;[number] five-star reviews on [review site]&#10;[warranty or guarantee, exactly as written in your terms]">${esc(PRIN.facts)}</textarea>
+    <h3 style="margin-top:8px">Phrases we never use</h3>
+    <div class="tip">One per line, up to 50, each up to 120 characters. The AI never writes these, and the follow-up email check flags them.</div>
+    <textarea class="input" id="avoidText" rows="4" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: What can we do to earn your business?&#10;This price is only good today&#10;We'll beat anyone's price">${esc((PRIN.avoid || []).join('\n'))}</textarea>
+    ${PRIN.fmsg ? `<div class="tip" id="factsMsg">${esc(PRIN.fmsg)}</div>` : ''}
+    ${can ? `<div><button class="btn primary" data-act="factsave" ${PRIN.busy ? 'disabled' : ''}>Save facts and phrases</button></div>` : ''}</div>`;
 }
 async function savePrinciples(text) {
   PRIN.busy = true; renderSettings();
@@ -440,4 +450,13 @@ Object.assign(ACT, {
   // saving the built-in text unchanged keeps the company on the built-in (so later improvements reach it)
   prinsave: () => { const t = ($('#prinText').value || '').trim(); savePrinciples(t === PRIN.def.trim() ? '' : t) },
   prinreset: () => savePrinciples(''),
+  factsave: async () => {
+    const facts = ($('#factsText').value || '').trim(), avoid = ($('#avoidText').value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    PRIN.busy = true; renderSettings();
+    let data = null, error = null;
+    try { ({ data, error } = await Backend.db().rpc('set_ai_company', { p_facts: facts, p_avoid: avoid })) } catch (e) { error = e }
+    PRIN.busy = false;
+    if (error) PRIN.fmsg = error.message || String(error); else { PRIN.facts = (data && data.facts) || ''; PRIN.avoid = (data && data.avoid) || []; PRIN.fmsg = 'Saved. The AI uses them from the next call.' }
+    renderSettings();
+  },
 });
