@@ -8,7 +8,8 @@ window.supabase = { createClient: () => {
     const read = () => table === 'members' ? [{ id: '00000000-0000-0000-0000-0000000000b1', full_name: (window.__fakeLeader || 'Rosa Diaz') }]
       : table === 'interactions' ? window.__sb.writes.filter(w => w.table === 'interactions').flatMap(w => w.rows).filter(r => r.member_id === undefined || r.member_id === me.id).map(r => ({ id: r.id, external_job_id: r.external_job_id, track: r.track, kind: r.kind, status: r.status, started_at: r.started_at, outcome: r.outcome, location_state: r.location_state, job: (r.field_data || {}).job || null })) : [];
     const o = { _t: table, select() { return o }, eq() { return o }, in() { return o }, order() { return o }, limit() { return o },
-      then(res) { res({ data: read(), error: null }) },
+      // a test can put rows in window.__rows[table] (e.g. the server's post-call summary)
+      then(res) { res({ data: (window.__rows && window.__rows[table]) || read(), error: null }) },
       maybeSingle: async () => ({ data: table === 'tenants' ? { id: me.tenant_id, name: 'Pilot Co', states: ['AZ'] } : table === 'teams' ? { id: me.team_id, name: 'Pod A', pod_code: 'TEST-CODE-1234', tracks: ['tech', 'sales'] } : null }),
       // switches for the save-queue test (kept in localStorage so they survive an app restart):
       //   fake_fail = N  next N sends fail like a lost connection;  fake_hang = 1  next send never answers;
@@ -30,8 +31,8 @@ window.supabase = { createClient: () => {
       signInWithOtp: async ({ email }) => { window.__sb.calls.push(['otp', email]); return { error: null } },
       verifyOtp: async ({ token }) => { if (token !== '123456') return { error: { message: 'Token has expired or is invalid' } }; session = { access_token: 't' }; localStorage.setItem('fake_session', JSON.stringify(session)); return { data: { session } } },
       signOut: async () => { session = null; localStorage.removeItem('fake_session') } },
-    rpc: async (fn) => fn === 'my_member' ? { data: session ? me : null } : { data: null },
+    rpc: async (fn, args) => { window.__sb.calls.push(['rpc', fn, args]); if (window.__rpc && window.__rpc[fn]) return window.__rpc[fn](args); return fn === 'my_member' ? { data: session ? me : null } : { data: null } },
     from: q,
-    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); return { data: { recording_id: body.recording_id }, error: null } } },
+    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); if (window.__fn && window.__fn[name]) return window.__fn[name](body); return { data: { recording_id: body.recording_id }, error: null } } },
   };
 } };

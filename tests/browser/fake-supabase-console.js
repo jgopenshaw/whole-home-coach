@@ -36,6 +36,6 @@ window.supabase = { createClient: () => {
     rpc: async (fn, args) => { window.__sb.calls.push([fn, args]); if (window.__rpc && window.__rpc[fn]) return window.__rpc[fn](args); if (fn === 'my_member') return { data: session ? me : null }; if (fn === 'interaction_bundle') return { data: bundle }; return { data: null } },
     from: q,
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'data:audio/aac;base64,' } }) }) },
-    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); return { data: {}, error: null } } },
+    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); if (window.__fn && window.__fn[name]) return window.__fn[name](body); return { data: {}, error: null } } },
   };
 } };

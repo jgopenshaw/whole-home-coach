@@ -11,6 +11,7 @@
 | Raw transcript | `transcript_segments`, company silo (the leader and the employee use it for coaching) | Only as a **redacted copy** |
 | Names of people who agreed to recording | `consent_events`, company silo (legal record) | **Never** |
 | Checklist results, readings, equipment, process steps hit or missed, objections, options shown and chosen, prices, outcome, scores, coach events, customer priorities | company silo | Yes, with any free text redacted |
+| Post-call summary and follow-up draft (AI-written; may greet the customer by first name) | `insights` (kind `summary` and `communication`, source `ai`), company silo. The transcript and the customer's first name are sent to the Claude API to write it; Anthropic does not train on API data. Only the server writes these rows; the employee can edit the follow-up before sending it from their own phone | **Never** (a test exports a visit and searches the whole learning store for the text) |
 | Place and time | company silo (full) | Only the first 3 digits of the ZIP code (or the state) and the month |
 | Who the employee is | `members`, company silo | Only a random pseudonym and the role |
 

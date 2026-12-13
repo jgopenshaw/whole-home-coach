@@ -26,7 +26,7 @@ Read next: [AI integration](../docs/AI_INTEGRATION.md) · [Customer data and AI 
    - `SUPABASE_PROJECT_REF`: the id in the project URL (`https://<this part>.supabase.co`)
    - `SUPABASE_DB_PASSWORD`: from step 1
    - `DEEPGRAM_API_KEY` (optional but recommended): console.deepgram.com > API Keys. New accounts get $200 of free credit
-   - `ANTHROPIC_API_KEY` (optional): console.anthropic.com > API Keys. Marks TV, radio and side talk in transcripts; off without it
+   - `ANTHROPIC_API_KEY` (optional but recommended): console.anthropic.com > API Keys. Turns on the post-call summary and follow-up draft (a few cents a visit) and marks TV, radio and side talk in transcripts. Without it both stay off and nothing breaks. `SUMMARY_MODEL` (optional) picks the summary model; the default is `claude-sonnet-5-5`
    - `RESEND_API_KEY`, `HEALTH_EMAIL_TO`, `HEALTH_EMAIL_FROM` (optional): the daily health email
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API): only for the daily audio clean-up
    Then Actions > **deploy-backend** > Run workflow. It creates every table, deploys the functions and copies the optional keys to Supabase. It runs again by itself whenever the backend changes. It uses Supabase CLI 3.5.0 (pinned in the workflow), which needs `db push --remote` and a yes for every change to the hosted project; the workflow gives both. Until the first three secrets are set, the run passes with the note "Supabase secrets are not set yet; skipping deploy" and changes nothing.
@@ -42,6 +42,7 @@ Two pods of about 6 people, about 4 recorded hours per person per working day, r
 | Supabase Pro | $25/month base; ~15 GB of new audio a month is inside the 100 GB included for the first months, then $0.021/GB |
 | Full transcript with speakers (Deepgram Nova-3, $0.0043/min list price, Dec 2026) | about $260/month |
 | Live server text while the screen is off (same rate, each chunk) | off by default (pilot keeps costs down). `supabase secrets set LIVE_TRANSCRIBE=on` adds about another $260/month; the leader then also sees text within a minute while the phone screen is off |
+| Post-call summary and follow-up draft (`ANTHROPIC_API_KEY`, Claude Sonnet 5.5 at low effort) | about $0.03-0.06 per hour-long visit |
 | AI cleanup of background lines (optional, `ANTHROPIC_API_KEY`) | off unless the key is set; roughly $0.05-0.10 per hour-long visit |
 
 Planning numbers from list prices, not quotes. Usage at your volume can be lower: many visits are shorter than 4 hours a day.

@@ -196,6 +196,7 @@ function jobNotesHTML(){
       <pre class="notes" id="jobNotesText" style="white-space:pre-wrap;font:13.5px/1.45 inherit;margin:8px 0;max-height:340px;overflow:auto">${esc(jobNotes())}</pre>
       ${s&&s.copied?`<div class="banner pass" role="status">Visit saved. Notes copied: paste them into the job.</div><button class="btn" data-act="copynotes">Copy the notes again</button>`
         :`<button class="btn primary" data-act="finishcopy">Finish visit and copy notes</button>`}</div>
+    ${window.FU?FU.cardHTML():''}
     <button class="btn primary" data-act="coachview">See my call score and practise</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;
@@ -217,6 +218,7 @@ function syncHTML(){
       <dl class="kv"><dt>When</dt><dd>${esc(F.data.f_fu||'Not set')}</dd><dt>Owner</dt><dd>${sold?'Install coordinator':LEAD}</dd><dt>Why</dt><dd>${esc(F.data.f_fnotes||(sold?'Confirm install date':'Close open option'))}</dd></dl></div>
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
       <div style="font-size:14px">${esc(summaryText(pr,tested,tier,outcome))}</div></div>
+    ${window.FU&&s&&s.done>=items.length?FU.cardHTML():''}
     <button class="btn primary" data-act="coachview">See my call score and practise</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;
@@ -232,6 +234,7 @@ function salesSyncHTML(){
       <dl class="kv"><dt>${sold?'Install':'Follow-up'}</dt><dd>${esc((sold?F.data.f_install:F.data.f_fu)||'Not set')}</dd><dt>Owner</dt><dd>${sold?'Install coordinator':LEAD}</dd></dl></div>
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
       <div style="font-size:14px">${esc(sales?salesSummary():convSummary())}</div></div>
+    ${window.FU&&s&&s.done>=items.length?FU.cardHTML():''}
     <button class="btn primary" data-act="coachview">See my call score and practise</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;

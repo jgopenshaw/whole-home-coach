@@ -44,6 +44,8 @@ jobs:
           grep -q "ALL VOCABULARY TESTS PASSED" vocabulary.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/rescore_test.sql | tee rescore.out
           grep -q "ALL RESCORE TESTS PASSED" rescore.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/followup_test.sql | tee followup.out
+          grep -q "ALL FOLLOWUP TESTS PASSED" followup.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
       - uses: denoland/setup-deno@v2
@@ -59,6 +61,11 @@ jobs:
         working-directory: backend/supabase/functions/rescore
         run: |
           deno test score_test.ts
+          deno check index.ts
+      - name: Post-call summary function tests and type check
+        working-directory: backend/supabase/functions/followup
+        run: |
+          deno test --allow-env summary_test.ts
           deno check index.ts
       - name: Health report function tests and type check
         working-directory: backend/supabase/functions/health
