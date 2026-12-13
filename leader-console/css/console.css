@@ -450,3 +450,16 @@ html,body{margin:0}
 .rq-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .rq-check{font-size:14px}
 .rq-people{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+
+/* pilot scoreboard (js/scoreboard.js, upgrade 18) */
+
+.sb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.sb-tile{display:grid;gap:4px;align-content:start}
+.sb-name{font-weight:600;font-size:14px}
+.sb-hero{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.sb-hero small{font-size:14px;font-weight:500;color:var(--muted)}
+.sb-sub{font-size:12px;color:var(--muted)}
+.sb-base{font-size:14px;margin-top:6px}
+.sb-diff{font-size:14px;font-weight:600}
+.sb-baserow td{background:var(--surface-2)}
+.sb-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
