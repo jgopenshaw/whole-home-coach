@@ -154,8 +154,16 @@ function techVisitScore(inp){
   const total=L.reduce((t,x)=>t+x.pts,0);
   const strengths=L.filter(x=>x.pts===x.max&&x.id!=='objections'||x.pts/x.max>=0.9&&x.id!=='objections').sort((a,b)=>b.max-a.max).slice(0,3).map(x=>x.label+': '+x.why.split(';')[0]+'.');
   const improvements=L.filter(x=>x.improve).sort((a,b)=>a.pts/a.max-b.pts/b.max||b.max-a.max).slice(0,3).map(x=>x.improve);
-  return {scorecard:'tech_visit',total,max:100,tier:scoreTier(total),lines:L.map(({improve,...x})=>x),missed:L.missed||[],strengths,improvements,labeled};
+  return {scorecard:'tech_visit',total,max:100,tier:scoreTier(total),lines:L.map(({improve,...x})=>Object.assign(x,{tip:improve})),missed:L.missed||[],strengths,improvements,labeled};
 }
+/** The customer's objections in the call, by kind, in order: price, think about it, spouse, other quotes, timing. */
+const OBJECTION_KINDS=[
+  ['price',/too (much|expensive|high)|more than (i|we) (expected|wanted|thought|was expecting)|can(not|'t) afford|(better|lower) price|cheaper|a lot of money/i],
+  ['think',/think (about|it over)|sleep on it|not sure yet/i],
+  ['spouse',/(talk|check) (it over )?with my (wife|husband|spouse|partner)|my (wife|husband|spouse|partner) (isn'?t|is not|has to|needs to)|both of us/i],
+  ['quotes',/other (quotes?|bids?|compan)|another quote|get(ting)? (more|a few) quotes|shop(ping)? around/i],
+  ['timing',/not (right )?now|wait (until|till)|next (year|month|season)|not the right time|maybe later/i]];
+function findObjections(lines){const out=[];for(const l of convLines(lines)){if(l.role==='employee')continue;for(const [k,re] of OBJECTION_KINDS)if(re.test(l.text)&&!out.some(o=>o.kind===k))out.push({kind:k,ms:l.ms==null?null:l.ms,rid:l.rid||null,at:l.at||fmtAt(l.ms),text:String(l.text)})}return out}
 /* @server-rules:end scoring */
 
-if (typeof window !== 'undefined') window.Scoring = { SCORE_TOPICS, tagTopics, prioritiesFrom, talkTime, stepAt, techVisitScore, scoreTier, fmtAt };
+if (typeof window !== 'undefined') window.Scoring = { SCORE_TOPICS, tagTopics, prioritiesFrom, talkTime, stepAt, techVisitScore, scoreTier, fmtAt, findObjections, OBJECTION_KINDS };

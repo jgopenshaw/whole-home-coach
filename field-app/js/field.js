@@ -110,7 +110,7 @@ function tierHTML(t,inPresent){
     ${(()=>{const pr=priorities();const sp=speaksTo(t).filter(k=>pr.some(p=>p.key===k)).sort((a,b)=>pr.findIndex(p=>p.key===a)-pr.findIndex(p=>p.key===b));return sp.length?`<div class="speaks"><span>Speaks to what they said:</span>${sp.map(k=>`<span class="pill warn">${esc(TOPICS[k].short)}</span>`).join('')}</div>`:''})()}
     <div class="lines">${t.lines.map(l=>`<div><span>${esc(l.name)}</span><span class="mono">${l.price===0?'Included':money(l.price)}</span></div>`).join('')}
     ${t.adj.map(a=>`<div class="neg"><span>${esc(a.name)}${a.lead?` <span class="pill pass">${LEAD} approved</span>`:''}</span><span class="mono">−${money(-a.amt)}</span></div>`).join('')}</div>
-    <div class="tier-head"><span class="price">${money(t.total)}</span>${t.monthly?`<span class="muted" style="font-size:12.5px;text-align:right">${t.monthly}</span>`:''}</div>
+    <div class="tier-head"><span class="price">${money(t.total)}${t.plusQuote?'<small style="font-size:13px;font-weight:500"> + items quoted on site</small>':''}</span>${t.monthly?`<span class="muted" style="font-size:12.5px;text-align:right">${t.monthly}</span>`:''}</div>
     <button class="btn ${sel?'primary':''}" data-act="choose" data-k="${t.key}">${sel?'Chosen':'Choose this option'}</button>
   </div>`;
 }
@@ -119,7 +119,8 @@ function proposalHTML(){
   if(!pr.fs.length)return `<div class="empty">No findings yet, so there is nothing to price.${REAL()?'':' Use "Fill demo values" on the test steps, then come back.'}</div>`;
   return `<div class="secthead"><span>Options for the ${esc(J().home.replace(/ residence$/,''))} home</span><button class="btn small ghost" data-act="present">Present full screen</button></div>
     ${prioReminder('present')}
-    <div class="banner ai"><span>◆</span><span>Built from ${pr.fs.length} failed checks. Prices come from the price book (mock).</span></div>
+    ${pr.priced?`<div class="banner ai"><span>◆</span><span>Built from ${pr.fs.length} failed check${pr.fs.length===1?'':'s'}. Prices come from ${REAL()?'your company\'s price book':'the sample price book (demo)'}.</span></div>`
+      :`<div class="banner warn" id="noPrices"><span>◆</span><span><b>Prices are not set yet.</b> ${esc(LEAD)} sets the price book in the console. Until then every price reads "Quote on site": tell the homeowner you will confirm the price before any work.</span></div>`}
     ${pr.tiers.map(t=>tierHTML(t)).join('')}`;
 }
 function presentHTML(){
@@ -165,7 +166,42 @@ function salesSummary(){
   const d=F.data;const sc=salesScore(F,Object.values(F.fired||{}),null);
   return `Pain points: ${((d.f_pains||[]).join(', ')||'none tagged').toLowerCase()}. Agreed to solve: ${d.f_agreed||'not recorded'}. Leaned toward: ${d.f_option||'undecided'}${d.f_fin?' ('+d.f_fin.toLowerCase()+')':''}. Objections: ${((d.f_obj||[]).join(', ')||'none recorded').toLowerCase()}. Outcome: ${String(d.f_outcome||'not recorded').toLowerCase()}${d.f_install?', install '+d.f_install:''}. Call score ${sc.total}/100 (${sc.tier.name.toLowerCase()}).`;
 }
+/* ---------- job notes (signed-in visits) ----------
+   Nothing is sent to a field service system yet, so a signed-in visit never says "synced". The wrap-up shows the
+   job notes; "Finish visit and copy notes" saves the visit and copies them for the tech to paste into the job. */
+function jobNotes(){
+  const d=F.data,j=F.job||{},lines=[];const add=(k,v)=>{if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))lines.push(k+': '+(Array.isArray(v)?v.join(', '):v))};
+  lines.push(`Job ${j.id||''}${j.booked?' · '+j.booked:''} · ${new Date().toLocaleDateString()}`);
+  if(isConv(trackOf(P))){
+    for(const s of visibleSteps())for(const f of s.fields)if(f.type!=='task'&&f.type!=='photo'&&isAnswered(f))add(f.label,d[f.id]);
+    add('Outcome',d.f_outcome);add('Next step',d.f_install||d.f_slot||d.f_fu);return lines.join('\n');
+  }
+  add('Equipment',[d.f_systype,d.f_model,d.f_age?d.f_age+' years old':''].filter(Boolean).join(' · '));
+  add('Concern',d.f_concern);
+  const pr=priorities().slice(0,3).map(p=>p.short.toLowerCase());add('What matters most to them',[d.f_priority,...pr].filter(Boolean).filter((x,i,a)=>a.findIndex(y=>String(y).toLowerCase()===String(x).toLowerCase())===i).join(', '));
+  const tested=allChecks().filter(x=>x.d&&x.d.r);
+  if(tested.length){lines.push('Test results:');for(const x of tested)lines.push(`- ${x.f.label}: ${x.d.r==='pass'?'pass':x.d.r==='fail'?'FAIL':'N/A'}${x.d.v!=null&&x.d.v!==''?' ('+x.d.v+(x.f.unit?' '+x.f.unit:'')+')':''}${x.d.note?' · '+x.d.note:''}`)}
+  const pp=proposal();
+  if(pp.fs.length){lines.push('Recommendations:');for(const x of pp.fs)lines.push(`- ${x.rec.item||'Repair: '+x.f.label}${pp.priced&&x.rec.price!=null?' · '+money(x.rec.price):''}`)}
+  if(pp.tiers.length){lines.push('Options shown:');for(const t of pp.tiers)lines.push(`- ${t.name}: ${money(t.total)}${F.chosen===t.key?' (chosen)':''}`)}
+  add('Objections',d.f_obj);add('Outcome',d.f_outcome);add('Follow-up',[d.f_fu,d.f_fnotes].filter(Boolean).join(' · '));
+  return lines.join('\n');
+}
+function jobNotesHTML(){
+  const s=F.sync,outcome=F.data.f_outcome||'Not recorded',sold=outcome==='Sold today';
+  return `<div class="ph-head"><span class="eyebrow">Visit complete</span><div class="ph-head-row"><h2>Wrap-up</h2><span class="pill ${sold?'pass':'warn'}">${esc(outcome)}</span></div></div>
+  <div class="ph-body">
+    <div class="q" id="jobNotes"><div class="q-label"><span>Job notes</span><span class="pill plain">Paste into the job</span></div>
+      <div class="q-help">Nothing is sent to your field service system from here. Finish the visit to save it and copy these notes, then paste them into the job.</div>
+      <pre class="notes" id="jobNotesText" style="white-space:pre-wrap;font:13.5px/1.45 inherit;margin:8px 0;max-height:340px;overflow:auto">${esc(jobNotes())}</pre>
+      ${s&&s.copied?`<div class="banner pass" role="status">Visit saved. Notes copied: paste them into the job.</div><button class="btn" data-act="copynotes">Copy the notes again</button>`
+        :`<button class="btn primary" data-act="finishcopy">Finish visit and copy notes</button>`}</div>
+    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn" data-act="restart">Done: back to today's jobs</button>
+  </div>`;
+}
 function syncHTML(){
+  if(REAL())return jobNotesHTML();
   if(isConv(trackOf(P)))return salesSyncHTML();
   const pr=proposal();const ch=allChecks();const tested=ch.filter(x=>x.d&&x.d.r);const tier=pr.tiers.find(t=>t.key===F.chosen)||pr.tiers[0];
   const outcome=F.data.f_outcome||'Not recorded';const sold=outcome==='Sold today';
