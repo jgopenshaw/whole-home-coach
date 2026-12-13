@@ -52,6 +52,8 @@ jobs:
           grep -q "ALL MY CALLS TESTS PASSED" my_calls.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/scoreboard_test.sql | tee scoreboard.out
           grep -q "ALL SCOREBOARD TESTS PASSED" scoreboard.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/copilot_test.sql | tee copilot.out
+          grep -q "ALL COPILOT TESTS PASSED" copilot.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
       - uses: denoland/setup-deno@v2
@@ -72,6 +74,11 @@ jobs:
         working-directory: backend/supabase/functions/followup
         run: |
           deno test --allow-env summary_test.ts
+          deno check index.ts
+      - name: Coach draft function tests and type check
+        working-directory: backend/supabase/functions/copilot
+        run: |
+          deno test --allow-env draft_test.ts
           deno check index.ts
       - name: Daily review email function tests and type check
         working-directory: backend/supabase/functions/digest

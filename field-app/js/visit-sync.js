@@ -99,7 +99,7 @@ const VS = (() => {
         const kind = m.from === 'me' ? 'question' : m.from === 'ai' ? 'ai_answer' : m.from === 'lead' ? 'leader_message' : m.esc ? 'escalation' : 'cue';
         const actor = m.from === 'me' ? 'employee' : m.from === 'ai' ? 'ai' : m.from === 'lead' ? 'leader' : 'rule';
         return { interaction_id: iid, kind, actor, text: m.text, confidence: m.conf != null ? m.conf / (m.conf > 1 ? 100 : 1) : null,
-          payload: { src: m.src || null, safety: !!m.safety, train: !!m.train }, at: new Date(m.t || Date.now()).toISOString(), client_ref: 'co:' + (s.coach + k) };
+          payload: Object.assign({ src: m.src || null, safety: !!m.safety, train: !!m.train }, m.cp ? { copilot: m.cp } : {}), at: new Date(m.t || Date.now()).toISOString(), client_ref: 'co:' + (s.coach + k) };
       });
       Backend.put('coach_events', rows, 'interaction_id,client_ref', true);
       s.coach = F.coach.length;

@@ -68,6 +68,10 @@ jobs:
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy health --remote="$PROJECT_REF" --yes
+      - name: Deploy the coach draft function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy copilot --remote="$PROJECT_REF" --yes
       - name: Deploy the daily review email function
         if: env.skip != '1'
         working-directory: backend
