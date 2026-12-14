@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Post-call summary and follow-up (new in 0.17.0)
+
+- **After every real visit** Claude (Sonnet 5.5, low effort, a strict answer format) writes a summary from the transcript and the visit record: a headline; what the customer cared about, with a quote; findings, safety first, then now, soon and watch; the options with each price as it was presented and the one chosen; the decision and next step; and safety flags. It also writes a follow-up text (under 320 characters) and a short email, using first names and facts only, and never mentioning the recording or coaching.
+- **When it runs:** after the full transcript is ready, when the visit is finished, and in the 10-minute sweep (which gives up on a visit after 3 failed tries). A summary written from the phone's live text is written again when the full recording arrives. A follow-up already sent stays as it was sent.
+- **Phone:** the wrap-up shows "On the way" and checks every 15 seconds. Then it shows the summary and an editable draft with **Text it**, **Email it** and **Copy**. The tech's own messages or mail app opens. The app records how it went out, and the words as sent if they were changed. Demo mode shows a sample marked "Sample".
+- **Console:** a "Summary and follow-up" card on each visit, with **Write it again**.
+- **Privacy:** saved in `insights` and never in the AI learning store (a test checks this). Only the server writes AI rows: the tech can't edit or forge the summary. Who can mark the follow-up sent: the tech or their leader.
+- **Off without `ANTHROPIC_API_KEY`:** the function answers "off", and the phone hides the card.
+
 ## Ethical sales psychology (new in 0.16.0)
 
 - **Optional checklist items** in all four built-in processes (technician, sales, CSR, outbound), each with a "Psychology:" tip: ask permission and say "no" is fine; an implication question; the #1 priority in their words; good news first; a recap; the honest cost of waiting (once); label the concern; the right-to-cancel notice; a calm close; and on systems 10+ years old, the repair-vs-replace math. They are never required, and no existing step or item was reworded.

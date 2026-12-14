@@ -61,7 +61,7 @@ function renderVisits() {
 }
 
 async function openVisit(id) {
-  RECS.sel = id; RECS.bundle = null; RECS.src = ''; renderVisits();
+  RECS.sel = id; RECS.bundle = null; RECS.src = ''; RECS.sumMsg = ''; renderVisits();
   const { data, error } = await Backend.db().rpc('interaction_bundle', { p_id: id, p_transcript_source: RECS.src || null });
   if (error) { RECS.err = error.message; RECS.sel = null; return renderVisits() }
   RECS.bundle = data;
@@ -106,6 +106,7 @@ function renderVisit() {
         ${RECS.audio[r.id] ? `<audio controls preload="metadata" src="${esc(RECS.audio[r.id])}" id="aud_${r.id}" style="width:100%"></audio>` : '<div class="muted">The full audio appears here once every piece has uploaded.</div>'}
         ${['uploaded', 'transcribed', 'failed'].includes(r.status) ? `<div><button class="btn small" data-act="recretx" data-id="${r.id}">Make the full transcript again</button></div>` : ''}</div>`).join('') : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'}
      </div>
+     ${summaryCardHTML(b)}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
@@ -310,5 +311,40 @@ Object.assign(ACT, {
     const r = await Backend.db().rpc('interaction_bundle', { p_id: RECS.sel, p_transcript_source: RECS.src || null });
     if (r.data) RECS.bundle = r.data;
     if (V.view === 'visits') renderVisit();
+  }
+});
+
+/* ---------- Post-call summary and follow-up draft (written by functions/followup, upgrade 15) ---------- */
+function summaryCardHTML(b) {
+  const ins = b.insights || [];
+  const sm = (ins.filter(x => x.kind === 'summary' && x.source === 'ai').pop() || {}).payload;
+  const fu = (ins.filter(x => x.kind === 'communication' && x.source === 'ai').pop() || {}).payload;
+  const again = `<button class="btn small" data-act="recsum" ${RECS.sumBusy ? 'disabled' : ''}>${sm ? 'Write it again' : 'Write it now'}</button>`;
+  const head = `<div class="rec-top"><h3>Summary and follow-up${sm ? ' <span class="pill ai">AI</span>' : ''}</h3>${again}</div>`;
+  if (!sm) return `<div class="card" id="sumCard" style="display:grid;gap:8px;grid-column:1/-1">${head}<div class="muted">${RECS.sumMsg ? esc(RECS.sumMsg) : 'Written by AI a few minutes after the recording uploads, or when the visit is finished if there is no recording. Needs the Claude key on the server.'}</div></div>`;
+  const urg = { safety: ['fail', 'Safety'], now: ['fail', 'Now'], soon: ['warn', 'Soon'], watch: ['plain', 'Watch'] };
+  const li = t => `<div class="ins-item"><span>${t}</span></div>`;
+  return `<div class="card" id="sumCard" style="display:grid;gap:8px;grid-column:1/-1">${head}
+    <div style="font-weight:600">${esc(sm.headline || '')}</div>
+    ${(sm.safety_flags || []).length ? `<div class="cue warn"><b>Safety:</b> ${sm.safety_flags.map(esc).join(' · ')}</div>` : ''}
+    <div class="ins" style="gap:12px">
+     <div style="display:grid;gap:4px"><span class="eyebrow">What they cared about</span>${(sm.cares_about || []).map(c => li(`<b>${esc(c.topic)}</b>: ${esc(c.detail)}${c.quote ? ` <i class="muted">"${esc(c.quote)}"</i>` : ''}`)).join('') || '<div class="muted">None noted.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Findings</span>${(sm.findings || []).map(f => { const u = urg[f.urgency] || urg.watch; return li(`<span class="pill ${u[0]}">${u[1]}</span> <b>${esc(f.item)}</b>: ${esc(f.detail)}`) }).join('') || '<div class="muted">None.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Options shown</span>${(sm.options_shown || []).map(o => li(`${o.chosen ? '✓ ' : ''}${esc(o.name)} · ${esc(o.price_text)}`)).join('') || '<div class="muted">None.</div>'}
+      <span class="eyebrow" style="margin-top:6px">Decision and next step</span>${li(esc(sm.decision || ''))}${sm.next_step ? li(`${esc(sm.next_step.what)} · ${esc(sm.next_step.who)} · ${esc(sm.next_step.when)}`) : ''}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up ${fu && fu.status === 'sent' ? `<span class="pill pass">Sent by ${esc(fu.channel === 'copied' ? 'copy and paste' : fu.channel)}${fu.edited ? ', edited' : ''}</span>` : '<span class="pill plain">Not sent yet</span>'}</span>
+      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details><summary class="tip">Email version: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:14px">${esc(fu.email_body || '')}</div></details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
+    </div>
+    <div class="tip">${sm.transcript_source === 'server_final' ? 'From the full recording.' : 'From the live text on the phone; written again once the full recording is transcribed.'} ${RECS.sumMsg ? esc(RECS.sumMsg) : ''}</div></div>`;
+}
+Object.assign(ACT, {
+  recsum: async () => {
+    RECS.sumBusy = true; RECS.sumMsg = 'Writing it…'; renderVisit();
+    let data = null, error = null;
+    try { ({ data, error } = await Backend.db().functions.invoke('followup', { body: { action: 'summarize', interaction_id: RECS.sel, force: true } })) } catch (e) { error = e }
+    RECS.sumBusy = false;
+    RECS.sumMsg = error ? 'Could not write it: ' + (error.message || error) : data && data.status === 'off' ? 'AI summaries are off: the Claude key is not set on the server (see backend/README.md).' : data && data.status === 'done' ? '' : 'Not written (' + (data && data.status || 'unknown') + ').';
+    if (!error && data && data.status === 'done') return openVisit(RECS.sel);
+    renderVisit();
   }
 });

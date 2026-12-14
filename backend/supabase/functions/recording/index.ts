@@ -29,6 +29,9 @@
 // (tenants.settings.vocabulary, leader console > Settings), the process's price book, and built-in terms for the
 // visit's trades (vocab.ts). No extra cost. The count sent is logged on the model run.
 //
+// Post-call summary: once the full transcript is saved, the "followup" function writes the summary and the
+// follow-up draft (needs ANTHROPIC_API_KEY).
+//
 // ANTHROPIC_API_KEY (optional): after the full transcript, an AI pass marks lines that are not
 // part of the tech-customer conversation (TV, radio, other rooms). AI_CLEANUP_MODEL overrides the model.
 //
@@ -267,6 +270,10 @@ async function finalize(rid: string, force = false) {
       tenant_id: rec.tenant_id, type: "transcript.final_ready", entity: "recordings", entity_id: rid, interaction_id: rec.interaction_id,
       payload: { segments: segs.length, duration_ms: Math.round(secs * 1000) },
     });
+    // post-call summary and follow-up draft from the full transcript (function "followup"; it writes the
+    // summary again if one was already written from the phone's live text). Off without the Claude key.
+    if (AI_KEY) bg(fetch(URL_ + "/functions/v1/followup", { method: "POST", headers: { Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "summarize", interaction_id: rec.interaction_id }) }).then((r) => r.text()).catch((e) => console.error("followup", rid, e)));
   } catch (e) {
     console.error("finalize", rid, e);
     await admin.from("recordings").update({ status: "failed", error: String((e as Error)?.message || e) }).eq("id", rid);
