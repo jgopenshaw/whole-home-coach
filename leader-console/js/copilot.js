@@ -76,7 +76,7 @@ function copilotHTML(c, q) {
   const wrap = h => `<div class="cp" data-k="${esc(k)}"><div class="cp-h"><b>Coach draft</b><span class="pill ai">Needs your OK</span></div>${h}</div>`;
   if (st.status === 'loading') return wrap(`<div class="tip">Coach is drafting an answer from your process and your past replies…</div>`);
   if (st.status === 'safety') return wrap(`<div class="tip">Safety question: Coach does not draft these. Call ${esc(first)}.</div>`);
-  if (st.status === 'off') return '';
+  if (st.status === 'off' || st.status === 'blocked') return '';   // no Claude key, or the company does not allow outside AI
   if (st.status === 'done') return wrap(`<div class="tip">${st.sent === 'dismissed' ? 'Draft closed.' : 'Your reply was sent.'}</div>`);
   if (st.status !== 'drafted') return wrap(`<div class="tip">Coach could not draft this one. Type your reply below.</div>`);
   const conf = Math.round(+st.confidence || 0);

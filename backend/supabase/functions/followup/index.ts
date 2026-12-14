@@ -16,10 +16,17 @@
 // 'communication' (the follow-up text and email the employee sends from their own phone). A follow-up
 // already sent is kept as sent. The server never sends anything to the customer. insights are never
 // exported to the AI learning store.
-// Secrets: ANTHROPIC_API_KEY (without it: status 'off', nothing written, nothing breaks). SUMMARY_MODEL (optional).
+// With the summary it also writes the post-call review (analyze.ts, Claude Haiku, Part 20): customer priorities,
+// objections, buying signals, follow-up actions, a marketing profile without names, risks, steps not covered,
+// and on sales calls the 100-point scorecard. Saved to priorities, insights (with a "v" key), step_events
+// (missed, actor ai, post_call) and scores (sales_100, scored_by ai), replacing only earlier AI rows.
+// Only priorities, steps and scores reach the AI learning store (insights never do).
+// Secrets: ANTHROPIC_API_KEY (without it: status 'off', nothing written, nothing breaks). SUMMARY_MODEL, ANALYSIS_MODEL (optional).
+// A company with tenants.outside_ai = false never has its data sent to Claude: status 'blocked'.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { firstName, summarize, SUMMARY_MODEL, type Line, type VisitInput } from "./summary.ts";
+import { analyze, ANALYSIS_MODEL, SALES_SCORECARD, stepsOf, tierOf } from "./analyze.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -42,7 +49,7 @@ Deno.serve(async (req) => {
   try {
     if (action === "summarize" && req.method === "POST") return await summarizeReq(req, b);
     if (action === "sweep" && req.method === "POST") return await sweep(req);
-    if (action === "health") return json({ ok: true, ai: AI_KEY ? SUMMARY_MODEL : "off" });
+    if (action === "health") return json(await health(req));
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     console.error(action, e);
@@ -50,6 +57,21 @@ Deno.serve(async (req) => {
   }
 });
 
+/** Is AI on? For a signed-in employee, "off" also when their company does not allow outside AI (the phone hides the card). */
+async function health(req: Request) {
+  let on = !!AI_KEY;
+  if (on && (req.headers.get("Authorization") || "").startsWith("Bearer ") && !isService(req)) {
+    try {
+      const { data: u } = await userClient(req).auth.getUser();
+      if (u?.user) {
+        const { data: m } = await admin.from("members").select("tenant_id").eq("user_id", u.user.id).eq("active", true).maybeSingle();
+        const { data: t } = m ? await admin.from("tenants").select("outside_ai").eq("id", m.tenant_id).maybeSingle() : { data: null };
+        if (!t || t.outside_ai === false) on = false;
+      }
+    } catch (_) { /* unknown: keep the plain answer */ }
+  }
+  return { ok: true, ai: on ? SUMMARY_MODEL : "off", review: on ? ANALYSIS_MODEL : "off" };
+}
 const isService = (req: Request) => (req.headers.get("Authorization") || "") === "Bearer " + SERVICE;
 function userClient(req: Request): SupabaseClient {
   return createClient(URL_, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
@@ -69,7 +91,8 @@ async function summarizeReq(req: Request, b: any) {
   }
   if (!AI_KEY) return json({ ok: true, status: "off" });
   if (!b.force && await transcriptPending(iid)) return json({ ok: true, status: "waiting" });
-  return json(await writeSummary(iid));
+  const [sum, review] = await Promise.all([writeSummary(iid), writeReview(iid)]);
+  return json({ ...sum, review: review.status });
 }
 
 /** A recording that is still on its way to a full transcript: wait for it, the recording function calls back. */
@@ -83,7 +106,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
   const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, prev] = await Promise.all([
-    admin.from("tenants").select("name").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -92,6 +115,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
     admin.from("transcript_segments").select("source, start_ms, speaker, text, tone, relevance").eq("interaction_id", iid).order("start_ms").limit(20000),
     admin.from("insights").select("id, payload").eq("interaction_id", iid).eq("kind", "communication").eq("source", "ai"),
   ]);
+  if (!ten.data || ten.data.outside_ai === false) return { ok: true, status: "blocked" };   // company does not allow outside AI (or unreadable)
   // best transcript: the full one after the call, else the server's live text, else the phone's
   const all = (tx.data || []) as (Line & { source: string; relevance?: string })[];
   const src = ["server_final", "manual", "server_live", "device_live"].find((s) => all.some((l) => l.source === s)) || null;
@@ -149,7 +173,100 @@ async function sweep(req: Request) {
   if (error) return json({ error: error.message }, 500);
   const done: { id: string; status: string }[] = [];
   for (const r of (data || []) as { interaction_id: string }[]) {
-    if (!DG_KEY || !(await transcriptPending(r.interaction_id))) done.push({ id: r.interaction_id, status: (await writeSummary(r.interaction_id)).status });
+    if (!DG_KEY || !(await transcriptPending(r.interaction_id))) {
+      const [sum, review] = await Promise.all([writeSummary(r.interaction_id), writeReview(r.interaction_id)]);
+      done.push({ id: r.interaction_id, status: sum.status + " / review " + review.status });
+    }
   }
   return json({ ok: true, done });
+}
+
+// ---------- post-call review (Claude Haiku, analyze.ts, Part 20) ----------
+const REVIEW_KINDS = ["objection", "buying_signal", "followup_action", "marketing_segment", "risk"];
+
+export async function writeReview(iid: string): Promise<{ ok: boolean; status: string; error?: string }> {
+  const { data: i } = await admin.from("interactions")
+    .select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data, process_version_id").eq("id", iid).maybeSingle();
+  if (!i) return { ok: false, status: "missing" };
+  const [ten, mem, cust, chk, opts, pri, tx, pv] = await Promise.all([
+    admin.from("tenants").select("name, outside_ai").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
+    i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
+    admin.from("options").select("title, price, chosen").eq("interaction_id", iid).order("position"),
+    admin.from("priorities").select("topic, rank").eq("interaction_id", iid).neq("source", "ai").order("rank"),
+    admin.from("transcript_segments").select("source, start_ms, speaker, text, tone, relevance").eq("interaction_id", iid).order("start_ms").limit(20000),
+    i.process_version_id ? admin.from("process_versions").select("definition").eq("id", i.process_version_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  if (!ten.data || ten.data.outside_ai === false) return { ok: true, status: "blocked" };
+  const all = (tx.data || []) as (Line & { source: string; relevance?: string })[];
+  const src = ["server_final", "manual", "server_live", "device_live"].find((s) => all.some((l) => l.source === s)) || null;
+  const lines = all.filter((l) => l.source === src && (!l.relevance || l.relevance === "conversation"));
+  if (lines.length < 4) return { ok: true, status: "no_transcript" };   // nothing to review from
+  const data = ((i.field_data || {}) as { data?: Record<string, unknown> }).data || {};
+  const steps = stepsOf(pv.data?.definition, data);
+  const t0 = Date.now();
+  try {
+    const r = await analyze({
+      company: ten.data?.name || "the company", employee: mem.data?.full_name || "the technician", track: i.track,
+      visitType: ((i.field_data as { job?: { booked?: string } } | null)?.job?.booked) || null,
+      outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
+      checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines,
+      transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src, steps,
+    }, AI_KEY);
+    const run = await admin.from("model_runs").insert({
+      tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: r.model,
+      input_ref: { transcript_source: src, lines: lines.length, steps: steps.length },
+      output: r.analysis ? { priorities: r.analysis.priorities.length, objections: r.analysis.objections.length, missed_steps: r.analysis.missed_steps.length, total: r.analysis.total } : { refused: true },
+      latency_ms: Date.now() - t0, cost_usd: r.costUsd, ok: !!r.analysis, error: r.refused ? "refused" : null,
+    }).select("id").single();
+    if (!r.analysis) return { ok: true, status: "refused" };
+    const a = r.analysis, runId = run.data?.id || null, T = i.tenant_id, at = new Date().toISOString();
+    const v = { v: 1, model: r.model, at, transcript_source: src };   // the "v" key: which review wrote the row
+
+    // replace this visit's earlier AI review; keep everything the phone, the rules, the transcript and the leader wrote
+    await Promise.all([
+      admin.from("priorities").delete().eq("interaction_id", iid).eq("source", "ai"),
+      admin.from("insights").delete().eq("interaction_id", iid).eq("source", "ai").in("kind", REVIEW_KINDS),
+      admin.from("step_events").delete().eq("interaction_id", iid).eq("actor", "ai").eq("detail->>post_call", "true"),
+    ]);
+    if (a.priorities.length) {
+      const e = await admin.from("priorities").insert(a.priorities.map((p, n) => ({ tenant_id: T, interaction_id: iid, topic: p.topic.slice(0, 80), weight: p.weight, rank: n + 1,
+        evidence: p.quotes.map((q) => ({ text: q.text, at: q.at, tone: null, why: p.why })), source: "ai" })));
+      if (e.error) throw new Error("priorities: " + e.error.message);
+    }
+    const ins = [
+      ...a.objections.map((o) => ({ kind: "objection", payload: { ...v, ...o } })),
+      ...a.buying_signals.map((b) => ({ kind: "buying_signal", payload: { ...v, ...b } })),
+      ...a.followup_actions.map((f) => ({ kind: "followup_action", payload: { ...v, ...f } })),
+      ...a.risks.map((x) => ({ kind: "risk", payload: { ...v, ...x } })),
+      { kind: "marketing_segment", payload: { ...v, ...a.marketing } },
+    ].map((x) => ({ tenant_id: T, interaction_id: iid, source: "ai", model_run_id: runId, ...x }));
+    const ei = await admin.from("insights").insert(ins);
+    if (ei.error) throw new Error("insights: " + ei.error.message);
+    if (a.missed_steps.length) {
+      const title = Object.fromEntries(steps.map((st) => [st.id, st.title]));
+      const es = await admin.from("step_events").insert(a.missed_steps.map((m, k) => ({ tenant_id: T, interaction_id: iid, step_id: m.step_id, step_title: title[m.step_id] || null,
+        event: "missed", actor: "ai", at, client_ref: "ai-review:" + m.step_id + ":" + k, detail: { what: m.what, post_call: true, model_run_id: runId } })));
+      if (es.error) throw new Error("steps: " + es.error.message);
+    }
+    if (a.total != null) {
+      const label = Object.fromEntries(SALES_SCORECARD.flatMap((c) => c.items.map((it) => [it.id, { ...it, cat: c.key }])));
+      const sc = await admin.from("scores").upsert({
+        tenant_id: T, interaction_id: iid, member_id: i.member_id, scorecard: "sales_100", total: a.total, max: 100, tier: tierOf(a.total),
+        items: a.scorecard.map((x) => ({ ...x, label: label[x.id].label, max: label[x.id].max, cat: label[x.id].cat })),
+        strengths: a.strengths, improvements: a.improvements, scored_by: "ai", model_run_id: runId,
+      }, { onConflict: "interaction_id,scorecard,scored_by" });
+      if (sc.error) throw new Error("score: " + sc.error.message);
+    }
+    await admin.from("events").insert({ tenant_id: T, type: "review.ready", entity: "interactions", entity_id: iid, interaction_id: iid,
+      payload: { total: a.total, missed_steps: a.missed_steps.length, risks: a.risks.length } });
+    return { ok: true, status: "done" };
+  } catch (e) {
+    const msg = String((e as Error)?.message || e);
+    console.error("review", iid, msg);
+    await admin.from("model_runs").insert({ tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: ANALYSIS_MODEL,
+      latency_ms: Date.now() - t0, ok: false, error: msg.slice(0, 500) });
+    return { ok: false, status: "failed", error: msg };
+  }
 }

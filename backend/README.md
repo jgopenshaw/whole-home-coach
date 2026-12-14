@@ -44,6 +44,7 @@ Two pods of about 6 people, about 4 recorded hours per person per working day, r
 | Full transcript with speakers (Deepgram Nova-3, $0.0043/min list price, Dec 2026) | about $260/month |
 | Live server text while the screen is off (same rate, each chunk) | off by default (pilot keeps costs down). `supabase secrets set LIVE_TRANSCRIBE=on` adds about another $260/month; the leader then also sees text within a minute while the phone screen is off |
 | Post-call summary and follow-up draft (`ANTHROPIC_API_KEY`, Claude Sonnet 5.5 at low effort) | about $0.03-0.06 per hour-long visit |
+| Post-call review (Claude Haiku 5.5) and transcript clean-up (Claude Haiku 5.5, was Opus) | under $0.01 each per hour-long visit |
 | AI cleanup of background lines (optional, `ANTHROPIC_API_KEY`) | off unless the key is set; roughly $0.05-0.10 per hour-long visit |
 
 Planning numbers from list prices, not quotes. Usage at your volume can be lower: many visits are shorter than 4 hours a day.
@@ -63,3 +64,24 @@ Planning numbers from list prices, not quotes. Usage at your volume can be lower
 ## Tests
 
 `tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) `tests/learning_test.sql` (no customer data in the learning store, useful data kept) `tests/sweep_test.sql` (the recording sweep: only the scheduled job can list unfinished recordings) `tests/health_test.sql` (phone reports and check-ins: own rows only, pod and company scoping, report for the service role only) `tests/realtime_test.sql` (the live link's Realtime channel: only members of that company can join or send) `tests/vocabulary_test.sql` (transcript vocabulary: leaders set, everyone in the company reads, no company sees another's) and `tests/rescore_test.sql` (only the server writes transcript scores; leader scores need a leader; best score order) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.
+
+## Which AI model does what (Part 20)
+
+| Job | Default model | Setting (Supabase secret) |
+|---|---|---|
+| Post-call summary and follow-up draft | Claude Sonnet 5.5 | `SUMMARY_MODEL` |
+| Coach drafts on the live monitor | Claude Sonnet 5.5 | `COPILOT_MODEL` |
+| Transcript clean-up (TV, radio, side talk) | Claude Haiku 5.5 | `AI_CLEANUP_MODEL` |
+| Post-call review (priorities, objections, scorecard...) | Claude Haiku 5.5 | `ANALYSIS_MODEL` |
+
+The refusal fallback setting is only sent to Sonnet or Opus.
+
+## Switching outside AI off for a company
+
+Some companies do not allow their data to go to outside AI providers. In the Supabase SQL editor:
+
+```sql
+update public.tenants set outside_ai = false where slug = 'the-company-slug';
+```
+
+Nothing of that company then goes to Claude or Deepgram (no summary, review, coach drafts, server transcription or clean-up); audio is still stored and the phone's own coaching still works. Set it back with `true`. Company admins cannot change it from the app.
