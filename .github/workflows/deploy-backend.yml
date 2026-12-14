@@ -60,20 +60,37 @@ jobs:
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy rescore --remote="$PROJECT_REF" --yes
+      - name: Deploy the post-call summary function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy followup --remote="$PROJECT_REF" --yes
       - name: Deploy the health report function
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy health --remote="$PROJECT_REF" --yes
+      - name: Deploy the coach draft function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy copilot --remote="$PROJECT_REF" --yes
+      - name: Deploy the daily review email function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy digest --remote="$PROJECT_REF" --yes
       - name: Health report email (optional)
         if: env.skip != '1' && env.RS != ''
         working-directory: backend
-        env: { TO: "${{ secrets.HEALTH_EMAIL_TO }}", FROM: "${{ secrets.HEALTH_EMAIL_FROM }}" }
-        run: supabase secrets set RESEND_API_KEY="$RS" HEALTH_EMAIL_TO="$TO" HEALTH_EMAIL_FROM="$FROM" --remote="$PROJECT_REF" --yes
+        env: { TO: "${{ secrets.HEALTH_EMAIL_TO }}", FROM: "${{ secrets.HEALTH_EMAIL_FROM }}", DFROM: "${{ secrets.DIGEST_EMAIL_FROM }}" }
+        run: supabase secrets set RESEND_API_KEY="$RS" HEALTH_EMAIL_TO="$TO" HEALTH_EMAIL_FROM="$FROM" DIGEST_EMAIL_FROM="${DFROM:-$FROM}" --remote="$PROJECT_REF" --yes
+      - name: Console address for links in the daily review email (optional)
+        if: env.skip != '1' && env.CU != ''
+        working-directory: backend
+        env: { CU: "${{ secrets.CONSOLE_URL }}" }
+        run: supabase secrets set CONSOLE_URL="$CU" --remote="$PROJECT_REF" --yes
       - name: Transcription key
         if: env.skip != '1' && env.DG != ''
         working-directory: backend
         run: supabase secrets set DEEPGRAM_API_KEY="$DG" LIVE_TRANSCRIBE=off --remote="$PROJECT_REF" --yes
-      - name: Claude key (transcript clean-up)
+      - name: Claude key (post-call summaries, transcript clean-up)
         if: env.skip != '1' && env.AK != ''
         working-directory: backend
         run: supabase secrets set ANTHROPIC_API_KEY="$AK" --remote="$PROJECT_REF" --yes

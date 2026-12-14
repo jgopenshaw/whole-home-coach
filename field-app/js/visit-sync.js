@@ -99,7 +99,7 @@ const VS = (() => {
         const kind = m.from === 'me' ? 'question' : m.from === 'ai' ? 'ai_answer' : m.from === 'lead' ? 'leader_message' : m.esc ? 'escalation' : 'cue';
         const actor = m.from === 'me' ? 'employee' : m.from === 'ai' ? 'ai' : m.from === 'lead' ? 'leader' : 'rule';
         return { interaction_id: iid, kind, actor, text: m.text, confidence: m.conf != null ? m.conf / (m.conf > 1 ? 100 : 1) : null,
-          payload: { src: m.src || null, safety: !!m.safety, train: !!m.train }, at: new Date(m.t || Date.now()).toISOString(), client_ref: 'co:' + (s.coach + k) };
+          payload: Object.assign({ src: m.src || null, safety: !!m.safety, train: !!m.train }, m.cp ? { copilot: m.cp } : {}), at: new Date(m.t || Date.now()).toISOString(), client_ref: 'co:' + (s.coach + k) };
       });
       Backend.put('coach_events', rows, 'interaction_id,client_ref', true);
       s.coach = F.coach.length;
@@ -154,11 +154,11 @@ const VS = (() => {
     const rows = [];
     try {
       if (tr === 'sales') { const sc = salesScore(F, Object.values(F.fired || {}), null);
-        rows.push({ interaction_id: iid, scorecard: 'sales_100', total: sc.total, max: 100, tier: sc.tier && (sc.tier.name || sc.tier.label || String(sc.tier)), items: sc.cats, improvements: (sc.takeaways || []).map(t => t.text || t.label || String(t)), scored_by: 'rule' }) }
-      if (isConv(tr) || tr === 'sales') { const c = compliance(P, F.data, Object.values(F.fired || {}));
+        rows.push({ interaction_id: iid, scorecard: 'sales_100', total: sc.total, max: 100, tier: sc.tier && (sc.tier.name || sc.tier.label || String(sc.tier)), items: sc.cats, strengths: sc.win ? [sc.win.label] : [], improvements: (sc.takeaways || []).map(t => t.text || t.label || String(t)), scored_by: 'rule' }) }
+      { const c = compliance(P, F.data, Object.values(F.fired || {}));   // every track: required items done (pod checklist completion, review queue)
         rows.push({ interaction_id: iid, scorecard: 'compliance', total: c.pct, max: 100, items: { req: c.req, done: c.done, critical: c.critItems }, scored_by: 'rule' }) }
       if (tr === 'tech') { const sc = scoreCard(); const ad = sc.cats[0];
-        rows.push({ interaction_id: iid, scorecard: 'process_adherence', total: ad[1], max: 100, items: { missed: sc.miss }, scored_by: 'rule' });
+        rows.push({ interaction_id: iid, scorecard: 'process_adherence', total: ad[1], max: 100, items: { missed: sc.miss }, improvements: (sc.miss || []).slice(0, 1).map(m => typeof m === 'string' ? m : (m.what || '') + (m.step ? ' (' + m.step + ')' : '')), scored_by: 'rule' });
         if (sc.sc) { const t = sc.sc;   // the real 100-point technician score; moments carry times, not words
           rows.push({ interaction_id: iid, scorecard: 'tech_visit', total: t.total, max: 100, tier: t.tier, strengths: t.strengths, improvements: t.improvements,
             items: { lines: t.lines, missed: t.missed, labeled: t.labeled }, scored_by: 'rule' }) }
@@ -173,7 +173,12 @@ const VS = (() => {
     // the server scores the visit again from the full recording when it arrives; ask now too, so a visit
     // without a recording still gets its server score (function "rescore")
     Backend.call('rescore', { interaction_id: iid });
-    if (payload) Backend.put('integration_syncs', [{ interaction_id: iid, system: 'servicetitan', status: 'simulated', request: payload }], 'id', true);
+    // post-call summary and follow-up draft (function "followup"; it waits for the full transcript when one is coming)
+    if (window.FU) FU.request(iid);
+    // signed-in visits copy the job notes for the tech to paste; nothing claims a sync that did not happen
+    if (payload) Backend.put('integration_syncs', [payload.copied
+      ? { interaction_id: iid, system: 'job_notes', status: 'copied', request: { notes: payload.notes, outcome: payload.outcome || null } }
+      : { interaction_id: iid, system: 'servicetitan', status: 'simulated', request: payload }], 'id', true);
   }
 
   /* ---------- recording ---------- */

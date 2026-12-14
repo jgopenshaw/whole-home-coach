@@ -46,6 +46,7 @@ async function loadVisits() {
 function renderVisits() {
   if (!signedIn()) { $('#app').innerHTML = notLive('Visits'); return }
   if (RECS.list === null && !RECS.loading) { loadVisits().then(() => { if (V.view === 'visits') renderVisits() }) }
+  if (window.__openVisit) { const id = window.__openVisit; window.__openVisit = null; return openVisit(id) }   // link from the daily review email
   if (RECS.sel) return renderVisit();
   const ppl = (RECS.team && RECS.team.members || []).filter(m => ['tech', 'sales', 'csr', 'agent'].includes(m.role));
   const rows = RECS.list || [];
@@ -53,6 +54,7 @@ function renderVisits() {
   $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((Backend.me().team || {}).name || Backend.me().tenant && Backend.me().tenant.name || '')}</span><h2 style="font-size:28px">Visits</h2></div>
     <div style="display:flex;gap:8px;align-items:center"><select class="input" id="recMember" style="max-width:220px"><option value="">Everyone</option>${ppl.map(m => `<option value="${m.id}" ${RECS.member === m.id ? 'selected' : ''}>${esc(m.full_name)}</option>`).join('')}</select><button class="btn" data-act="recreload">Refresh</button></div></div>
     ${RECS.err ? `<div class="cue warn">${esc(RECS.err)}</div>` : ''}
+    ${typeof queueHTML === 'function' ? queueHTML() : ''}
     <div class="card" style="padding:0;overflow:auto"><table class="rtable"><thead><tr><th>When</th><th>Who</th><th>Customer</th><th>Type</th><th>Consent</th><th>Recording</th><th>Length</th><th>Score</th><th>Status</th></tr></thead><tbody>
     ${RECS.loading && !rows.length ? '<tr><td colspan="9" class="muted">Loading…</td></tr>' : rows.length ? rows.map(r => `<tr data-act="recopen" data-id="${r.id}" style="cursor:pointer"><td>${fmtWhen(r.started_at)}</td><td>${esc(r.employee)}</td><td>${esc(r.customer || r.external_job_id || '')}</td><td>${esc((TRACKS[r.track] || {}).name || r.track)}</td>
       <td>${r.consent === 'granted' ? '<span class="pill pass">Yes</span>' : r.consent === 'declined' ? '<span class="pill plain">Declined</span>' : r.consent === 'revoked' ? '<span class="pill warn">Stopped</span>' : '<span class="pill fail">Missing</span>'}</td>
@@ -61,7 +63,7 @@ function renderVisits() {
 }
 
 async function openVisit(id) {
-  RECS.sel = id; RECS.bundle = null; RECS.src = ''; renderVisits();
+  RECS.sel = id; RECS.bundle = null; RECS.src = ''; RECS.sumMsg = ''; renderVisits();
   const { data, error } = await Backend.db().rpc('interaction_bundle', { p_id: id, p_transcript_source: RECS.src || null });
   if (error) { RECS.err = error.message; RECS.sel = null; return renderVisits() }
   RECS.bundle = data;
@@ -96,7 +98,7 @@ function renderVisit() {
   const steps = (b.steps || []).map(s => `<div class="ins-item"><span>${esc({ entered: 'Started', completed: 'Finished', missed: 'Missed', guided_back: 'Guided back', returned: 'Went back to', skipped: 'Skipped' }[s.event] || s.event)} <b>${esc(s.step_title || s.step_id)}</b>${s.detail && s.detail.what ? ' · ' + esc(s.detail.what) : ''}</span><span class="src">${new Date(s.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${esc(s.actor)}</span></div>`).join('');
   const chk = (b.checklist || []).filter(c => c.value != null).map(c => `<div class="ins-item"><span>${c.passed === true ? '✓ ' : c.passed === false ? '✕ ' : ''}${esc(c.label || c.item_id)}</span><span class="src">${esc(typeof c.value === 'object' ? (c.value.r || c.value.v || JSON.stringify(c.value)).toString().slice(0, 60) : String(c.value).slice(0, 60))}</span></div>`).join('');
   const coach = (b.coach || []).map(c => `<div class="ins-item"><span><b>${esc({ question: 'Asked Coach', ai_answer: 'Coach', leader_message: 'Leader', escalation: 'Sent to leader', cue: 'Cue', trigger: 'Live trigger', guide_back: 'Guided back' }[c.kind] || c.kind)}</b> · ${esc((c.text || '').slice(0, 220))}</span><span class="src">${new Date(c.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('');
-  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: 'Sales call score', tech_visit: 'Technician visit score', compliance: 'Process compliance', process_adherence: 'Process adherence', talk_time: 'Employee talk time %', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(SCORED_BY[s.scored_by] || s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
+  const scores = (b.scores || []).map(s => `<div class="ins-item"><span><b>${esc({ sales_100: s.scored_by === 'ai' ? 'Sales call score (AI)' : 'Sales call score', tech_visit: 'Technician visit score', compliance: 'Process compliance', process_adherence: 'Process adherence', talk_time: 'Employee talk time %', leader: 'Leader score' }[s.scorecard] || s.scorecard)}</b> · ${s.total != null ? Math.round(s.total) : '–'}${s.max ? ' / ' + s.max : ''}</span><span class="src">${esc(SCORED_BY[s.scored_by] || s.scored_by)}</span></div>`).join('') || '<div class="muted">No score yet.</div>';
   const notes = (b.notes || []).map(n => `<div class="ins-item"><span>${esc(n.text)}</span><span class="src">${fmtWhen(n.created_at)}</span></div>`).join('');
   $('#app').innerHTML = `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:26px">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="recjson">Download record (JSON)</button></div></div>
@@ -106,6 +108,8 @@ function renderVisit() {
         ${RECS.audio[r.id] ? `<audio controls preload="metadata" src="${esc(RECS.audio[r.id])}" id="aud_${r.id}" style="width:100%"></audio>` : '<div class="muted">The full audio appears here once every piece has uploaded.</div>'}
         ${['uploaded', 'transcribed', 'failed'].includes(r.status) ? `<div><button class="btn small" data-act="recretx" data-id="${r.id}">Make the full transcript again</button></div>` : ''}</div>`).join('') : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'}
      </div>
+     ${summaryCardHTML(b)}
+     ${reviewCardHTML(b)}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
@@ -118,6 +122,11 @@ function renderVisit() {
      <div class="card" style="display:grid;gap:8px"><h3>Process steps</h3>${steps || '<div class="muted">None recorded.</div>'}</div>
      <div class="card" style="display:grid;gap:8px"><h3>Checklist and readings</h3>${chk || '<div class="muted">None recorded.</div>'}</div>
      <div class="card" style="display:grid;gap:8px"><h3>Coach and leader</h3>${coach || '<div class="muted">No coach activity.</div>'}</div>
+     ${emp.id && ['lead', 'manager', 'admin'].includes((Backend.me() || {}).role) ? `<div class="card" id="commitCard" style="display:grid;gap:8px"><h3>7-day commitment for ${esc((emp.name || '').split(' ')[0])}</h3>
+      <div class="tip">One habit to work on this week. It shows on their phone under My calls until a newer one replaces it.</div>
+      <input class="input" id="recCommit" maxlength="300" placeholder='e.g. Ask "how long do you plan to stay?" on every call' aria-label="Commitment">
+      <input class="input" id="recFocus" maxlength="120" placeholder="Focus area (optional), e.g. Discovery" aria-label="Focus area">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="reccommit">Save commitment</button>${RECS.commitMsg ? `<span class="tip">${esc(RECS.commitMsg)}</span>` : ''}</div></div>` : ''}
      <div class="card" style="display:grid;gap:8px"><h3>Notes</h3>${notes || '<div class="muted">No notes yet.</div>'}
       <textarea class="input" id="recNote" rows="3" placeholder="Coaching note for this visit"></textarea><div><button class="btn" data-act="recnote">Save note</button></div></div>
     </div>`;
@@ -165,8 +174,11 @@ Object.assign(ACT, {
   csidemo: () => { Services.store.set('whcoach_console_demo', true); render() },
   csignin: () => { Services.store.set('whcoach_console_demo', false); render() },
   csignout: async () => { await Backend.signOut(); Services.store.set('whcoach_console_demo', false); RECS.list = null; RECS.team = null; render() },
-  recreload: () => { RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
-  recopen: a => openVisit(a.dataset.id),
+  recreload: () => { if (window.RQ) { RQ.data = null; RQ.loaded = false; RQ.err = '' } RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
+  recopen: a => { RECS.commitMsg = ''; openVisit(a.dataset.id) },
+  reccommit: async () => { const t = ($('#recCommit').value || '').trim(), f = ($('#recFocus').value || '').trim(); if (!t) return toast('Write the one habit first');
+    const { error } = await Backend.db().from('commitments').insert({ member_id: RECS.bundle.employee.id, interaction_id: RECS.sel, text: t, focus: f || null });
+    RECS.commitMsg = error ? 'Not saved: ' + error.message : 'Saved. It shows on their phone under My calls.'; renderVisit() },
   recback: () => { RECS.sel = null; RECS.bundle = null; renderVisits() },
   recbg: () => { RECS.showBg = !RECS.showBg; renderVisit() },
   recrel: async a => { const { error } = await Backend.db().rpc('set_segment_relevance', { p_id: +a.dataset.id, p_relevance: a.dataset.v }); if (error) return toast(error.message); toast(a.dataset.v === 'conversation' ? 'Moved back into the conversation' : 'Set aside as background'); reloadTranscript(RECS.src) },
@@ -311,4 +323,140 @@ Object.assign(ACT, {
     if (r.data) RECS.bundle = r.data;
     if (V.view === 'visits') renderVisit();
   }
+});
+
+/* ---------- Post-call summary and follow-up draft (written by functions/followup, upgrade 15) ---------- */
+function summaryCardHTML(b) {
+  const ins = b.insights || [];
+  const sm = (ins.filter(x => x.kind === 'summary' && x.source === 'ai').pop() || {}).payload;
+  const fu = (ins.filter(x => x.kind === 'communication' && x.source === 'ai').pop() || {}).payload;
+  const again = `<button class="btn small" data-act="recsum" ${RECS.sumBusy ? 'disabled' : ''}>${sm ? 'Write it again' : 'Write it now'}</button>`;
+  const head = `<div class="rec-top"><h3>Summary and follow-up${sm ? ' <span class="pill ai">AI</span>' : ''}</h3>${again}</div>`;
+  if (!sm) return `<div class="card" id="sumCard" style="display:grid;gap:8px;grid-column:1/-1">${head}<div class="muted">${RECS.sumMsg ? esc(RECS.sumMsg) : 'Written by AI a few minutes after the recording uploads, or when the visit is finished if there is no recording. Needs the Claude key on the server.'}</div></div>`;
+  const urg = { safety: ['fail', 'Safety'], now: ['fail', 'Now'], soon: ['warn', 'Soon'], watch: ['plain', 'Watch'] };
+  const li = t => `<div class="ins-item"><span>${t}</span></div>`;
+  return `<div class="card" id="sumCard" style="display:grid;gap:8px;grid-column:1/-1">${head}
+    <div style="font-weight:600">${esc(sm.headline || '')}</div>
+    ${(sm.safety_flags || []).length ? `<div class="cue warn"><b>Safety:</b> ${sm.safety_flags.map(esc).join(' · ')}</div>` : ''}
+    <div class="ins" style="gap:12px">
+     <div style="display:grid;gap:4px"><span class="eyebrow">What they cared about</span>${(sm.cares_about || []).map(c => li(`<b>${esc(c.topic)}</b>: ${esc(c.detail)}${c.quote ? ` <i class="muted">"${esc(c.quote)}"</i>` : ''}`)).join('') || '<div class="muted">None noted.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Findings</span>${(sm.findings || []).map(f => { const u = urg[f.urgency] || urg.watch; return li(`<span class="pill ${u[0]}">${u[1]}</span> <b>${esc(f.item)}</b>: ${esc(f.detail)}`) }).join('') || '<div class="muted">None.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Options shown</span>${(sm.options_shown || []).map(o => li(`${o.chosen ? '✓ ' : ''}${esc(o.name)} · ${esc(o.price_text)}`)).join('') || '<div class="muted">None.</div>'}
+      <span class="eyebrow" style="margin-top:6px">Decision and next step</span>${li(esc(sm.decision || ''))}${sm.next_step ? li(`${esc(sm.next_step.what)} · ${esc(sm.next_step.who)} · ${esc(sm.next_step.when)}`) : ''}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up ${fu && fu.status === 'sent' ? `<span class="pill pass">Sent by ${esc(fu.channel === 'copied' ? 'copy and paste' : fu.channel)}${fu.edited ? ', edited' : ''}</span>` : '<span class="pill plain">Not sent yet</span>'}</span>
+      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details ${fu.email_notes ? 'open' : ''} id="sumEmail"><summary class="tip">Email: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:14px">${esc(fu.email_body || '')}</div>${emailNotesHTML(fu.email_notes)}</details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
+    </div>
+    <div class="tip">${sm.transcript_source === 'server_final' ? 'From the full recording.' : 'From the live text on the phone; written again once the full recording is transcribed.'} ${RECS.sumMsg ? esc(RECS.sumMsg) : ''}</div></div>`;
+}
+Object.assign(ACT, {
+  recsum: async () => {
+    RECS.sumBusy = true; RECS.sumMsg = 'Writing it…'; renderVisit();
+    let data = null, error = null;
+    try { ({ data, error } = await Backend.db().functions.invoke('followup', { body: { action: 'summarize', interaction_id: RECS.sel, force: true } })) } catch (e) { error = e }
+    RECS.sumBusy = false;
+    RECS.sumMsg = error ? 'Could not write it: ' + (error.message || error) : data && data.status === 'off' ? 'AI summaries are off: the Claude key is not set on the server (see backend/README.md).' : data && data.status === 'blocked' ? 'AI is switched off for this company (outside AI providers not allowed).' : data && data.status === 'done' ? '' : 'Not written (' + (data && data.status || 'unknown') + ').';
+    if (!error && data && data.status === 'done') return openVisit(RECS.sel);
+    renderVisit();
+  }
+});
+
+/* ---------- Call review: post-call AI review (functions/followup, Claude Haiku, Part 20) ---------- */
+function reviewCardHTML(b) {
+  const ins = (b.insights || []).filter(x => x.source === 'ai');
+  const of = k => ins.filter(x => x.kind === k).map(x => x.payload || {});
+  const pri = (b.priorities || []).filter(p => p.source === 'ai').sort((a, c) => (a.rank || 99) - (c.rank || 99));
+  const sc = (b.scores || []).find(s => s.scorecard === 'sales_100' && s.scored_by === 'ai');
+  const obj = of('objection'), sig = of('buying_signal'), act = of('followup_action'), risk = of('risk'), mk = of('marketing_segment')[0];
+  const missed = (b.steps || []).filter(s => s.actor === 'ai' && s.detail && s.detail.post_call);
+  if (!pri.length && !sc && !obj.length && !sig.length && !act.length && !mk) return '';
+  const li = t => `<div class="ins-item"><span>${t}</span></div>`;
+  const q = (t, at) => t ? ` <i class="muted">"${esc(t)}"${at ? ' ' + esc(at) : ''}</i>` : '';
+  const tierCls = n => n >= 85 ? 'pass' : n >= 70 ? 'warn' : 'fail';
+  const cats = { disc: 'Discovery', pres: 'Presentation', obj: 'Objections', close: 'Closing' };
+  return `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><h3>Call review <span class="pill ai">AI</span></h3>
+    ${sc ? `<div><span class="pill ${tierCls(sc.total)}">${Math.round(sc.total)} / 100 · ${esc(sc.tier || '')}</span></div>` : ''}
+    <div class="ins" style="gap:12px">
+     <div style="display:grid;gap:4px"><span class="eyebrow">What matters most to them</span>${pri.map(p => { const e = (p.evidence || [])[0] || {}; return li(`<b>${esc(p.topic)}</b>${e.why ? ': ' + esc(e.why) : ''}${q(e.text, e.at)}`) }).join('') || '<div class="muted">None found.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Objections</span>${obj.map(o => li(`<span class="pill ${o.resolved ? 'pass' : 'warn'}">${o.resolved ? 'Resolved' : 'Open'}</span> <b>${esc(o.objection)}</b>${o.response ? ' · answered: ' + esc(o.response) : ''}${q(o.quote, o.at)}`)).join('') || '<div class="muted">None raised.</div>'}
+      <span class="eyebrow" style="margin-top:6px">Buying signals</span>${sig.map(x => li(`${esc(x.signal)}${q(x.quote, x.at)}`)).join('') || '<div class="muted">None noted.</div>'}</div>
+     <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up actions</span>${act.map(a => li(`${esc(a.what)} · ${esc(a.who)} · ${esc(a.when)}`)).join('') || '<div class="muted">None.</div>'}
+      ${risk.length ? `<span class="eyebrow" style="margin-top:6px">Risks</span>${risk.map(r => li(`${esc(r.risk)}${q(r.quote)}`)).join('')}` : ''}
+      ${missed.length ? `<span class="eyebrow" style="margin-top:6px">Steps not covered</span>${missed.map(m => li(`<b>${esc(m.step_title || m.step_id)}</b>: ${esc(m.detail.what || '')}`)).join('')}` : ''}
+      ${mk ? `<span class="eyebrow" style="margin-top:6px">Marketing profile</span>${li(`${esc(mk.segment || '')}${(mk.interests || []).length ? ' · interested in ' + esc(mk.interests.join(', ')) : ''}${mk.timeline ? ' · ' + esc(mk.timeline) : ''}${mk.financing_interest ? ' · asked about financing' : ''}`)}` : ''}</div>
+     ${sc ? `<div style="display:grid;gap:4px"><span class="eyebrow">Scorecard</span>${(sc.items || []).map(x => li(`<b>${x.points}/${x.max}</b> ${esc(cats[x.cat] ? cats[x.cat] + ': ' : '')}${esc(x.label || x.id)} · ${esc(x.reason || '')}${q(x.quote, x.at)}`)).join('')}
+      ${(sc.strengths || []).length ? `<span class="eyebrow" style="margin-top:6px">Strengths</span>${sc.strengths.map(t => li(esc(t))).join('')}` : ''}
+      ${(sc.improvements || []).length ? `<span class="eyebrow" style="margin-top:6px">Work on next</span>${sc.improvements.map(t => li(esc(t))).join('')}` : ''}</div>` : ''}
+    </div>
+    <div class="tip">Written by AI after the call (Claude Haiku), from the full recording when there is one. Your own score always counts over it.</div></div>`;
+}
+
+// Notes that come with the follow-up email (never sent to the customer): what it answers, the customer's three
+// questions, concerns to have ready with a guiding question each, and what to check before sending.
+function emailNotesHTML(n) {
+  if (!n) return '';
+  const li = (t) => `<div class="ins-item"><span>${t}</span></div>`;
+  const tq = n.three_questions || {};
+  const q3 = [['Right company', tq.right_company], ['Right solution', tq.right_solution], ['Fair price', tq.fair_price]].filter(x => x[1]);
+  return `<div style="display:grid;gap:4px;margin-top:8px">
+    ${(n.check_before_sending || []).length ? `<div class="cue warn"><b>Check before sending:</b> ${n.check_before_sending.map(esc).join(' · ')}</div>` : ''}
+    ${(n.built_on || []).length ? `<span class="eyebrow">What the email answers</span>${n.built_on.map(b => li(`<b>${esc(b.customer_need)}</b>: ${esc(b.our_answer)}`)).join('')}` : ''}
+    ${q3.length ? `<span class="eyebrow" style="margin-top:6px">The customer's three questions</span>${q3.map(x => li(`<b>${x[0]}:</b> ${esc(x[1])}`)).join('')}` : ''}
+    ${(n.back_pocket || []).length ? `<span class="eyebrow" style="margin-top:6px">Concerns to have ready</span>${n.back_pocket.map(b => li(`<b>${esc(b.concern)}</b> · ask: <i>${esc(b.guiding_question)}</i> · ${esc(b.answer)}`)).join('')}` : ''}</div>`;
+}
+
+/* ---------- AI guiding principles (Settings, Part 21) ----------
+   The company's values and how it leads customers to a decision. Every AI (summary and follow-up, follow-up
+   email, call review, coach drafts) builds on them without reciting them. Empty = the built-in default. The
+   ethics rules (no false urgency, no scare talk, no fake social proof) always apply and are not edited here. */
+const PRIN = { text: null, def: '', facts: '', avoid: [], busy: false, msg: '', fmsg: '', open: false };
+async function loadPrinciples() {
+  const db = Backend.db();
+  const [t, d] = await Promise.all([db.from('tenants').select('ai_principles, ai_company_facts, ai_avoid_phrases').maybeSingle(), db.functions.invoke('followup', { body: { action: 'principles' } })]);
+  PRIN.text = (t.data && t.data.ai_principles) || '';
+  PRIN.facts = (t.data && t.data.ai_company_facts) || '';
+  PRIN.avoid = (t.data && t.data.ai_avoid_phrases) || [];
+  PRIN.def = (d.data && d.data.default) || '';
+  PRIN.msg = t.error ? t.error.message : '';
+}
+function principlesHTML() {
+  if (!signedIn()) return '';
+  if (PRIN.text === null) { PRIN.text = ''; loadPrinciples().then(() => { if (V.view === 'settings') renderSettings() }) }
+  const can = ['manager', 'admin'].includes((Backend.me() || {}).role);
+  const own = !!PRIN.text;
+  return `<div class="card" id="prinCard" style="display:grid;gap:10px;grid-column:1/-1"><h3>AI guiding principles <span class="pill ${own ? 'pass' : 'plain'}">${own ? 'Your own' : 'Built-in'}</span></h3>
+    <div class="tip">The foundation for everything the AI writes for your company: the follow-up text and email, the call review and coaching, and the coach's draft answers. The AI builds on these without reciting them to customers. Write your values, the questions your customers ask themselves, how you want your people to lead customers to a decision, and your own proof points (years in business, licenses, certifications). Leave it empty to use the built-in principles, which name no company. The ethics rules (no false urgency, no scare talk, no fake reviews or claims) always apply.</div>
+    ${PRIN.open || own ? `<textarea class="input" id="prinText" rows="14" ${can ? '' : 'disabled'} style="font-size:14px">${esc(PRIN.text || PRIN.def)}</textarea>
+    <div class="tip">${(PRIN.text || PRIN.def).length.toLocaleString()} of 12,000 characters.</div>` : `<div><button class="btn" data-act="prinopen">Show the principles</button></div>`}
+    ${PRIN.msg ? `<div class="tip">${esc(PRIN.msg)}</div>` : ''}
+    ${can && (PRIN.open || own) ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="prinsave" ${PRIN.busy ? 'disabled' : ''}>Save principles</button>${own ? `<button class="btn" data-act="prinreset" ${PRIN.busy ? 'disabled' : ''}>Go back to the built-in principles</button>` : ''}</div>` : !can ? '<div class="tip">Your manager or admin sets these.</div>' : ''}
+    <h3 style="margin-top:8px" id="factsHead">Approved facts about your company</h3>
+    <div class="tip">The only things the AI may say about your company to a customer: years in business, reviews, partners, licenses, certifications, guarantees and offers. Paste only facts approved for customers. Leave out internal rules such as discount limits, pay or sales numbers. If this is empty, the AI makes no claims about your company.</div>
+    <textarea class="input" id="factsText" rows="8" maxlength="8000" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: Locally owned since [year]&#10;Licensed for heating and cooling, plumbing and electrical (license numbers)&#10;[number] five-star reviews on [review site]&#10;[warranty or guarantee, exactly as written in your terms]">${esc(PRIN.facts)}</textarea>
+    <h3 style="margin-top:8px">Phrases we never use</h3>
+    <div class="tip">One per line, up to 50, each up to 120 characters. The AI never writes these, and the follow-up email check flags them.</div>
+    <textarea class="input" id="avoidText" rows="4" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: What can we do to earn your business?&#10;This price is only good today&#10;We'll beat anyone's price">${esc((PRIN.avoid || []).join('\n'))}</textarea>
+    ${PRIN.fmsg ? `<div class="tip" id="factsMsg">${esc(PRIN.fmsg)}</div>` : ''}
+    ${can ? `<div><button class="btn primary" data-act="factsave" ${PRIN.busy ? 'disabled' : ''}>Save facts and phrases</button></div>` : ''}</div>`;
+}
+async function savePrinciples(text) {
+  PRIN.busy = true; renderSettings();
+  const { data, error } = await Backend.db().rpc('set_ai_principles', { p_text: text });
+  PRIN.busy = false;
+  if (error) PRIN.msg = error.message; else { PRIN.text = data || ''; PRIN.msg = data ? 'Saved. The AI uses them from the next call.' : 'Back to the built-in principles.'; PRIN.open = !data ? false : PRIN.open }
+  renderSettings();
+}
+Object.assign(ACT, {
+  prinopen: () => { PRIN.open = true; renderSettings() },
+  // saving the built-in text unchanged keeps the company on the built-in (so later improvements reach it)
+  prinsave: () => { const t = ($('#prinText').value || '').trim(); savePrinciples(t === PRIN.def.trim() ? '' : t) },
+  prinreset: () => savePrinciples(''),
+  factsave: async () => {
+    const facts = ($('#factsText').value || '').trim(), avoid = ($('#avoidText').value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    PRIN.busy = true; renderSettings();
+    let data = null, error = null;
+    try { ({ data, error } = await Backend.db().rpc('set_ai_company', { p_facts: facts, p_avoid: avoid })) } catch (e) { error = e }
+    PRIN.busy = false;
+    if (error) PRIN.fmsg = error.message || String(error); else { PRIN.facts = (data && data.facts) || ''; PRIN.avoid = (data && data.avoid) || []; PRIN.fmsg = 'Saved. The AI uses them from the next call.' }
+    renderSettings();
+  },
 });

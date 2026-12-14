@@ -21,8 +21,8 @@ window.supabase = { createClient: () => {
   const q = (table) => {
     let filt = null;
     const o = { select() { return o }, eq(k, v) { filt = [k, v]; return o }, in() { return o }, order() { return o }, limit() { return o },
-      maybeSingle: async () => ({ data: (data[table] || [])[0] || null }),
-      then(res) { let rows = data[table] || []; if (filt && table === 'interaction_list') rows = rows.filter(r => r[filt[0]] === filt[1]); res({ data: rows, error: null }) },
+      maybeSingle: async () => ({ data: (((window.__rows && window.__rows[table]) || data[table]) || [])[0] || null }),
+      then(res) { let rows = (window.__rows && window.__rows[table]) || data[table] || []; if (filt && table === 'interaction_list') rows = rows.filter(r => r[filt[0]] === filt[1]); res({ data: rows, error: null }) },
       insert: async (row) => { window.__sb.writes.push({ table, op: 'insert', row }); if (table === 'members') data.members.push(Object.assign({ id: 'new' + data.members.length, active: true }, row)); return { error: null } },
       upsert: async (row) => { window.__sb.writes.push({ table, op: 'upsert', row }); return { error: null } },
       update: (row) => ({ eq: async (k, v) => { window.__sb.writes.push({ table, op: 'update', row, k, v }); const m = (data[table] || []).find(x => x[k] === v); if (m) Object.assign(m, row); return { error: null } } }) };
@@ -36,6 +36,6 @@ window.supabase = { createClient: () => {
     rpc: async (fn, args) => { window.__sb.calls.push([fn, args]); if (window.__rpc && window.__rpc[fn]) return window.__rpc[fn](args); if (fn === 'my_member') return { data: session ? me : null }; if (fn === 'interaction_bundle') return { data: bundle }; return { data: null } },
     from: q,
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'data:audio/aac;base64,' } }) }) },
-    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); return { data: {}, error: null } } },
+    functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); if (window.__fn && window.__fn[name]) return window.__fn[name](body); return { data: {}, error: null } } },
   };
 } };

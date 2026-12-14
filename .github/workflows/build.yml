@@ -44,6 +44,21 @@ jobs:
           grep -q "ALL VOCABULARY TESTS PASSED" vocabulary.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/rescore_test.sql | tee rescore.out
           grep -q "ALL RESCORE TESTS PASSED" rescore.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/followup_test.sql | tee followup.out
+          grep -q "ALL FOLLOWUP TESTS PASSED" followup.out
+          grep -q "ALL OUTSIDE AI TESTS PASSED" followup.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/ai_principles_test.sql | tee ai_principles.out
+          grep -q "ALL AI PRINCIPLES TESTS PASSED" ai_principles.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/review_queue_test.sql | tee review_queue.out
+          grep -q "ALL REVIEW QUEUE TESTS PASSED" review_queue.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/my_calls_test.sql | tee my_calls.out
+          grep -q "ALL MY CALLS TESTS PASSED" my_calls.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/scoreboard_test.sql | tee scoreboard.out
+          grep -q "ALL SCOREBOARD TESTS PASSED" scoreboard.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/copilot_test.sql | tee copilot.out
+          grep -q "ALL COPILOT TESTS PASSED" copilot.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
+          grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
@@ -57,6 +72,21 @@ jobs:
         working-directory: backend/supabase/functions/rescore
         run: |
           deno test score_test.ts
+          deno check index.ts
+      - name: Post-call summary function tests and type check
+        working-directory: backend/supabase/functions/followup
+        run: |
+          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts
+          deno check index.ts
+      - name: Coach draft function tests and type check
+        working-directory: backend/supabase/functions/copilot
+        run: |
+          deno test --allow-env draft_test.ts
+          deno check index.ts
+      - name: Daily review email function tests and type check
+        working-directory: backend/supabase/functions/digest
+        run: |
+          deno test digest_test.ts
           deno check index.ts
       - name: Health report function tests and type check
         working-directory: backend/supabase/functions/health

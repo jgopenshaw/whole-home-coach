@@ -168,3 +168,25 @@ Deno.test("no process and no transcript: no crash, nothing invented", () => {
   eq(out.scores, [], "no scores without a process or speakers");
   eq(out.priorities, [], "no priorities");
 });
+
+// Upgrade 14: the server runs the same new trigger kind and the same ethics scoring as the phone.
+import { evalTriggers, salesScore } from "./rules.gen.ts";
+Deno.test("monologue trigger: fires on a long rep stretch, quiet when the homeowner answers in between", () => {
+  const proc = { steps: [{ id: "o", title: "Options", fields: [], triggers: [{ id: "t_m", kind: "monologue", scope: "step", minWords: 40, unlessDone: [], on: true }] }] };
+  const words = (n: number) => Array(n).fill("option").join(" ");
+  const long = [{ sp: "R", text: words(25), si: "o", at: "10:00" }, { sp: "R", text: words(20), si: "o", at: "10:20" }];
+  eq(evalTriggers(proc, { tx: long, data: {}, screen: "step", idx: 0, order: ["o"] }).map((f: { key: string }) => f.key), ["t_m"], "long stretch fires");
+  const broken = [long[0], { sp: "H", text: "Which one is quieter?", si: "o", at: "10:10" }, long[1]];
+  eq(evalTriggers(proc, { tx: broken, data: {}, screen: "step", idx: 0, order: ["o"] }).length, 0, "a homeowner reply resets it");
+});
+Deno.test("sales scorecard: pressure or scare lines cost 4 each on Stayed calm (8 at most); labeling gives 4 on Isolated", () => {
+  const calm = (fired: { tid: string }[], data: Record<string, string> = { k_listen: "done" }) => salesScore({ tx: [], data }, fired, null).cats.flatMap((c: { items: { id: string; pts: number }[] }) => c.items);
+  const pt = (items: { id: string; pts: number }[], id: string) => items.find((i) => i.id === id)!.pts;
+  eq(pt(calm([]), "calm"), 10, "no guard lines");
+  eq(pt(calm([{ tid: "t_psy_pressure" }]), "calm"), 6, "one pressure line");
+  eq(pt(calm([{ tid: "t_psy_pressure" }, { tid: "t_psy_scare" }, { tid: "t_psy_pressure" }]), "calm"), 2, "capped at 8");
+  const obj = [{ tid: "t_obj_price" }];
+  eq(pt(calm(obj, {}), "isolate"), 2, "objection heard, not isolated, not labeled");
+  eq(pt(calm(obj, { k_label: "done" }), "isolate"), 4, "labeled but not isolated");
+  eq(pt(calm(obj, { k_label: "done", k_isolate: "done" }), "isolate"), 10, "isolated");
+});

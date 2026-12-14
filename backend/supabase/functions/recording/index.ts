@@ -29,6 +29,9 @@
 // (tenants.settings.vocabulary, leader console > Settings), the process's price book, and built-in terms for the
 // visit's trades (vocab.ts). No extra cost. The count sent is logged on the model run.
 //
+// Post-call summary: once the full transcript is saved, the "followup" function writes the summary and the
+// follow-up draft (needs ANTHROPIC_API_KEY).
+//
 // ANTHROPIC_API_KEY (optional): after the full transcript, an AI pass marks lines that are not
 // part of the tech-customer conversation (TV, radio, other rooms). AI_CLEANUP_MODEL overrides the model.
 //
@@ -38,7 +41,7 @@
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { base64ToBytes, buildSegments, byteaToBytes, bytesToBytea, classifySpeakers, concatChunks, levelTimeline, pickEmployeeSpeaker, sha256Hex, sweepPlan, type SweepRow } from "./lib.ts";
-import { aiCleanup, CLEANUP_MODEL } from "./ai_cleanup.ts";
+import { aiCleanup, cleanupCost, CLEANUP_MODEL } from "./ai_cleanup.ts";
 import { addKeyterms, buildKeyterms, tradesFor } from "./vocab.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -157,9 +160,21 @@ async function chunk(req: Request, url: URL) {
     p_start_ms: startMs, p_duration_ms: durMs, p_levels: lv && lv.length ? bytesToBytea(lv) : null,
   });
   if (error) return json({ error: error.message }, 500);
-  if (LIVE && DG_KEY && rec.codec === "aac_adts") bg(liveTranscribe(rec, seq, startMs, bytes));
+  if (LIVE && DG_KEY && rec.codec === "aac_adts" && await outsideAI(rec.tenant_id)) bg(liveTranscribe(rec, seq, startMs, bytes));
   if (after?.chunks_expected != null && after.chunks_received >= after.chunks_expected) bg(finalize(rec.id));
   return json({ ok: true, seq, received: after?.chunks_received });
+}
+
+// ---------- outside AI providers (tenants.outside_ai, Part 20) ----------
+// false = this company's audio and transcripts never go to Deepgram or Claude. Unreadable = treated as false.
+const OUTSIDE: Map<string, { ok: boolean; at: number }> = new Map();
+async function outsideAI(tenant: string): Promise<boolean> {
+  const c = OUTSIDE.get(tenant);
+  if (c && Date.now() - c.at < 5 * 60e3) return c.ok;
+  const { data, error } = await admin.from("tenants").select("outside_ai").eq("id", tenant).maybeSingle();
+  const ok = !error && !!data && data.outside_ai !== false;
+  OUTSIDE.set(tenant, { ok, at: Date.now() });
+  return ok;
 }
 
 // ---------- finish ----------
@@ -213,6 +228,7 @@ async function finalize(rid: string, force = false) {
     if (up.error) throw new Error("storage: " + up.error.message);
     await admin.from("recordings").update({ full_path: fullPath, status: "uploaded" }).eq("id", rid);
     if (!DG_KEY) return;   // stored, no transcription engine configured
+    if (!(await outsideAI(rec.tenant_id))) return;   // stored; this company does not allow outside AI providers (tenants.outside_ai)
 
     await admin.from("recordings").update({ status: "processing" }).eq("id", rid);
     const t0 = Date.now();
@@ -236,7 +252,7 @@ async function finalize(rid: string, force = false) {
         await admin.from("model_runs").insert({
           tenant_id: rec.tenant_id, interaction_id: rec.interaction_id, task: "transcript_cleanup", model: r.model,
           input_ref: { recording_id: rid, lines: lines.length }, output: { off_topic_lines: [...r.drop] },
-          latency_ms: Date.now() - t1, cost_usd: +((r.inputTokens * 4 + r.outputTokens * 20) / 1e6).toFixed(5),
+          latency_ms: Date.now() - t1, cost_usd: cleanupCost(r.model, r.inputTokens, r.outputTokens),
         });
       } catch (e) { console.error("ai cleanup", rid, CLEANUP_MODEL, e); }   // the transcript is still saved without it
     }
@@ -267,6 +283,10 @@ async function finalize(rid: string, force = false) {
       tenant_id: rec.tenant_id, type: "transcript.final_ready", entity: "recordings", entity_id: rid, interaction_id: rec.interaction_id,
       payload: { segments: segs.length, duration_ms: Math.round(secs * 1000) },
     });
+    // post-call summary and follow-up draft from the full transcript (function "followup"; it writes the
+    // summary again if one was already written from the phone's live text). Off without the Claude key.
+    if (AI_KEY && await outsideAI(rec.tenant_id)) bg(fetch(URL_ + "/functions/v1/followup", { method: "POST", headers: { Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "summarize", interaction_id: rec.interaction_id }) }).then((r) => r.text()).catch((e) => console.error("followup", rid, e)));
   } catch (e) {
     console.error("finalize", rid, e);
     await admin.from("recordings").update({ status: "failed", error: String((e as Error)?.message || e) }).eq("id", rid);

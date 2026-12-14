@@ -1,0 +1,34 @@
+# Every morning at 6 AM Arizona (13:00 UTC): each pod leader's review email (functions/digest): yesterday's
+# 3 calls to review (safety flag, lowest score, most required items missed), the call to praise, and the pod's
+# checklist completion. Emails need the Supabase secrets RESEND_API_KEY and DIGEST_EMAIL_FROM (deploy-backend sets
+# them from repository secrets); without them the run prints what it would send. CONSOLE_URL makes each call a link.
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; does nothing until they are set.
+# Run it by hand (Actions > daily-digest > Run workflow) with a day, or as a dry run that sends nothing.
+name: daily-digest
+on:
+  schedule: [{ cron: "0 13 * * *" }]
+  workflow_dispatch:
+    inputs:
+      day: { description: "Day to send (YYYY-MM-DD); empty = yesterday", required: false, default: "" }
+      dry: { description: "Dry run: show the emails, send nothing", type: boolean, default: false }
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Daily review email for pod leaders
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DAY: ${{ github.event.inputs.day }}
+          DRY: ${{ github.event.inputs.dry }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::secrets not set; skipping"; exit 0; fi
+          body=$(python3 -c "import json,os,re; d=os.environ.get('DAY',''); print(json.dumps({'day': d if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else None, 'dry': os.environ.get('DRY') == 'true'}))")
+          out=$(curl -sS --max-time 120 -X POST "$URL/functions/v1/digest" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$body")
+          echo "$out" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          if d.get('email')=='not set up': print('::notice::Email is not set up (RESEND_API_KEY, DIGEST_EMAIL_FROM): nothing was sent, here is what would have gone out.')
+          [print(e) for e in d.get('emails', [d])]
+          sys.exit(0 if d.get('ok') else 1)"

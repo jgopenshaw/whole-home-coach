@@ -37,6 +37,89 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Approved facts and the don't-say list (new in 0.24.0)
+
+- **Settings > Approved facts about your company** (up to 8,000 characters): the only claims any AI may make about the company. Empty means no company claims at all.
+- **Settings > Phrases we never use** (up to 50, each up to 120 characters, repeats dropped ignoring case): every AI avoids them. The follow-up email is also scanned (whole words, ignoring case, punctuation and curly apostrophes), and each hit goes first in "Check before sending".
+- **Ethics** now also say: company claims only from the approved facts, and never reveal internal information. The call review flags both as risks. The built-in principles add "how we lead a visit".
+- Managers and admins only, own company, every change logged, never in the learning store. See docs/AI_GUIDING_PRINCIPLES.md.
+
+## Guiding principles and the follow-up email (new in 0.23.0)
+
+- **Guiding principles for every AI that writes or judges** (summary, follow-up email, call review, coach drafts; not the clean-up). Three blocks:
+  - the company's own text: Settings > AI guiding principles, at most 12,000 characters, managers and admins; blank = a built-in default that names no company
+  - a fixed communication method
+  - fixed ethics rules
+
+  See docs/AI_GUIDING_PRINCIPLES.md. Saving the built-in text unchanged keeps the company on the built-in.
+- **Follow-up email:** after the summary and the review, Sonnet writes an email built on what mattered most to the customer: subject under 60 characters, plain text, 120 to 250 words, no exclamation marks. It comes with notes for the tech: what it answers, the customer's three questions, concerns to have ready (with a guiding question each), and what to check before sending. A follow-up already sent is never rewritten; if the call fails, the summary's shorter email stays. It has its own card on the phone, and the console shows it with the notes.
+
+## Post-call review, model choices and the outside-AI switch (new in 0.22.0)
+
+- **Post-call review on Claude Haiku:** one call per finished visit, run at the same times as the summary. It finds the customer's priorities, objections, buying signals, follow-ups, risks, a marketing profile without names, and steps not covered. On sales calls it also gives the 100-point scorecard per line, with a reason and a quote. The scorecard is totaled only when every line is scored, with tiers at 85 and 70. It is shown in the console's **Call review** card. Each run replaces only earlier AI rows.
+- **Models:** Sonnet writes the summary, the follow-up and the coach drafts. Haiku does the transcript clean-up (was Opus) and the review. See backend/README.md to change them.
+- **Outside AI off per company:** `tenants.outside_ai = false` stops the summary, the review, coach drafts and server transcription for that company. Audio is still stored. Set it with one line of SQL (backend/README.md).
+
+## Coach drafts with leader approval (new in 0.21.0)
+
+- **When a tech is waiting on the leader,** the live monitor shows a **Coach draft** under "waiting on your answer". It is written from the step's goal, items and talking points, the price book (only once it is marked as real; otherwise "Quote on site"), the last lines heard in the home, and this leader's own past replies.
+- **The leader decides:** **Send** it, edit it first, type their own reply (recorded as replaced), or **Dismiss** it. Every outcome is saved, and the next drafts follow the leader's edits and typed replies. It copies their writing style only, never a voice.
+- **Never drafted:** safety questions (the same words the phones flag).
+- **Flagged "Check before sending":** discounts, prices outside the price book and promises.
+- **A stats line** shows the last 30 days: drafts, sent as written, edited, not used.
+- **Privacy:** saved in `copilot_drafts`, readable by that leader plus managers and admins, never in the learning store. Hidden without `ANTHROPIC_API_KEY`.
+
+## Pilot scoreboard (new in 0.20.0)
+
+- **A Scoreboard tab in the console:** week by week, Monday to Sunday in the company's time zone, for technician and sales visits:
+  - **Close rate on opportunity calls.** An opportunity call is a sales consultation, or a technician visit where a replacement is a real option: heating and cooling or the water heater 10+ years old, the electrical panel 25+, or a replacement option shown.
+  - **Average ticket.**
+  - **Checklist completion.**
+  - **Calls coached:** a live message or guide-back, a leader score, or a leader note.
+- **Pilot to date** sits on top of the weekly rows, each set next to the baseline.
+- **No assumed baseline:** every tile says "Baseline: not entered yet" until a manager or admin enters the company's own pre-pilot numbers and the pilot start date (**Enter baseline**). Blanks stay blank.
+- **Who sees what:** pod leaders see their own pod; managers, admins and analysts see the company or any pod.
+
+## My calls and 7-day commitments (new in 0.19.0)
+
+- **A My calls tab on the phone.** It says "[Leader] sees the same scores and notes you see here." It shows this week's commitment and the week's totals (visits, average score, required items done). Below that are the last 30 days of visits, each with the score, the summary headline, one thing done well, one thing to work on, the leader's notes, "Reviewed", and whether the follow-up went out. Tap a visit for its summary and follow-up; an unsent follow-up can still be sent from there. Demo mode shows 3 sample visits, each marked "Sample".
+- **Commitments.** A leader sets the week's commitment (with an optional focus area) on the console's visit page. A commitment sent over the live link from a 1-on-1 shows too; the newer one wins.
+- **Who sees what:** the tech reads only their own. A pod leader writes for their own pod; managers and admins for anyone in the company. Never across companies.
+
+## Review queue and the 6 AM email (new in 0.18.0)
+
+- **Every morning at 6 AM Arizona** each pod leader gets one email covering yesterday, in the company's time zone (`tenants.settings.timezone`, default America/Phoenix). It lists up to 3 calls to review, each call once: a safety flag first, then the lowest score, then the most required items missed. Spare places go to other calls under 85 or with misses. Then the call to praise and the pod's checklist completion, per person. No customer names. No email on a day with no finished visits.
+- **The same queue** sits at the top of the console's Visits page, with **Last day / Last 7 days** and a "Reviewed" marker (a leader scored the call or wrote a note). Each card and each email link opens the call (`#visit/<id>`).
+- **The score used** is the best one: the leader's, then the full recording's, then AI, then the phone's.
+- **The phone** now saves the required-items count for every track, technicians included.
+- **Email setup:** repository secrets `RESEND_API_KEY` and `DIGEST_EMAIL_FROM` (or the health email's `HEALTH_EMAIL_FROM`). `CONSOLE_URL` turns each call into a link. Without the email secrets the workflow prints what it would have sent. Run it by hand from Actions > daily-digest, for a chosen day or as a dry run.
+
+## Post-call summary and follow-up (new in 0.17.0)
+
+- **After every real visit** Claude (Sonnet 5.5, low effort, a strict answer format) writes a summary from the transcript and the visit record: a headline; what the customer cared about, with a quote; findings, safety first, then now, soon and watch; the options with each price as it was presented and the one chosen; the decision and next step; and safety flags. It also writes a follow-up text (under 320 characters) and a short email, using first names and facts only, and never mentioning the recording or coaching.
+- **When it runs:** after the full transcript is ready, when the visit is finished, and in the 10-minute sweep (which gives up on a visit after 3 failed tries). A summary written from the phone's live text is written again when the full recording arrives. A follow-up already sent stays as it was sent.
+- **Phone:** the wrap-up shows "On the way" and checks every 15 seconds. Then it shows the summary and an editable draft with **Text it**, **Email it** and **Copy**. The tech's own messages or mail app opens. The app records how it went out, and the words as sent if they were changed. Demo mode shows a sample marked "Sample".
+- **Console:** a "Summary and follow-up" card on each visit, with **Write it again**.
+- **Privacy:** saved in `insights` and never in the AI learning store (a test checks this). Only the server writes AI rows: the tech can't edit or forge the summary. Who can mark the follow-up sent: the tech or their leader.
+- **Off without `ANTHROPIC_API_KEY`:** the function answers "off", and the phone hides the card.
+
+## Ethical sales psychology (new in 0.16.0)
+
+- **Optional checklist items** in all four built-in processes (technician, sales, CSR, outbound), each with a "Psychology:" tip: ask permission and say "no" is fine; an implication question; the #1 priority in their words; good news first; a recap; the honest cost of waiting (once); label the concern; the right-to-cancel notice; a calm close; and on systems 10+ years old, the repair-vs-replace math. They are never required, and no existing step or item was reworded.
+- **Live prompts:** the homeowner says they are worried (label it); leans toward waiting (cost of waiting, once); the rep talks through the options without a pause (new trigger kind "Rep talks without a pause"); a replacement pitch in the first 10 minutes.
+- **Ethics guards:** pressure lines, scare talk and vague social proof get a prompt. On the sales scorecard each pressure or scare line costs 4 points on "Stayed calm" (8 at most). Labeling the concern earns 4 instead of 2 on "Isolated" when the objection was not fully isolated.
+- **One place for the words:** every word list is in `js/psychology.js` (shared, loaded before the processes are seeded).
+- **Picking it up:** the built-in templates are now version 2. In the builder, a saved built-in shows "A newer built-in version is available"; press **Restore built-in version** and publish.
+- Have counsel confirm the right-to-cancel wording for each state you work in.
+
+## Price book, job notes, checks before publishing, real coaching (new in 0.15.0)
+
+- **Price book.** In the console builder, the options step has a Price book card: the three option names, the membership plan, the add-on, the replacement option (from age, what it includes, total, monthly, months, APR) and every check's repair price in one list. A check can be marked "Quote on site" (the built-in CO check is). The price book is published with the process.
+- **No made-up prices on a real account.** Until a manager ticks "These are our real prices", a signed-in phone shows "Quote on site" on every option. Demo mode keeps its sample prices.
+- **Job notes instead of a pretend sync.** A signed-in visit never says it synced to a field service system. The wrap-up shows job notes (equipment, concern and priorities, every test result with readings, recommendations, options and the chosen one, outcome, follow-up). "Finish visit and copy notes" saves the visit, copies the notes and records it as `copied`. Demo keeps its simulated sync.
+- **Checks before publishing.** Problems block publishing (an unnamed step or item, a pick list with fewer than two choices, a low limit above the high limit, a step tied to system types that do not exist, two items with the same id). Warnings can be published anyway (a step with nothing to fill in, a trigger with no words or no prompt, an unpriced check, a price book not marked real). Each line has "Show me". The built-in templates are clean apart from the price book warning on the technician template until real prices are set.
+- **Coaching from the real visit.** After a real visit the Coaching page gives three tips from the three weakest score lines. The role-play opens with the customer's own objection at its time, uses their top priority and the price book's option and plan names, and covers price, "think about it", spouse, other quotes and timing. Demo keeps its scripted story.
+
 ## Every visit scored again from the full recording (new in 0.14.0)
 
 Before, call scores and "what matters most to the customer" were worked out only on the phone, from live text that stops when the screen goes off. The full transcript that arrives later was never scored, and the technician score's categories were fixed example numbers even on real visits.

@@ -15,7 +15,7 @@ const SOURCES = [
   ['field-app/js/scoring.js', 'scoring'],         // topics, customer priorities, talk time, step timing, technician score
 ];
 const EXPORTS = ['REP_SP', 'HO_SP', 'isDoneVal', 'evalTriggers', 'SCORECARD', 'SC_TIERS', 'scTier', 'salesScore', 'compliance',
-  'SCORE_TOPICS', 'SCORE_TIERS', 'scoreTier', 'tagTopics', 'fmtAt', 'convLines', 'prioritiesFrom', 'talkTime', 'stepAt', 'techVisitScore'];
+  'SCORE_TOPICS', 'SCORE_TIERS', 'scoreTier', 'tagTopics', 'fmtAt', 'convLines', 'prioritiesFrom', 'talkTime', 'stepAt', 'techVisitScore', 'findObjections'];
 const OUT = 'backend/supabase/functions/rescore/rules.gen.ts';
 
 function region(file, name) {

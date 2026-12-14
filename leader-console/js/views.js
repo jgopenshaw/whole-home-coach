@@ -38,6 +38,7 @@ function templatesHTML(){
       <button class="btn small" data-act="tdup">Save a copy as a new template</button>
       ${B.builtin?`<button class="btn small ghost" data-act="reset">Restore built-in version</button>`:''}
       <button class="btn small ghost danger" data-act="tdel" ${LIB.active[B.track]===B.id?'disabled title="Switch the phones to another template first"':''}>Delete template</button></div>
+    ${B.builtin&&(B.rev||1)<(seedFor(B.track).rev||1)?`<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>`:''}
   </div>`;
 }
 function renderBuilder(){
@@ -58,6 +59,7 @@ function renderBuilder(){
     <div class="rail-foot"><button class="btn small" data-act="addstep">+ Add step</button>${window.HH?HH.libraryHTML(B.steps):''}</div>
    </aside>
    <section class="editor">
+    ${pubChecksHTML()}
     <div class="card" style="display:grid;gap:14px">
       <div class="edhead"><div><span class="eyebrow">Step ${B.steps.indexOf(s)+1} of ${B.steps.length}</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -84,6 +86,7 @@ function renderBuilder(){
       ${s.special&&s.special!=='hh'?`<div class="banner ai">${s.special==='proposal'?'The app builds three options on this step from every failed check, using each item\'s "if failed, recommend" line and price.':'The app shows every failed check with its photo and reading on this step, ordered safety first.'}</div>`:''}
     </div>
     ${s.special==='hh'&&window.HH?HH.builderHTML(s):''}
+    ${s.special==='proposal'?pricebookHTML(B):''}
     <div class="card" style="display:${s.special==='hh'?'none':'grid'};gap:12px">
       <div class="edhead"><div><h3>${sales?who.charAt(0).toUpperCase()+who.slice(1)+' checklist and info to capture':'Info to capture'}</h3><div class="tip">Each item becomes a ${sales?'checklist tick or question':'question'} in the app and a value sent to ServiceTitan. Required items that are left open raise a missed-step alert.</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${(sales?['task','pick','text','longtext','photo']:['check','reading','task','pick','text','photo']).map(t=>`<button class="btn small" data-act="addfield" data-t="${t}">+ ${TYPES[t]}</button>`).join('')}</div></div>
@@ -115,6 +118,7 @@ function trigRow(s,t,i){
         <label class="lbl"><span>Fires when</span>${sel('kind',TRIG_KINDS,t.kind)}</label>
         ${t.kind==='phrase'?`<label class="lbl"><span>Said by</span>${sel('who',TRIG_WHO,t.who)}</label><label class="lbl"><span>Listen</span>${sel('scope',TRIG_SCOPES,t.scope)}</label>`:''}
         ${t.kind==='talk'?`<label class="lbl"><span>Rep talks more than (%)</span><input class="input mono" id="tgth-${t.id}" data-tb="threshold" data-tid="${t.id}" value="${t.threshold??50}" inputmode="decimal"></label><label class="lbl"><span>After at least (words)</span><input class="input mono" id="tgmw-${t.id}" data-tb="minWords" data-tid="${t.id}" value="${t.minWords??60}" inputmode="decimal"></label>`:''}
+        ${t.kind==='monologue'?`<label class="lbl"><span>Rep talks without a reply for at least (words)</span><input class="input mono" id="tgmw-${t.id}" data-tb="minWords" data-tid="${t.id}" value="${t.minWords??120}" inputmode="decimal"></label>`:''}
       </div>
       ${t.kind==='phrase'?`<label class="lbl"><span>Any of these words or phrases (comma separated)</span><input class="input" id="tgph-${t.id}" data-tb="phrases" data-tid="${t.id}" value="${csv(t.phrases)}"></label>
       <div class="grid2"><label class="lbl"><span>And also one of these in the same sentence (optional)</span><input class="input" id="tgal-${t.id}" data-tb="also" data-tid="${t.id}" value="${csv(t.also)}"></label>
@@ -204,7 +208,6 @@ Object.assign(ACT,{
   opentrig:a=>{V.topen=V.topen===a.dataset.tid?null:a.dataset.tid;renderBuilder()},
   reset:()=>{if(!B.builtin)return;const fresh=seedFor(B.track);const keep={id:B.id,publishedAt:B.publishedAt,version:Math.max(B.version,fresh.version)};
     Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,fresh,keep);B.editedAt=Date.now();libSave();V.sel=B.steps[0].id;V.open=null;V.topen=null;if(B===P&&F.screen!=='step')F=freshVisit();renderBuilder();toast(`Restored the built-in "${B.name}". Publish to send it to phones.`)},
-  publish:()=>{B.version++;bsave();useTemplate(B,'Published')},
   exportproc:()=>{Services.download((B.name||'process').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json',JSON.stringify(B,null,2))},
 });
 /* =========================================================
@@ -263,6 +266,7 @@ function remoteDetailHTML(c){
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${recPill(c.rec,true)}<span class="pill ${c.lost?'warn':'pass'}">${c.lost?'Signal lost':'Live from phone'}</span>${waitingFor(c.techId).length?`<span class="pill warn" title="Weak signal at the home. Whole-Home Coach keeps resending until the phone confirms.">${waitingFor(c.techId).length} message${waitingFor(c.techId).length>1?'s':''} waiting to reach the phone</span>`:''}${c.rec==='on'?`<span class="pill plain">${s.engine==='apple'?'Phone dictation':'On-phone speech'}</span>`:c.rec==='starting'&&s.micState?`<span class="pill plain">${esc(s.micState)}</span>`:''}</div></div>
     ${s.waiting?`<div class="banner fail" style="margin-top:10px;display:grid;gap:8px"><span><b>${esc(first)} is waiting on your answer.</b>${lastQ?` "${esc(lastQ.text)}"`:''}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-act="rapprove" data-t="${c.techId}" data-d="0.10">Approve 10% sign-today</button><button class="btn small" data-act="rquick" data-t="${c.techId}" data-m="No discount on this one. Hold the price and lead with the value of option 2.">Decline</button><span class="tip">Or type a reply below.</span></div></div>`:''}
+    ${s.waiting&&typeof copilotHTML==='function'?copilotHTML(c,lastQ):''}
     ${s.safety?`<div class="banner fail" style="margin-top:10px"><b>Safety flag.</b>&nbsp;Call ${esc(first)}.</div>`:''}
   </div>`;
   if(!c.started)return head+`<div class="card"><h3>${esc(first)} has opened the ${esc(c.home)} visit</h3><p class="muted" style="margin:0">The transcript appears here as soon as the visit starts.</p></div>`;
@@ -421,3 +425,90 @@ function renderInsights(){
     <div class="ins-item"><span>Call summary and top-3 priorities on the job</span>${src('Job notes')}</div></div></div>
   </div>`;
 }
+
+/* ---------- Price book (process builder, on the options step) ----------
+   Option names, the membership plan, an add-on, the replacement option, and every check's repair price in one
+   list. Published with the process: phones use it at their next visit. Signed-in phones show "Quote on site" for
+   every price until "These are our real prices" is ticked. */
+function pbEnsure(t){t.pricebook=pbOf(t);return t.pricebook}
+function pricebookHTML(t){
+  const pb=pbEnsure(t);
+  const checks=t.steps.flatMap(s=>(s.fields||[]).filter(f=>f.type==='check').map(f=>({s,f})));
+  const inp=(path,label,val,type,extra)=>`<label class="lbl"><span>${label}</span><input class="input" ${type==='number'?'type="number" inputmode="decimal" step="any"':''} data-pb="${path}" value="${esc(val==null?'':val)}" ${extra||''}></label>`;
+  return `<div class="card" id="pricebookCard" style="display:grid;gap:12px">
+    <div class="edhead"><div><h3>Price book</h3><div class="tip">The options screen uses these names and prices. They go to the phones when you publish. Until you tick the box below, signed-in phones show "Quote on site" for every price, so sample prices never reach a customer.</div></div>
+      <label class="toggle" style="align-items:center;gap:8px;display:flex"><input type="checkbox" data-pbset ${pb.set?'checked':''}> <b>These are our real prices</b></label></div>
+    ${pb.set?'':'<div class="banner warn">Not marked as real yet: phones show "Quote on site".</div>'}
+    <div class="grid2">${inp('names.essential','Option 1 name',pb.names.essential)}${inp('names.recommended','Option 2 name',pb.names.recommended)}</div>
+    <div class="grid2">${inp('names.replace','Replacement option name',pb.names.replace)}${inp('replace.fromAge','Offer replacement from system age (years)',pb.replace.fromAge,'number')}</div>
+    <b>Membership plan</b>
+    <div class="grid2">${inp('plan.name','Plan as it appears on the option',pb.plan.name)}${inp('plan.short','Short name',pb.plan.short)}</div>
+    <div class="grid2">${inp('plan.price','Plan price ($)',pb.plan.price,'number')}${inp('plan.repairPct','Member discount on repairs (%)',pb.plan.repairPct,'number')}</div>
+    <b>Add-on</b>
+    <div class="grid2">${inp('addon.item','Add-on (offered when its check does not pass)',pb.addon.item)}${inp('addon.price','Add-on price ($)',pb.addon.price,'number')}</div>
+    <b>Replacement option</b>
+    <label class="lbl"><span>What it includes (one per line; the first line carries the price)</span><textarea class="textarea" rows="3" data-pb="replace.includes">${esc(String(pb.replace.includes||'').split(/;\s*/).join('\n'))}</textarea></label>
+    <div class="grid2">${inp('replace.total','Total ($)',pb.replace.total,'number')}${inp('replace.monthly','Monthly payment ($)',pb.replace.monthly,'number')}</div>
+    <div class="grid2">${inp('replace.months','Months',pb.replace.months,'number')}${inp('replace.apr','APR (%)',pb.replace.apr,'number')}</div>
+    <b>Repair price for every check</b>
+    <div class="tbl-wrap"><table><thead><tr><th>Check</th><th>Step</th><th>If failed, recommend</th><th>Price ($)</th><th>Quote on site</th></tr></thead><tbody>
+    ${checks.map(({s,f})=>`<tr><td>${esc(f.label)}</td><td class="muted">${esc(s.title)}</td><td><input class="input" data-pbci="${f.id}" value="${esc((f.rec&&f.rec.item)||'')}" placeholder="Repair: ${esc(f.label)}"></td><td><input class="input" type="number" inputmode="decimal" step="any" data-pbc="${f.id}" value="${esc(f.rec&&f.rec.price!=null?f.rec.price:'')}" style="max-width:120px" ${f.rec&&f.rec.quote?'disabled':''}></td><td><input type="checkbox" data-pbq="${f.id}" aria-label="Quote ${esc(f.label)} on site" ${f.rec&&f.rec.quote?'checked':''}></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No checks in this process.</td></tr>'}
+    </tbody></table></div>
+  </div>`;
+}
+function pbNum(v){v=String(v).trim();return v===''||isNaN(+v)?null:+v}
+document.addEventListener('input',e=>{
+  const t=e.target;if(!B)return;
+  if(t.dataset.pb){const pb=pbEnsure(B);const [a,k]=t.dataset.pb.split('.');const num=t.type==='number';
+    pb[a][k]=num?pbNum(t.value):(t.dataset.pb==='replace.includes'?t.value.split('\n').map(x=>x.trim()).filter(Boolean).join('; '):t.value);bsave();return}
+  if(t.dataset.pbc||t.dataset.pbci){const fd=bField(t.dataset.pbc||t.dataset.pbci);if(!fd)return;fd.f.rec=fd.f.rec||{item:'',price:null,cat:'repair'};
+    if(t.dataset.pbc)fd.f.rec.price=pbNum(t.value);else fd.f.rec.item=t.value;bsave();return}
+});
+document.addEventListener('change',e=>{const t=e.target;if(!B||!t.hasAttribute)return;
+  if(t.hasAttribute('data-pbset')){pbEnsure(B).set=t.checked;bsave();renderBuilder();return}
+  if(t.dataset.pbq){const fd=bField(t.dataset.pbq);if(!fd)return;fd.f.rec=fd.f.rec||{item:'',price:null,cat:'repair'};fd.f.rec.quote=t.checked;bsave();renderBuilder()}});
+
+/* ---------- Checks before publishing ----------
+   Problems block publishing; warnings can be published anyway. Each line has "Show me". */
+function publishChecks(t){
+  const P_=[],W=[];const seen={};
+  const isTech=t.track==='tech',hasOptions=t.steps.some(s=>s.special==='proposal'&&s.on!==false);
+  for(const s of t.steps){
+    if(!String(s.title||'').trim())P_.push({text:'A step has no name.',sid:s.id});
+    for(const f of s.fields||[]){
+      if(!String(f.label||'').trim())P_.push({text:`An item on "${s.title||'a step'}" has no name.`,sid:s.id,fid:f.id});
+      if((f.type==='pick'||f.type==='multi')&&(f.options||[]).filter(x=>String(x).trim()).length<2)P_.push({text:`"${f.label||'A pick list'}" on "${s.title}" needs at least two choices.`,sid:s.id,fid:f.id});
+      if(f.min!=null&&f.max!=null&&+f.min>+f.max)P_.push({text:`"${f.label}" on "${s.title}": the low limit (${f.min}) is above the high limit (${f.max}).`,sid:s.id,fid:f.id});
+      if(seen[f.id])P_.push({text:`Two items share the id "${f.id}" ("${seen[f.id].label}" and "${f.label}").`,sid:s.id,fid:f.id});else seen[f.id]=f;
+      if(isTech&&hasOptions&&f.type==='check'&&f.rec&&f.rec.item&&!f.rec.quote&&(f.rec.price==null||f.rec.price===''))W.push({text:`"${f.label}" on "${s.title}" has no repair price.`,sid:s.id,fid:f.id,price:true});
+    }
+    const bad=(s.cond||[]).filter(o=>!SYS.includes(o));
+    if(bad.length)P_.push({text:`"${s.title}" shows only for system types that do not exist: ${bad.join(', ')}.`,sid:s.id});
+    if(!s.special&&!(s.fields||[]).length)W.push({text:`"${s.title}" has nothing to fill in.`,sid:s.id});
+    for(const tr of s.triggers||[]){
+      if(tr.on===false)continue;
+      if(tr.kind==='phrase'&&!(tr.phrases||[]).some(p=>String(p).trim()))W.push({text:`Trigger "${tr.label||'untitled'}" on "${s.title}" has no words to listen for.`,sid:s.id,tid:tr.id});
+      if(!String(tr.prompt||'').trim())W.push({text:`Trigger "${tr.label||'untitled'}" on "${s.title}" has no prompt.`,sid:s.id,tid:tr.id});
+    }
+  }
+  if(isTech&&hasOptions&&!pbOf(t).set)W.push({text:'The price book is not marked as your real prices: phones will show "Quote on site".',sid:(t.steps.find(s=>s.special==='proposal')||{}).id,pb:true});
+  return {problems:P_,warnings:W};
+}
+function pubChecksHTML(){
+  const c=V.pubCheck;if(!c||c.tpl!==B.id)return '';
+  const row=(x,kind)=>`<div class="ins-item"><span><span class="pill ${kind==='p'?'fail':'warn'}">${kind==='p'?'Problem':'Warning'}</span> ${esc(x.text)}</span><button class="btn small" data-act="pubshow" data-sid="${esc(x.sid||'')}" data-fid="${esc(x.fid||'')}" data-tid="${esc(x.tid||'')}">Show me</button></div>`;
+  return `<div class="card" id="pubChecks" style="display:grid;gap:8px;border-color:${c.problems.length?'var(--fail)':'var(--warn)'}">
+    <div class="rec-top"><h3>${c.problems.length?`Fix ${c.problems.length} problem${c.problems.length>1?'s':''} before publishing`:`${c.warnings.length} warning${c.warnings.length>1?'s':''}: you can publish anyway`}</h3><button class="btn small" data-act="pubclose">Close</button></div>
+    ${c.problems.map(x=>row(x,'p')).join('')}${c.warnings.map(x=>row(x,'w')).join('')}
+    ${c.problems.length?'':`<div><button class="btn primary" data-act="publishgo">Publish anyway</button></div>`}</div>`;
+}
+Object.assign(ACT,{
+  publish:()=>{const c=publishChecks(B);
+    if(!c.problems.length&&!c.warnings.length){V.pubCheck=null;B.version++;bsave();return useTemplate(B,'Published')}
+    V.pubCheck=Object.assign({tpl:B.id},c);renderBuilder();const el=$('#pubChecks');if(el)el.scrollIntoView({block:'start'})},
+  publishgo:()=>{const c=publishChecks(B);if(c.problems.length){V.pubCheck=Object.assign({tpl:B.id},c);return renderBuilder()}V.pubCheck=null;B.version++;bsave();useTemplate(B,'Published')},
+  pubclose:()=>{V.pubCheck=null;renderBuilder()},
+  pubshow:a=>{if(a.dataset.sid)V.sel=a.dataset.sid;V.open=a.dataset.fid||null;V.topen=a.dataset.tid||null;renderBuilder();
+    const el=(a.dataset.fid&&($('#fl-'+a.dataset.fid)||document.querySelector(`[data-pbc="${a.dataset.fid}"]`)))||(a.dataset.tid&&$('#tgl-'+a.dataset.tid))||$('#st-title');
+    if(el){el.scrollIntoView({block:'center'});el.focus()}},
+});
