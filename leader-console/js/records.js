@@ -210,3 +210,34 @@ function accountHTML() {
   const m = Backend.me();
   return `<div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Account</h3>${m ? `<div class="tip">Signed in as <b>${esc(m.full_name)}</b> (${esc(m.email)}) · ${esc((ROLES[m.role] || {}).name || m.role)} · ${esc(m.team && m.team.name || 'all pods')} · ${esc(m.tenant && m.tenant.name || '')}</div>${consoleSaveHTML()}<div><button class="btn" data-act="csignout">Sign out</button></div>` : '<div class="tip">Looking at the demo. Sign in to see your pod\'s real visits and team.</div><div><button class="btn primary" data-act="csignin">Sign in</button></div>'}</div>`;
 }
+
+/* ---------- Transcript vocabulary (Settings) ----------
+   Words the transcript should get right: brands the company installs, its membership plan and offer names, its
+   own job words. Saved for the whole company with set_vocabulary (pod leaders, managers, admins); techs see it
+   read-only. The recording function adds the price book's names and built-in terms for the visit's trades. */
+const VOCAB = { list: null, busy: false, msg: '', err: false };
+async function loadVocab() {
+  const { data, error } = await Backend.db().rpc('get_vocabulary');
+  VOCAB.list = error ? [] : (Array.isArray(data) ? data : []); VOCAB.msg = error ? 'Could not load the word list: ' + error.message : ''; VOCAB.err = !!error;
+}
+function vocabHTML() {
+  if (!signedIn()) return '';
+  if (VOCAB.list === null) { VOCAB.list = []; loadVocab().then(() => { if (V.view === 'settings') renderSettings() }) }
+  const lead = ['lead', 'manager', 'admin'].includes((Backend.me() || {}).role);
+  return `<div class="card" id="vocabCard" style="display:grid;gap:10px;grid-column:1/-1"><h3>Transcript vocabulary</h3>
+    <div class="tip">Words the transcript should get right: the brands you install, your membership plan and offer names, the job words your techs use. One per line. Already included: common brands, parts and test words for each trade on the visit (heating and cooling, water heaters, water treatment, electrical panels, insulation, air quality), and the option and plan names in your price book. Changes apply to the next recording.</div>
+    <textarea class="input" id="vocabText" rows="6" ${lead ? '' : 'disabled aria-readonly="true"'} placeholder="Comfort Club&#10;Peace of Mind Plan&#10;Pure Air whole-home filter">${esc((VOCAB.list || []).join('\n'))}</textarea>
+    ${VOCAB.msg ? `<div class="tip" ${VOCAB.err ? 'role="alert"' : 'role="status"'}>${esc(VOCAB.msg)}</div>` : ''}
+    ${lead ? `<div><button class="btn primary" data-act="vocabsave" ${VOCAB.busy ? 'disabled' : ''}>${VOCAB.busy ? 'Saving…' : 'Save words'}</button></div>` : '<div class="tip">Your pod leader sets these.</div>'}</div>`;
+}
+Object.assign(ACT, {
+  vocabsave: async () => {
+    const terms = ($('#vocabText').value || '').split(/\n+/).map(s => s.trim()).filter(Boolean);   // the server also splits commas
+    VOCAB.busy = true; VOCAB.msg = ''; renderSettings();
+    const { data, error } = await Backend.db().rpc('set_vocabulary', { p_terms: terms });
+    VOCAB.busy = false;
+    if (error) { VOCAB.msg = 'Not saved: ' + error.message; VOCAB.err = true }
+    else { VOCAB.list = Array.isArray(data) ? data : []; VOCAB.err = false; VOCAB.msg = `Saved ${VOCAB.list.length} word${VOCAB.list.length === 1 ? '' : 's'}.` }
+    renderSettings();
+  }
+});

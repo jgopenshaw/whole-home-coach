@@ -2,7 +2,7 @@
 window.__sb = { writes: [], calls: [] };
 window.supabase = { createClient: () => {
   let session = JSON.parse(localStorage.getItem('fake_session') || 'null');
-  const me = { id: 'm-lead', tenant_id: 't1', team_id: 'pod-a', role: 'lead', full_name: 'Lead A', email: 'lead.a@x.com', user_id: 'u' };
+  const me = { id: 'm-lead', tenant_id: 't1', team_id: 'pod-a', role: localStorage.getItem('fake_role') || 'lead', full_name: 'Lead A', email: 'lead.a@x.com', user_id: 'u' };
   const IID = '5d0c6c0e-1111-4222-8333-944455556666';
   const data = {
     tenants: [{ id: 't1', name: 'Pilot Co', states: ['AZ'] }],
@@ -33,7 +33,7 @@ window.supabase = { createClient: () => {
       signInWithOtp: async () => ({ error: null }),
       verifyOtp: async ({ token }) => { session = { access_token: 't' }; localStorage.setItem('fake_session', JSON.stringify(session)); return { data: { session } } },
       signOut: async () => { session = null; localStorage.removeItem('fake_session') } },
-    rpc: async (fn, args) => { window.__sb.calls.push([fn, args]); if (fn === 'my_member') return { data: session ? me : null }; if (fn === 'interaction_bundle') return { data: bundle }; return { data: null } },
+    rpc: async (fn, args) => { window.__sb.calls.push([fn, args]); if (window.__rpc && window.__rpc[fn]) return window.__rpc[fn](args); if (fn === 'my_member') return { data: session ? me : null }; if (fn === 'interaction_bundle') return { data: bundle }; return { data: null } },
     from: q,
     storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: 'data:audio/aac;base64,' } }) }) },
     functions: { invoke: async (name, { body }) => { window.__sb.calls.push(['fn', name, body]); return { data: {}, error: null } } },
