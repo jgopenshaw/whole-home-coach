@@ -1,6 +1,10 @@
-# Whole-Home Coach field app. Static site: no build step. Drag this folder (or the zip) into Netlify.
+# Whole-Home Coach field app. Static site.
+# Git deploys (Netlify > Import from Git, base directory "field-app"): the build command copies the site's
+# environment variables (SUPABASE_URL, SUPABASE_ANON_KEY) into js/config.js, so no key is
+# ever committed. With none set, the app stays in demo mode. Drag-and-drop uploads skip the build as before.
 [build]
   publish = "."
+  command = "node ../scripts/netlify-config.mjs"
 
 [[headers]]
   for = "/sw.js"

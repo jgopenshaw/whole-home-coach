@@ -224,8 +224,15 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 
 1. Backend: [backend/README.md](backend/README.md).
 2. Phones: [mobile/README.md](mobile/README.md).
-3. Leader console: Netlify > Add new site > Import from Git > this repository, base directory `leader-console`, no build command, publish directory `leader-console`.
-4. Field app: a second Netlify site from this repository, base and publish directory `field-app`.
+3. Leader console on Netlify, deployed from GitHub. No key is ever committed: the site's environment variables are copied into `js/config.js` at deploy time (`scripts/netlify-config.mjs`, run by `netlify.toml`).
+   1. Netlify > **Add new site** > **Import an existing project** > **Import from Git** > GitHub > this repository.
+   2. **Base directory:** `leader-console`. Leave the build command and publish directory as Netlify reads them from `netlify.toml` (the build command is `node ../scripts/netlify-config.mjs`, publish `.`).
+   3. Deploy, then **Site configuration > Environment variables** > add `SUPABASE_URL` and `SUPABASE_ANON_KEY` (Supabase > Project Settings > API: the project URL and the "anon public" key), and `FIELD_APP_URL` (the field app's https address, once it has one).
+   4. **Deploys > Trigger deploy > Deploy site**, so the variables take effect. The deploy log shows `js/config.js: set ...; the app runs in live mode (Supabase)`.
+4. Field app: a second Netlify site from the same repository. **Base directory:** `field-app`, with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+   - Without any variables, both sites stay in demo mode exactly as before. A value with a quote, a backslash or a line break, or a URL that isn't `https://`, stops the deploy with a message, and the live site is left as it was.
+   - Dragging a folder into Netlify still works: it skips the build, so `js/config.js` is used as it is in the folder.
+   - A browser that already opened the site picks up new settings the second time it opens (the app opens from its offline copy first). The Android app gets its settings from its own build (mobile/README.md).
 5. Use a new Supabase project for this product (not Pod Coach's), and your own Android signing secret in this repository's GitHub settings.
 
 ## Rules
