@@ -46,6 +46,8 @@ jobs:
           grep -q "ALL RESCORE TESTS PASSED" rescore.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/followup_test.sql | tee followup.out
           grep -q "ALL FOLLOWUP TESTS PASSED" followup.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/review_queue_test.sql | tee review_queue.out
+          grep -q "ALL REVIEW QUEUE TESTS PASSED" review_queue.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
       - uses: denoland/setup-deno@v2
@@ -66,6 +68,11 @@ jobs:
         working-directory: backend/supabase/functions/followup
         run: |
           deno test --allow-env summary_test.ts
+          deno check index.ts
+      - name: Daily review email function tests and type check
+        working-directory: backend/supabase/functions/digest
+        run: |
+          deno test digest_test.ts
           deno check index.ts
       - name: Health report function tests and type check
         working-directory: backend/supabase/functions/health

@@ -3,7 +3,7 @@
    Views: monitor | builder | dash | insights | coaching | settings
    ========================================================= */
 const VIEWS=['monitor','visits','team','builder','dash','insights','coaching','settings'];
-function hashView(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:'monitor'}
+function hashView(){const h=location.hash.slice(1);if(/^visit\/[0-9a-f-]{36}$/i.test(h)){window.__openVisit=h.slice(6);return 'visits'}return VIEWS.includes(h)?h:'monitor'}   // #visit/<id>: a link from the daily review email
 libInit();V.demoTrack=Services.store.get('whcoach_demo_track','tech')==='sales'?'sales':'tech';P=tplActive(V.demoTrack);V.view=hashView();V.sel=B.steps[0].id;
 function setTrig(tg,key,el){
   if(key==='on'||key==='repeat'){tg[key]=el.checked;return}
@@ -11,7 +11,7 @@ function setTrig(tg,key,el){
   if(['threshold','minWords','withinMin'].includes(key)){const v=el.value.trim();tg[key]=v===''||isNaN(+v)?null:+v;return}
   tg[key]=el.value}
 function setView(v){V.view=v;try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}render();window.scrollTo(0,0)}
-window.addEventListener('hashchange',()=>{const v=hashView();if(v!==V.view){V.view=v;render()}});
+window.addEventListener('hashchange',()=>{const v=hashView();if(v!==V.view||window.__openVisit){V.view=v;render()}});
 /* The console runs Dylan's demo visit in the background so the monitor has a live tech to follow. */
 function renderField(){if(F.screen==='step')playStep();if(V.view==='monitor')renderMonitor()}
 function refresh(){if(V.view==='monitor')renderMonitor();else if(V.view==='insights')renderInsights();else if(F.screen==='step')playStep()}

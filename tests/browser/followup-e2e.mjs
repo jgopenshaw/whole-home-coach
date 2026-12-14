@@ -44,6 +44,8 @@ await page.click('[data-act=finishcopy]'); await page.waitForTimeout(2500);
 const iid = await page.evaluate(() => F.iid);
 const asked = (await page.evaluate(() => window.__sb.calls)).find(c => c[0] === 'fn' && c[1] === 'followup' && c[2].action === 'summarize');
 check('finishing asks the server for the summary', asked && asked[2].action === 'summarize' && asked[2].interaction_id === iid, asked);
+const scoreRows = (await page.evaluate(() => JSON.parse(localStorage.getItem('fake_ok') || '[]'))).filter(x => x.table === 'scores').flatMap(x => x.rows);
+check('the phone saves the compliance score on a technician visit too (review queue, checklist completion)', scoreRows.some(r => r.scorecard === 'compliance' && r.items && r.items.req > 0 && r.interaction_id === iid), scoreRows.map(r => r.scorecard));
 check('"On the way" while it is written, no sample on a real account', (await page.locator('#fuWaiting').count()) === 1 && /On the way/.test(await page.textContent('#fuWaiting')) && !(await page.locator('text=Sample').count()));
 check('it checks every 15 seconds', await page.evaluate(() => FU.POLL_MS === 15000 && !!(FU.state[F.iid] || {}).timer));
 await page.evaluate(([s, d]) => { window.__rows = { insights: [{ id: 1, kind: 'summary', payload: s }, { id: 2, kind: 'communication', payload: d }] } }, [SUMMARY, DRAFT]);

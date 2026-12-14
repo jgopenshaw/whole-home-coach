@@ -37,6 +37,14 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Review queue and the 6 AM email (new in 0.18.0)
+
+- **Every morning at 6 AM Arizona** each pod leader gets one email covering yesterday, in the company's time zone (`tenants.settings.timezone`, default America/Phoenix). It lists up to 3 calls to review, each call once: a safety flag first, then the lowest score, then the most required items missed. Spare places go to other calls under 85 or with misses. Then the call to praise and the pod's checklist completion, per person. No customer names. No email on a day with no finished visits.
+- **The same queue** sits at the top of the console's Visits page, with **Last day / Last 7 days** and a "Reviewed" marker (a leader scored the call or wrote a note). Each card and each email link opens the call (`#visit/<id>`).
+- **The score used** is the best one: the leader's, then the full recording's, then AI, then the phone's.
+- **The phone** now saves the required-items count for every track, technicians included.
+- **Email setup:** repository secrets `RESEND_API_KEY` and `DIGEST_EMAIL_FROM` (or the health email's `HEALTH_EMAIL_FROM`). `CONSOLE_URL` turns each call into a link. Without the email secrets the workflow prints what it would have sent. Run it by hand from Actions > daily-digest, for a chosen day or as a dry run.
+
 ## Post-call summary and follow-up (new in 0.17.0)
 
 - **After every real visit** Claude (Sonnet 5.5, low effort, a strict answer format) writes a summary from the transcript and the visit record: a headline; what the customer cared about, with a quote; findings, safety first, then now, soon and watch; the options with each price as it was presented and the one chosen; the decision and next step; and safety flags. It also writes a follow-up text (under 320 characters) and a short email, using first names and facts only, and never mentioning the recording or coaching.
