@@ -15,6 +15,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildPrompt, type VisitInput } from "./summary.ts";
+import { principlesBlock } from "../_shared/principles.ts";
 
 export const ANALYSIS_MODEL = Deno.env.get("ANALYSIS_MODEL") || "claude-haiku-5-5";
 // $ per million tokens [input, output]. Haiku 5.5: $0.10 / $0.50 up to 100K prompt tokens, $0.50 / $2.50 above.
@@ -96,6 +97,12 @@ Rules:
 - Ignore lines that are not part of the visit (TV, radio, other people talking among themselves).
 - Plain words, short lines. No names of customers in marketing, risks or priorities.`;
 
+/** The review's system prompt, with the company's guiding principles. */
+export function analysisSystem(principles: string | null | undefined): string {
+  return SYSTEM + "\n\n" + principlesBlock(principles,
+    "In the review: judge how the employee handled objections, and write strengths and improvements, against these principles and the method (guiding questions over telling, the customer's three questions, safety, comfort and efficiency). Scorecard points still follow the scorecard lines exactly.");
+}
+
 /** The user message: the summary's visit record and transcript, then the process steps and the scorecard. */
 export function buildAnalysisPrompt(v: AnalysisInput): string {
   const out = [buildPrompt(v)];
@@ -156,7 +163,7 @@ export async function analyze(v: AnalysisInput, apiKey: string): Promise<{ analy
     model: ANALYSIS_MODEL,
     max_tokens: 8000,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    system: SYSTEM,
+    system: analysisSystem(v.principles),
     messages: [{ role: "user", content: buildAnalysisPrompt(v) }],
   };
   // the refusal fallback setting only goes to Sonnet or Opus; on Haiku a refusal just means no review for this visit

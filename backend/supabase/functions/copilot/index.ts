@@ -64,7 +64,7 @@ async function draft(req: Request) {
 
   const L = ctx.leader as { id: string; name: string; team_id: string | null; tenant_id: string };
   // a company that does not allow outside AI never has its questions sent to Claude (unreadable = not allowed)
-  const { data: ten } = await admin.from("tenants").select("outside_ai").eq("id", L.tenant_id).maybeSingle();
+  const { data: ten } = await admin.from("tenants").select("outside_ai, ai_principles").eq("id", L.tenant_id).maybeSingle();
   if (!ten || ten.outside_ai === false) return json({ ok: true, status: "blocked" });
   const interaction = ctx.interaction as { id: string; team_id: string | null } | null;
   const ex = (ctx.examples || {}) as { replies?: Reply[]; edits?: Edit[] };
@@ -74,7 +74,7 @@ async function draft(req: Request) {
     const r = await draftAnswer({
       company: ctx.company || "the company", leaderName: L.name || "the leader", techName: str(b.tech_name, 80) || "the tech",
       track: ctx.track || "tech", question, step, process: ctx.process || null,
-      recent: msgs(b.recent, 8), heard: msgs(b.heard, 12), replies: ex.replies || [], edits: ex.edits || [],
+      recent: msgs(b.recent, 8), heard: msgs(b.heard, 12), replies: ex.replies || [], edits: ex.edits || [], principles: ten.ai_principles,
     }, AI_KEY);
     const run = await admin.from("model_runs").insert({
       tenant_id: L.tenant_id, interaction_id: interaction?.id || null, task: "coach_answer", model: r.model,

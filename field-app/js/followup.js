@@ -4,8 +4,13 @@
    After a real visit the server writes (functions/followup):
    - a summary: what the customer cared about, findings (safety
      first), options shown, decision, next step, safety flags
-   - a follow-up text and email for the tech to send from their
-     own phone (they can edit it first).
+   - a follow-up text for the tech to send from their own
+     phone (they can edit it first)
+   - then a fuller follow-up email built from the customer's
+     priorities, the problems found and how the options solve
+     them (Part 21), with notes for the tech only: what it
+     answers, concerns to have ready with a guiding question
+     each, and anything to check before sending.
    The wrap-up screen shows "On the way" and checks every 15
    seconds until it arrives. Nothing goes to the customer unless
    the tech taps Text it or Email it (their own messages or mail
@@ -32,7 +37,8 @@ const FU = (() => {
       const { data } = await Backend.db().from('insights').select('id, kind, payload, created_at').eq('interaction_id', iid).eq('source', 'ai').in('kind', ['summary', 'communication']);
       for (const r of data || []) {
         if (r.kind === 'summary') s.summary = r.payload;
-        else { if (!s.comm || s.text == null || s.comm.text === s.text) s.text = r.payload.text; s.comm = r.payload }
+        else { if (!s.comm || s.text == null || s.comm.text === s.text) s.text = r.payload.text;
+          if (!s.comm || s.email == null || s.comm.email_body === s.email) s.email = r.payload.email_body || null; s.comm = r.payload }
       }
     } catch (e) { } finally { s.loading = false; s.tries++ }
     return s;
@@ -40,8 +46,10 @@ const FU = (() => {
   /** Keep checking while the screen is open, until the draft arrives. */
   function watch(iid, onReady) {
     const s = S[iid] || (S[iid] = { tries: 0 });
-    if (s.timer || s.comm || !live() || aiOff) return;
-    const tick = async () => { await load(iid); if (s.comm || s.tries > MAX_TRIES || aiOff) { clearInterval(s.timer); s.timer = null; if (s.comm && onReady) onReady() } };
+    if (s.timer || (s.comm && (s.comm.email_notes || s.comm.status === 'sent')) || !live() || aiOff) return;
+    // the text arrives first, the fuller email a little later: show the text at once, keep checking for the email
+    const tick = async () => { await load(iid); const full = s.comm && (s.comm.email_notes || s.comm.status === 'sent');
+      if (full || s.tries > MAX_TRIES || aiOff) { clearInterval(s.timer); s.timer = null; if (s.comm && onReady) onReady() } else if (s.comm && !s.shown && onReady) { s.shown = true; onReady() } };
     s.timer = setInterval(tick, POLL_MS); tick();
   }
   /** Ask the server to write it (queued, so safe with no signal). The server waits for the full transcript. */
@@ -54,7 +62,11 @@ const FU = (() => {
     const fu = F.data.f_fu || F.data.f_install || '';
     const text = `Hi, it's ${me}. Thanks for having me out today. ${sold ? 'You are all set: we will confirm the install time' + (fu ? ' for ' + fu : '') + ' the day before.'
       : 'I put the options we went over in writing so you can look at them when it suits you.' + (fu ? ' I will check in ' + fu + '.' : '')} Any questions, just reply here.`;
-    return { text, email_subject: 'Your visit today', email_body: text, sample: true };
+    return { text, sample: true, email_subject: 'Your visit today and next steps',
+      email_body: `Hi,\n\nThank you for having me out today. (Sample: after a real visit this opens with the one or two things you said mattered most.)\n\nWhat I found: (filled in from the call, in plain words, most important first, and what each one means for your safety, comfort and energy bills.)\n\nYour options: (how each option you saw solves those problems.)\n\nNext step: ${fu ? 'I will check in ' + fu + '.' : 'reply here with any questions.'}\n\n${me}`,
+      email_notes: { built_on: [{ customer_need: 'Sample', our_answer: 'After a real visit, each of the customer\'s top concerns is listed here with how the email answers it.' }],
+        back_pocket: [{ concern: 'Price', guiding_question: 'What were you hoping to invest to get this taken care of?', answer: 'Sample: after a real visit, likely concerns from the call show here with a guiding question and an honest answer.' }],
+        check_before_sending: [] } };
   }
   function demoSummary() {
     return { headline: 'Sample: what the summary looks like after a real visit', cares_about: [{ topic: 'Comfort', detail: 'Upstairs runs hot in summer', quote: 'upstairs is the main thing' }],
@@ -87,9 +99,27 @@ const FU = (() => {
       <textarea class="input" rows="6" data-fu="${e_(iid)}" aria-label="Follow-up message" style="width:100%;font-size:15px">${e_(s.text != null ? s.text : c.text)}</textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn primary small" data-act="futext" data-iid="${e_(iid)}">Text it</button>
-        <button class="btn small" data-act="fuemail" data-iid="${e_(iid)}">Email it</button>
+        ${c.email_body ? '' : `<button class="btn small" data-act="fuemail" data-iid="${e_(iid)}">Email it</button>`}
         <button class="btn small" data-act="fucopy" data-iid="${e_(iid)}">Copy</button></div>
-      ${sent ? `<div class="tip" style="margin-top:6px">Sent by ${e_(c.channel === 'copied' ? 'copy and paste' : c.channel)}${c.edited ? ' (edited)' : ''}${c.sent_at ? ' · ' + new Date(c.sent_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</div>` : ''}</div>`;
+      ${sent ? `<div class="tip" style="margin-top:6px">Sent by ${e_(c.channel === 'copied' ? 'copy and paste' : c.channel)}${c.edited ? ' (edited)' : ''}${c.sent_at ? ' · ' + new Date(c.sent_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</div>` : ''}</div>${emailHTML(iid)}`;
+  }
+  /** The follow-up email: its own draft, plus notes for the tech that are never sent. */
+  function emailHTML(iid) {
+    const s = S[iid] || {}; const c = s.comm || {}; const n = c.email_notes;
+    if (!c.email_body) return '';
+    const li = t => `<div class="fu-li">${t}</div>`;
+    const sentByEmail = c.status === 'sent' && c.channel === 'email';
+    return `<div class="q fu-draft" id="fuEmail"><div class="q-label"><span>Follow-up email</span><span class="pill ${sentByEmail ? 'pass' : c.sample ? 'plain' : 'ai'}">${sentByEmail ? 'Sent' : c.sample ? 'Sample' : 'Draft'}</span></div>
+      <div class="tip" style="margin-bottom:6px">Built from what mattered most to the customer. Read it, change anything, then send it from your own email.</div>
+      <input class="input" data-fus="${e_(iid)}" aria-label="Email subject" value="${e_(s.subject != null ? s.subject : c.email_subject || 'Your visit today')}" style="width:100%;margin-bottom:6px">
+      <textarea class="input" rows="10" data-fue="${e_(iid)}" aria-label="Email" style="width:100%;font-size:15px">${e_(s.email != null ? s.email : c.email_body)}</textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn primary small" data-act="fuemail" data-iid="${e_(iid)}">Email it</button>
+        <button class="btn small" data-act="fucopyemail" data-iid="${e_(iid)}">Copy</button></div>
+      ${n && (n.check_before_sending || []).length ? `<div class="cue warn" id="fuCheck" style="margin-top:8px"><b>Check before sending:</b> ${n.check_before_sending.map(e_).join(' · ')}</div>` : ''}
+      ${n && (n.built_on || []).length ? `<details style="margin-top:8px"><summary class="tip">What this email answers</summary>${n.built_on.map(b => li(`<b>${e_(b.customer_need)}</b>: ${e_(b.our_answer)}`)).join('')}</details>` : ''}
+      ${n && (n.back_pocket || []).length ? `<details style="margin-top:6px" id="fuBack"><summary class="tip">Concerns to have ready (${n.back_pocket.length})</summary>${n.back_pocket.map(b => li(`<b>${e_(b.concern)}</b><br>Ask: <i>${e_(b.guiding_question)}</i><br>${e_(b.answer)}`)).join('')}</details>` : ''}
+      ${!n ? '<div class="tip" style="margin-top:6px">A fuller email built from the call review is on the way.</div>' : ''}</div>`;
   }
   /** Wrap-up screen: summary and draft once ready, else "On the way". */
   function cardHTML() {
@@ -115,16 +145,18 @@ const FU = (() => {
     if (iid !== 'demo' && window.Backend && Backend.db()) { try { await Backend.db().rpc('mark_followup_sent', { p_interaction: iid, p_channel: channel, p_text: text }) } catch (e) { } }
   }
   const textOf = iid => { const s = S[iid] || {}; return s.text != null ? s.text : (s.comm || {}).text || '' };
+  const emailOf = iid => { const s = S[iid] || {}; return s.email != null ? s.email : (s.comm || {}).email_body || '' };
   function rerender() { if (V.view === 'visit') { renderField._keep = true; renderField() } else if (typeof render === 'function') render() }
   // the customer's number and email stay in the locked customer record, so the messages app opens without a recipient
   const open = url => { try { FU.opener(url) } catch (e) { } };
   Object.assign(ACT, {
     futext: a => { const iid = a.dataset.iid, t = textOf(iid); open('sms:?&body=' + encodeURIComponent(t)); sent(iid, 'text', t).then(rerender) },
-    fuemail: a => { const iid = a.dataset.iid, s = S[iid] || {}, c = s.comm || {}; const body = c.email_body && s.text === c.text ? c.email_body : textOf(iid);
-      open('mailto:?subject=' + encodeURIComponent(c.email_subject || 'Your visit today') + '&body=' + encodeURIComponent(body)); sent(iid, 'email', body).then(rerender) },
+    fuemail: a => { const iid = a.dataset.iid, s = S[iid] || {}, c = s.comm || {}; const body = emailOf(iid) || textOf(iid), subj = s.subject != null ? s.subject : c.email_subject || 'Your visit today';
+      open('mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body)); sent(iid, 'email', body).then(rerender) },
+    fucopyemail: async a => { const iid = a.dataset.iid, t = emailOf(iid); try { await navigator.clipboard.writeText(t); toast('Copied') } catch (e) { toast('Select the text and copy it') } sent(iid, 'copied', t).then(rerender) },
     fucopy: async a => { const iid = a.dataset.iid, t = textOf(iid); try { await navigator.clipboard.writeText(t); toast('Copied') } catch (e) { toast('Select the text and copy it') } sent(iid, 'copied', t).then(rerender) },
   });
-  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.fu) { const s = S[t.dataset.fu]; if (s) s.text = t.value } });
+  document.addEventListener('input', e => { const t = e.target, d = t && t.dataset; if (!d) return; const s = S[d.fu || d.fue || d.fus]; if (!s) return; if (d.fu) s.text = t.value; else if (d.fue) s.email = t.value; else if (d.fus) s.subject = t.value });
   return { load, watch, request, cardHTML, summaryHTML, draftHTML, state: S, POLL_MS, opener: url => { location.href = url } };
 })();
 window.FU = FU;

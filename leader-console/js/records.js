@@ -344,7 +344,7 @@ function summaryCardHTML(b) {
      <div style="display:grid;gap:4px"><span class="eyebrow">Options shown</span>${(sm.options_shown || []).map(o => li(`${o.chosen ? '✓ ' : ''}${esc(o.name)} · ${esc(o.price_text)}`)).join('') || '<div class="muted">None.</div>'}
       <span class="eyebrow" style="margin-top:6px">Decision and next step</span>${li(esc(sm.decision || ''))}${sm.next_step ? li(`${esc(sm.next_step.what)} · ${esc(sm.next_step.who)} · ${esc(sm.next_step.when)}`) : ''}</div>
      <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up ${fu && fu.status === 'sent' ? `<span class="pill pass">Sent by ${esc(fu.channel === 'copied' ? 'copy and paste' : fu.channel)}${fu.edited ? ', edited' : ''}</span>` : '<span class="pill plain">Not sent yet</span>'}</span>
-      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details><summary class="tip">Email version: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:14px">${esc(fu.email_body || '')}</div></details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
+      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details ${fu.email_notes ? 'open' : ''} id="sumEmail"><summary class="tip">Email: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:14px">${esc(fu.email_body || '')}</div>${emailNotesHTML(fu.email_notes)}</details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
     </div>
     <div class="tip">${sm.transcript_source === 'server_final' ? 'From the full recording.' : 'From the live text on the phone; written again once the full recording is transcribed.'} ${RECS.sumMsg ? esc(RECS.sumMsg) : ''}</div></div>`;
 }
@@ -389,3 +389,55 @@ function reviewCardHTML(b) {
     </div>
     <div class="tip">Written by AI after the call (Claude Haiku), from the full recording when there is one. Your own score always counts over it.</div></div>`;
 }
+
+// Notes that come with the follow-up email (never sent to the customer): what it answers, the customer's three
+// questions, concerns to have ready with a guiding question each, and what to check before sending.
+function emailNotesHTML(n) {
+  if (!n) return '';
+  const li = (t) => `<div class="ins-item"><span>${t}</span></div>`;
+  const tq = n.three_questions || {};
+  const q3 = [['Right company', tq.right_company], ['Right solution', tq.right_solution], ['Fair price', tq.fair_price]].filter(x => x[1]);
+  return `<div style="display:grid;gap:4px;margin-top:8px">
+    ${(n.check_before_sending || []).length ? `<div class="cue warn"><b>Check before sending:</b> ${n.check_before_sending.map(esc).join(' · ')}</div>` : ''}
+    ${(n.built_on || []).length ? `<span class="eyebrow">What the email answers</span>${n.built_on.map(b => li(`<b>${esc(b.customer_need)}</b>: ${esc(b.our_answer)}`)).join('')}` : ''}
+    ${q3.length ? `<span class="eyebrow" style="margin-top:6px">The customer's three questions</span>${q3.map(x => li(`<b>${x[0]}:</b> ${esc(x[1])}`)).join('')}` : ''}
+    ${(n.back_pocket || []).length ? `<span class="eyebrow" style="margin-top:6px">Concerns to have ready</span>${n.back_pocket.map(b => li(`<b>${esc(b.concern)}</b> · ask: <i>${esc(b.guiding_question)}</i> · ${esc(b.answer)}`)).join('')}` : ''}</div>`;
+}
+
+/* ---------- AI guiding principles (Settings, Part 21) ----------
+   The company's values and how it leads customers to a decision. Every AI (summary and follow-up, follow-up
+   email, call review, coach drafts) builds on them without reciting them. Empty = the built-in default. The
+   ethics rules (no false urgency, no scare talk, no fake social proof) always apply and are not edited here. */
+const PRIN = { text: null, def: '', busy: false, msg: '', open: false };
+async function loadPrinciples() {
+  const db = Backend.db();
+  const [t, d] = await Promise.all([db.from('tenants').select('ai_principles').maybeSingle(), db.functions.invoke('followup', { body: { action: 'principles' } })]);
+  PRIN.text = (t.data && t.data.ai_principles) || '';
+  PRIN.def = (d.data && d.data.default) || '';
+  PRIN.msg = t.error ? t.error.message : '';
+}
+function principlesHTML() {
+  if (!signedIn()) return '';
+  if (PRIN.text === null) { PRIN.text = ''; loadPrinciples().then(() => { if (V.view === 'settings') renderSettings() }) }
+  const can = ['manager', 'admin'].includes((Backend.me() || {}).role);
+  const own = !!PRIN.text;
+  return `<div class="card" id="prinCard" style="display:grid;gap:10px;grid-column:1/-1"><h3>AI guiding principles <span class="pill ${own ? 'pass' : 'plain'}">${own ? 'Your own' : 'Built-in'}</span></h3>
+    <div class="tip">The foundation for everything the AI writes for your company: the follow-up text and email, the call review and coaching, and the coach's draft answers. The AI builds on these without reciting them to customers. Write your values, the questions your customers ask themselves, how you want your people to lead customers to a decision, and your own proof points (years in business, licenses, certifications). Leave it empty to use the built-in principles, which name no company. The ethics rules (no false urgency, no scare talk, no fake reviews or claims) always apply.</div>
+    ${PRIN.open || own ? `<textarea class="input" id="prinText" rows="14" ${can ? '' : 'disabled'} style="font-size:14px">${esc(PRIN.text || PRIN.def)}</textarea>
+    <div class="tip">${(PRIN.text || PRIN.def).length.toLocaleString()} of 12,000 characters.</div>` : `<div><button class="btn" data-act="prinopen">Show the principles</button></div>`}
+    ${PRIN.msg ? `<div class="tip">${esc(PRIN.msg)}</div>` : ''}
+    ${can && (PRIN.open || own) ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="prinsave" ${PRIN.busy ? 'disabled' : ''}>Save principles</button>${own ? `<button class="btn" data-act="prinreset" ${PRIN.busy ? 'disabled' : ''}>Go back to the built-in principles</button>` : ''}</div>` : !can ? '<div class="tip">Your manager or admin sets these.</div>' : ''}</div>`;
+}
+async function savePrinciples(text) {
+  PRIN.busy = true; renderSettings();
+  const { data, error } = await Backend.db().rpc('set_ai_principles', { p_text: text });
+  PRIN.busy = false;
+  if (error) PRIN.msg = error.message; else { PRIN.text = data || ''; PRIN.msg = data ? 'Saved. The AI uses them from the next call.' : 'Back to the built-in principles.'; PRIN.open = !data ? false : PRIN.open }
+  renderSettings();
+}
+Object.assign(ACT, {
+  prinopen: () => { PRIN.open = true; renderSettings() },
+  // saving the built-in text unchanged keeps the company on the built-in (so later improvements reach it)
+  prinsave: () => { const t = ($('#prinText').value || '').trim(); savePrinciples(t === PRIN.def.trim() ? '' : t) },
+  prinreset: () => savePrinciples(''),
+});

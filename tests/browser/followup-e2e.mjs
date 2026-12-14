@@ -52,7 +52,7 @@ await page.evaluate(([s, d]) => { window.__rows = { insights: [{ id: 1, kind: 's
 await page.waitForSelector('#fuDraft', { timeout: 20000 });
 const sm = await page.textContent('#fuSummary');
 check('the summary arrives on the next check: headline, safety flag, safety finding first', /Weak run capacitor/.test(sm) && /Safety:\s*CO at 35 ppm/.test(sm) && sm.indexOf('CO reading') < sm.indexOf('Run capacitor') && /Quote on site/.test(sm), sm.slice(0, 300));
-check('the draft is editable, with Text it, Email it and Copy', (await page.locator('#fuDraft textarea').count()) === 1 && ['futext', 'fuemail', 'fucopy'].every(Boolean) && (await page.locator('#fuDraft [data-act=futext], #fuDraft [data-act=fuemail], #fuDraft [data-act=fucopy]').count()) === 3);
+check('the draft is editable, with Text it, Email it and Copy (Email it on the email card)', (await page.locator('#fuDraft textarea').count()) === 1 && (await page.locator('#fuDraft [data-act=futext], #fuDraft [data-act=fucopy]').count()) === 2 && (await page.locator('#fuEmail [data-act=fuemail]').count()) === 1);
 await page.locator('#fuDraft').screenshot({ path: '/tmp/shots/u15-draft.png' });
 await page.evaluate(() => { window.__opened = []; FU.opener = u => window.__opened.push(u); window.__rpc = { mark_followup_sent: async a => ({ data: { status: 'sent', channel: a.p_channel }, error: null }) } });
 await page.fill('#fuDraft textarea', 'Hi, it is Tech A. Thanks for having me out today. I will call Thursday at 5:30. The capacitor part is in stock.');
@@ -63,7 +63,7 @@ const mark = (await page.evaluate(() => window.__sb.calls)).filter(c => c[0] ===
 check('how it went out and the edited words are recorded', mark[0] && mark[0][2].p_interaction === iid && mark[0][2].p_channel === 'text' && /in stock/.test(mark[0][2].p_text), mark);
 check('the card says it was sent, and that it was edited', /Sent by text \(edited\)/.test(await page.textContent('#fuDraft')) && /Sent/.test(await page.textContent('#fuDraft .q-label')));
 await page.fill('#fuDraft textarea', DRAFT.text);
-await page.click('#fuDraft [data-act=fuemail]'); await page.waitForTimeout(400);
+await page.click('#fuEmail [data-act=fuemail]'); await page.waitForTimeout(400);
 const em = (await page.evaluate(() => window.__opened))[1] || '';
 check('Email it opens mail with the subject and the email version', em.startsWith('mailto:') && decodeURIComponent(em).includes('subject=Your visit today') && decodeURIComponent(em).includes('Thanks for having me out today.\n\nTech A'), em);
 await page.click('#fuDraft [data-act=fucopy]'); await page.waitForTimeout(400);
