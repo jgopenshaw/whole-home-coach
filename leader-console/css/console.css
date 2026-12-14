@@ -463,3 +463,10 @@ html,body{margin:0}
 .sb-diff{font-size:14px;font-weight:600}
 .sb-baserow td{background:var(--surface-2)}
 .sb-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+
+/* coach draft on the live monitor (js/copilot.js, upgrade 19) */
+.cp{margin-top:10px;border:1px solid var(--ai);background:var(--ai-soft);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.cp-h{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.cp-text{width:100%;min-height:64px;resize:vertical;font:inherit;background:var(--surface)}
+.cp-meta,.cp-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cp-stats{margin-top:2px}

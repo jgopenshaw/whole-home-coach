@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Coach drafts with leader approval (new in 0.21.0)
+
+- **When a tech is waiting on the leader,** the live monitor shows a **Coach draft** under "waiting on your answer". It is written from the step's goal, items and talking points, the price book (only once it is marked as real; otherwise "Quote on site"), the last lines heard in the home, and this leader's own past replies.
+- **The leader decides:** **Send** it, edit it first, type their own reply (recorded as replaced), or **Dismiss** it. Every outcome is saved, and the next drafts follow the leader's edits and typed replies. It copies their writing style only, never a voice.
+- **Never drafted:** safety questions (the same words the phones flag).
+- **Flagged "Check before sending":** discounts, prices outside the price book and promises.
+- **A stats line** shows the last 30 days: drafts, sent as written, edited, not used.
+- **Privacy:** saved in `copilot_drafts`, readable by that leader plus managers and admins, never in the learning store. Hidden without `ANTHROPIC_API_KEY`.
+
 ## Pilot scoreboard (new in 0.20.0)
 
 - **A Scoreboard tab in the console:** week by week, Monday to Sunday in the company's time zone, for technician and sales visits:

@@ -418,7 +418,7 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
     if(window.BSYNC)BSYNC.start();
     Relay.start(st=>{this.state=st;if(V.view==='settings')paintLink();this.last=''}).catch(()=>{})},
   inbox(m){
-    if(m.type==='msg'){coachPush({from:'lead',text:m.text,train:true});if(F.typing==='lead')F.typing=false;F.waitQ=null;
+    if(m.type==='msg'){coachPush({from:'lead',text:m.text,train:true,cp:m.cp||null});if(F.typing==='lead')F.typing=false;F.waitQ=null;
       if(m.discount){F.leadDiscount=m.discount;toast(`Discount approved by ${LEAD}. Option 2 updated.`)}else toast(`${LEAD}: ${m.text}`)}
     else if(m.type==='cue'){if(m._at&&Date.now()-m._at>5*60e3)return;   // a live prompt that arrived after a long dead spot is no longer useful
       F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
@@ -438,7 +438,7 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
   },
   snapshot(){
     const vs=visibleSteps();const s=curStep();const miss=liveMissed();const j=F.job||{};
-    return {v:1,tech:techName(),job:{id:j.id,home:j.home,people:j.real?undefined:j.people,booked:j.booked,heat:j.heat},screen:F.screen,t0:F.t0,idx:F.idx,of:vs.length,
+    return {v:1,iid:F.iid||null,tech:techName(),job:{id:j.id,home:j.home,people:j.real?undefined:j.people,booked:j.booked,heat:j.heat},screen:F.screen,t0:F.t0,idx:F.idx,of:vs.length,
       stepLabel:F.screen==='brief'?'Not started':F.screen==='sync'?'Visit complete':s?s.title:'',
       steps:vs.map((x,i)=>({id:x.id,t:x.title,st:miss.some(m=>m.sid===x.id)?'m':(F.screen==='sync'||(F.screen==='step'&&i<F.idx))?'d':(F.screen==='step'&&i===F.idx)?'c':''})),
       consent:F.consent,listen:F.listen,engine:Services.transcription.engine(),micState:F.micState||null,rec:recState(),
