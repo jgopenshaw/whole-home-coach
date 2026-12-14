@@ -2,7 +2,7 @@
    Field app shell: pages, routing, saved visit, settings, install.
    Views: today | visit | coaching | settings
    ========================================================= */
-const FIELD_VIEWS=['today','visit','coaching','settings'];
+const FIELD_VIEWS=['today','visit','calls','coaching','settings'];
 const PROC={source:'built-in template'};
 const VISIT_KEY='whcoach_visit_in_progress_v1';
 function listenMode(){return Services.transcription.mode()}
@@ -40,7 +40,8 @@ function render(){
   if(inVisit){renderField._keep=false;renderField();return}
   $('#phone').innerHTML='';
   if(window.VS&&VS.needsSignIn()){$('#tabbar').hidden=true;$('#app').innerHTML=VS.signInHTML();return}
-  if(V.view==='coaching')renderCoaching();
+  if(V.view==='calls')renderCalls();
+  else if(V.view==='coaching')renderCoaching();
   else if(V.view==='settings')renderSettings();
   else renderToday();
 }

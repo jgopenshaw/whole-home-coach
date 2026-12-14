@@ -48,6 +48,8 @@ jobs:
           grep -q "ALL FOLLOWUP TESTS PASSED" followup.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/review_queue_test.sql | tee review_queue.out
           grep -q "ALL REVIEW QUEUE TESTS PASSED" review_queue.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/my_calls_test.sql | tee my_calls.out
+          grep -q "ALL MY CALLS TESTS PASSED" my_calls.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
       - uses: denoland/setup-deno@v2

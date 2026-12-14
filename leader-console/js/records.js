@@ -121,6 +121,11 @@ function renderVisit() {
      <div class="card" style="display:grid;gap:8px"><h3>Process steps</h3>${steps || '<div class="muted">None recorded.</div>'}</div>
      <div class="card" style="display:grid;gap:8px"><h3>Checklist and readings</h3>${chk || '<div class="muted">None recorded.</div>'}</div>
      <div class="card" style="display:grid;gap:8px"><h3>Coach and leader</h3>${coach || '<div class="muted">No coach activity.</div>'}</div>
+     ${emp.id && ['lead', 'manager', 'admin'].includes((Backend.me() || {}).role) ? `<div class="card" id="commitCard" style="display:grid;gap:8px"><h3>7-day commitment for ${esc((emp.name || '').split(' ')[0])}</h3>
+      <div class="tip">One habit to work on this week. It shows on their phone under My calls until a newer one replaces it.</div>
+      <input class="input" id="recCommit" maxlength="300" placeholder='e.g. Ask "how long do you plan to stay?" on every call' aria-label="Commitment">
+      <input class="input" id="recFocus" maxlength="120" placeholder="Focus area (optional), e.g. Discovery" aria-label="Focus area">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="reccommit">Save commitment</button>${RECS.commitMsg ? `<span class="tip">${esc(RECS.commitMsg)}</span>` : ''}</div></div>` : ''}
      <div class="card" style="display:grid;gap:8px"><h3>Notes</h3>${notes || '<div class="muted">No notes yet.</div>'}
       <textarea class="input" id="recNote" rows="3" placeholder="Coaching note for this visit"></textarea><div><button class="btn" data-act="recnote">Save note</button></div></div>
     </div>`;
@@ -169,7 +174,10 @@ Object.assign(ACT, {
   csignin: () => { Services.store.set('whcoach_console_demo', false); render() },
   csignout: async () => { await Backend.signOut(); Services.store.set('whcoach_console_demo', false); RECS.list = null; RECS.team = null; render() },
   recreload: () => { if (window.RQ) { RQ.data = null; RQ.loaded = false; RQ.err = '' } RECS.list = null; RECS.member = ($('#recMember') || {}).value || ''; renderVisits() },
-  recopen: a => openVisit(a.dataset.id),
+  recopen: a => { RECS.commitMsg = ''; openVisit(a.dataset.id) },
+  reccommit: async () => { const t = ($('#recCommit').value || '').trim(), f = ($('#recFocus').value || '').trim(); if (!t) return toast('Write the one habit first');
+    const { error } = await Backend.db().from('commitments').insert({ member_id: RECS.bundle.employee.id, interaction_id: RECS.sel, text: t, focus: f || null });
+    RECS.commitMsg = error ? 'Not saved: ' + error.message : 'Saved. It shows on their phone under My calls.'; renderVisit() },
   recback: () => { RECS.sel = null; RECS.bundle = null; renderVisits() },
   recbg: () => { RECS.showBg = !RECS.showBg; renderVisit() },
   recrel: async a => { const { error } = await Backend.db().rpc('set_segment_relevance', { p_id: +a.dataset.id, p_relevance: a.dataset.v }); if (error) return toast(error.message); toast(a.dataset.v === 'conversation' ? 'Moved back into the conversation' : 'Set aside as background'); reloadTranscript(RECS.src) },

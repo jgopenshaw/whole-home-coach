@@ -37,6 +37,12 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## My calls and 7-day commitments (new in 0.19.0)
+
+- **A My calls tab on the phone.** It says "[Leader] sees the same scores and notes you see here." It shows this week's commitment and the week's totals (visits, average score, required items done). Below that are the last 30 days of visits, each with the score, the summary headline, one thing done well, one thing to work on, the leader's notes, "Reviewed", and whether the follow-up went out. Tap a visit for its summary and follow-up; an unsent follow-up can still be sent from there. Demo mode shows 3 sample visits, each marked "Sample".
+- **Commitments.** A leader sets the week's commitment (with an optional focus area) on the console's visit page. A commitment sent over the live link from a 1-on-1 shows too; the newer one wins.
+- **Who sees what:** the tech reads only their own. A pod leader writes for their own pod; managers and admins for anyone in the company. Never across companies.
+
 ## Review queue and the 6 AM email (new in 0.18.0)
 
 - **Every morning at 6 AM Arizona** each pod leader gets one email covering yesterday, in the company's time zone (`tenants.settings.timezone`, default America/Phoenix). It lists up to 3 calls to review, each call once: a safety flag first, then the lowest score, then the most required items missed. Spare places go to other calls under 85 or with misses. Then the call to praise and the pod's checklist completion, per person. No customer names. No email on a day with no finished visits.
