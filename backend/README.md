@@ -26,8 +26,10 @@ Read next: [AI integration](../docs/AI_INTEGRATION.md) · [Customer data and AI 
    - `SUPABASE_PROJECT_REF`: the id in the project URL (`https://<this part>.supabase.co`)
    - `SUPABASE_DB_PASSWORD`: from step 1
    - `DEEPGRAM_API_KEY` (optional but recommended): console.deepgram.com > API Keys. New accounts get $200 of free credit
+   - `ANTHROPIC_API_KEY` (optional): console.anthropic.com > API Keys. Marks TV, radio and side talk in transcripts; off without it
+   - `RESEND_API_KEY`, `HEALTH_EMAIL_TO`, `HEALTH_EMAIL_FROM` (optional): the daily health email
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings > API): only for the daily audio clean-up
-   Then Actions > **deploy-backend** > Run workflow. It creates every table and deploys the recording function. It runs again by itself whenever the backend changes.
+   Then Actions > **deploy-backend** > Run workflow. It creates every table, deploys the functions and copies the optional keys to Supabase. It runs again by itself whenever the backend changes. It uses Supabase CLI 3.5.0 (pinned in the workflow), which needs `db push --remote` and a yes for every change to the hosted project; the workflow gives both. Until the first three secrets are set, the run passes with the note "Supabase secrets are not set yet; skipping deploy" and changes nothing.
 4. **Add the company and pods.** Supabase > SQL Editor: paste `supabase/seed/pilot_company.sql` with the real names, emails and states filled in, and run it once. Later, leaders add people from the console's Team tab.
 5. **Send Claude the Project URL and the anon public key** (Project Settings > API). They are safe to put in the apps (the database decides who sees what) and go into `field-app/js/config.js` and `leader-console/js/config.js`.
 
