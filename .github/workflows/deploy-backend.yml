@@ -56,6 +56,10 @@ jobs:
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy recording --no-verify-jwt --remote="$PROJECT_REF" --yes
+      - name: Deploy the re-scoring function
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy rescore --remote="$PROJECT_REF" --yes
       - name: Deploy the health report function
         if: env.skip != '1'
         working-directory: backend

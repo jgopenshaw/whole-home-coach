@@ -42,12 +42,21 @@ jobs:
           grep -q "ALL REALTIME TESTS PASSED" realtime.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/vocabulary_test.sql | tee vocabulary.out
           grep -q "ALL VOCABULARY TESTS PASSED" vocabulary.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/rescore_test.sql | tee rescore.out
+          grep -q "ALL RESCORE TESTS PASSED" rescore.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
         working-directory: backend/supabase/functions/recording
         run: |
           deno test lib_test.ts vocab_test.ts
+          deno check index.ts
+      - name: Server scoring rules are generated from the apps (fails if out of date)
+        run: node scripts/gen-server-rules.mjs --check
+      - name: Re-scoring function tests and type check
+        working-directory: backend/supabase/functions/rescore
+        run: |
+          deno test score_test.ts
           deno check index.ts
       - name: Health report function tests and type check
         working-directory: backend/supabase/functions/health

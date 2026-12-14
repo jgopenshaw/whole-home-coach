@@ -151,6 +151,7 @@ function salesSeed(){
 }
 
 /* ---------------- live coach trigger engine ---------------- */
+/* @server-rules:begin sales-triggers */
 const REP_SP=['T','R'],HO_SP=['H','H2'];
 const TRIG_KINDS={phrase:'Words heard',talk:'Rep talk ratio',shallow:'Rep moves on after a short answer',leave:'Rep leaves the step with items open'};
 const TRIG_SCOPES={step:'Only during this step',after:'From this step on',visit:'Any time in the visit'};
@@ -158,7 +159,8 @@ const TRIG_WHO={rep:'Rep',homeowner:'Homeowner',anyone:'Anyone'};
 function txMins(at){const m=/^(\d+):(\d\d)$/.exec(at||'');return m?(+m[1])+(+m[2])/60:null}
 function phraseRe(p){return new RegExp('(^|[^a-z0-9])'+p.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}
 const _reCache={};function hit(text,p){const r=_reCache[p]||(_reCache[p]=phraseRe(p));return r.test(text)}
-function isDoneVal(v){return v==='done'||v===true||(v&&typeof v==='object'&&v.r==='pass')||(typeof v==='string'&&v!==''&&v!=='done'&&v!=='skip')||(Array.isArray(v)&&v.length>0)||(typeof v==='number')}
+// a check counts as done once it has a result, pass or fail: recording a failed check is doing the step
+function isDoneVal(v){return v==='done'||v===true||(v&&typeof v==='object'&&!Array.isArray(v)&&!!v.r)||(typeof v==='string'&&v!==''&&v!=='done'&&v!=='skip')||(Array.isArray(v)&&v.length>0)||(typeof v==='number')}
 function stepOfLine(l,steps){if(l.si)return l.si;const s=steps.find(x=>x.title===l.step);return s?s.id:null}
 /** proc: process; v: {tx, data, screen, idx, order:[visible step ids]}. Returns fired triggers (first match each). */
 function evalTriggers(proc,v){
@@ -202,6 +204,7 @@ function evalTriggers(proc,v){
     }}
   return out;
 }
+/* @server-rules:end sales-triggers */
 function trigPrompt(f){return String(f.t.prompt||'').replace(/\{phrase\}/g,f.phrase||'').replace(/\{quote\}/g,f.line?f.line.text:'').replace(/\{ratio\}/g,f.ratio!=null?f.ratio+'%':'')}
 /** Records newly fired triggers into memo (object keyed by trigger key). Returns the new ones. */
 function trigScan(memo,proc,v,clockNow){
@@ -213,6 +216,7 @@ function trigScan(memo,proc,v,clockNow){
 }
 
 /* ---------------- 100-point sales call scorecard ---------------- */
+/* @server-rules:begin sales-scorecard */
 const SCORECARD=[
  {key:'disc',name:'Discovery and audit alignment',max:30,items:[
   {id:'drivers',label:'Uncovered emotional and practical drivers',max:10,desc:'Went beyond basic specs and price to ask what the homeowner wants to solve, how long they plan to stay, and which comfort, health or utility bill issues matter most.'},
@@ -283,3 +287,4 @@ function salesScore(v,fired,adj){
   const catRank=cats.slice().sort((a,b)=>b.pts/b.max-a.pts/a.max);
   return {total,tier:scTier(total),cats,talk,takeaways:gaps.slice(0,total>=85?1:2),win:wins.find(w=>w.moment&&w.good)||wins.find(w=>w.moment&&!w.neg)||wins[0]||null,strongest:catRank[0],weakest:catRank[catRank.length-1],focus:gaps[0]||null};
 }
+/* @server-rules:end sales-scorecard */
