@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Ethical sales psychology (new in 0.16.0)
+
+- **Optional checklist items** in all four built-in processes (technician, sales, CSR, outbound), each with a "Psychology:" tip: ask permission and say "no" is fine; an implication question; the #1 priority in their words; good news first; a recap; the honest cost of waiting (once); label the concern; the right-to-cancel notice; a calm close; and on systems 10+ years old, the repair-vs-replace math. They are never required, and no existing step or item was reworded.
+- **Live prompts:** the homeowner says they are worried (label it); leans toward waiting (cost of waiting, once); the rep talks through the options without a pause (new trigger kind "Rep talks without a pause"); a replacement pitch in the first 10 minutes.
+- **Ethics guards:** pressure lines, scare talk and vague social proof get a prompt. On the sales scorecard each pressure or scare line costs 4 points on "Stayed calm" (8 at most). Labeling the concern earns 4 instead of 2 on "Isolated" when the objection was not fully isolated.
+- **One place for the words:** every word list is in `js/psychology.js` (shared, loaded before the processes are seeded).
+- **Picking it up:** the built-in templates are now version 2. In the builder, a saved built-in shows "A newer built-in version is available"; press **Restore built-in version** and publish.
+- Have counsel confirm the right-to-cancel wording for each state you work in.
+
 ## Price book, job notes, checks before publishing, real coaching (new in 0.15.0)
 
 - **Price book.** In the console builder, the options step has a Price book card: the three option names, the membership plan, the add-on, the replacement option (from age, what it includes, total, monthly, months, APR) and every check's repair price in one list. A check can be marked "Quote on site" (the built-in CO check is). The price book is published with the process.

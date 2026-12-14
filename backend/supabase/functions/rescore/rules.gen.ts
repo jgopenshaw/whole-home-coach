@@ -5,7 +5,7 @@
 
 // ---- from field-app/js/sales.js (sales-triggers) ----
 const REP_SP=['T','R'],HO_SP=['H','H2'];
-const TRIG_KINDS={phrase:'Words heard',talk:'Rep talk ratio',shallow:'Rep moves on after a short answer',leave:'Rep leaves the step with items open'};
+const TRIG_KINDS={phrase:'Words heard',talk:'Rep talk ratio',monologue:'Rep talks without a pause',shallow:'Rep moves on after a short answer',leave:'Rep leaves the step with items open'};
 const TRIG_SCOPES={step:'Only during this step',after:'From this step on',visit:'Any time in the visit'};
 const TRIG_WHO={rep:'Rep',homeowner:'Homeowner',anyone:'Anyone'};
 function txMins(at){const m=/^(\d+):(\d\d)$/.exec(at||'');return m?(+m[1])+(+m[2])/60:null}
@@ -31,6 +31,13 @@ function evalTriggers(proc,v){
         let rep=0,ho=0,first=null;for(const x of lines){if(x.si!==si)continue;const w=String(x.l.text).split(/\s+/).length;if(REP_SP.includes(x.l.sp))rep+=w;else if(HO_SP.includes(x.l.sp))ho+=w;else continue;
           if(rep+ho>=(t.minWords||60)&&rep/(rep+ho)*100>(t.threshold||50)&&!first){first=x.l}}
         if(first)push({key:t.id,t,s,line:first,at:first.at,ratio:Math.round(rep/(rep+ho)*100)});
+        continue;
+      }
+      if(t.kind==='monologue'){   // the rep keeps talking, with no homeowner line, past minWords words in this step
+        let run=0,start=null;for(const x of lines){if(x.si!==si)continue;const sp=x.l.sp;
+          if(HO_SP.includes(sp)){run=0;start=null;continue}if(!REP_SP.includes(sp))continue;
+          if(!start)start=x.l;run+=String(x.l.text).split(/\s+/).length;
+          if(run>=(t.minWords||120)){push({key:t.id,t,s,line:start,at:start.at,words:run});break}}
         continue;
       }
       if(t.kind==='shallow'){   // rep asks a question, homeowner gives a short answer, rep moves on without a follow-up question
@@ -109,9 +116,11 @@ function salesScore(v,fired,adj){
     R.pace={pts:p,why:talk==null?(done('k_fit')?'Asked which option fits (talk time needs speaker labels).':'Talk time needs speaker labels.'):`Rep talk time ${talk}%${done('k_fit')?', asked which option fits':''}.`}}
   // Objections
   { let p=done('k_listen')?10:objHeard?5:8;
-    R.calm={pts:p,why:done('k_listen')?'Listened calmly through the objections.':objHeard?'Objections came up; calm listening not recorded.':'No objections came up.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))}}
-  { let p=done('k_isolate')?10:objHeard?2:7;
-    R.isolate={pts:p,why:done('k_isolate')?'Isolated the real objection before solving.':objHeard?'Objection heard but not isolated before solving.':'No objection to isolate.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))||mom(has('t_obj_spouse')),neg:!!objHeard&&!done('k_isolate')}}
+    // ethics guards: each pressure or scare line costs 4 points, 8 at most
+    const bad=has('t_psy_pressure').concat(has('t_psy_scare'));const cost=Math.min(8,4*bad.length);p=Math.max(0,p-cost);
+    R.calm={pts:p,why:(done('k_listen')?'Listened calmly through the objections.':objHeard?'Objections came up; calm listening not recorded.':'No objections came up.')+(bad.length?` ${bad.length} pressure or scare line${bad.length>1?'s':''} (−${cost}).`:''),moment:mom(bad)||mom(has('t_obj_price'))||mom(has('t_obj_shop')),neg:bad.length>0}}
+  { const lab=done('k_label');let p=done('k_isolate')?10:objHeard?(lab?4:2):7;
+    R.isolate={pts:p,why:done('k_isolate')?'Isolated the real objection before solving.':objHeard?(lab?'Labeled the concern, but did not isolate the real objection before solving.':'Objection heard but not isolated before solving.'):'No objection to isolate.',moment:mom(has('t_obj_price'))||mom(has('t_obj_shop'))||mom(has('t_obj_spouse')),neg:!!objHeard&&!done('k_isolate')}}
   { const disc=+(v.leadDiscount||0);let p=disc&&!done('k_isolate')?1:disc?4:done('k_incent')||!objHeard?5:4;
     R.margin={pts:p,why:disc?`Used a ${Math.round(disc*100)}% discount${done('k_isolate')?' after isolating':' before isolating the objection'}.`:'No discount given.',moment:firstLine(/discount|% off|knock off|best price/i),neg:!!disc&&!done('k_isolate')}}
   // Closing

@@ -38,6 +38,7 @@ function templatesHTML(){
       <button class="btn small" data-act="tdup">Save a copy as a new template</button>
       ${B.builtin?`<button class="btn small ghost" data-act="reset">Restore built-in version</button>`:''}
       <button class="btn small ghost danger" data-act="tdel" ${LIB.active[B.track]===B.id?'disabled title="Switch the phones to another template first"':''}>Delete template</button></div>
+    ${B.builtin&&(B.rev||1)<(seedFor(B.track).rev||1)?`<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>`:''}
   </div>`;
 }
 function renderBuilder(){
@@ -117,6 +118,7 @@ function trigRow(s,t,i){
         <label class="lbl"><span>Fires when</span>${sel('kind',TRIG_KINDS,t.kind)}</label>
         ${t.kind==='phrase'?`<label class="lbl"><span>Said by</span>${sel('who',TRIG_WHO,t.who)}</label><label class="lbl"><span>Listen</span>${sel('scope',TRIG_SCOPES,t.scope)}</label>`:''}
         ${t.kind==='talk'?`<label class="lbl"><span>Rep talks more than (%)</span><input class="input mono" id="tgth-${t.id}" data-tb="threshold" data-tid="${t.id}" value="${t.threshold??50}" inputmode="decimal"></label><label class="lbl"><span>After at least (words)</span><input class="input mono" id="tgmw-${t.id}" data-tb="minWords" data-tid="${t.id}" value="${t.minWords??60}" inputmode="decimal"></label>`:''}
+        ${t.kind==='monologue'?`<label class="lbl"><span>Rep talks without a reply for at least (words)</span><input class="input mono" id="tgmw-${t.id}" data-tb="minWords" data-tid="${t.id}" value="${t.minWords??120}" inputmode="decimal"></label>`:''}
       </div>
       ${t.kind==='phrase'?`<label class="lbl"><span>Any of these words or phrases (comma separated)</span><input class="input" id="tgph-${t.id}" data-tb="phrases" data-tid="${t.id}" value="${csv(t.phrases)}"></label>
       <div class="grid2"><label class="lbl"><span>And also one of these in the same sentence (optional)</span><input class="input" id="tgal-${t.id}" data-tb="also" data-tid="${t.id}" value="${csv(t.also)}"></label>

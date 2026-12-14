@@ -23,8 +23,10 @@ function seed(){
     {id:'f_concern',type:'longtext',label:"Homeowner's main concern (their words)",required:true,st:'Job › Summary',demo:'Upstairs bedrooms run 5 to 6 degrees hotter. Power bill was $412 in August.'},
     {id:'f_comfort',type:'multi',label:'Comfort issues mentioned',options:['Uneven rooms','High bills','Noise','Humidity','Dust / allergies','None'],st:'Job › Tags',demo:['Uneven rooms','High bills']},
     {id:'f_stay',type:'pick',label:'How long do they plan to stay in the home?',options:['Under 2 yrs','2 to 5 yrs','5+ yrs'],st:'Customer › Custom field (mock)',demo:'5+ yrs'},
-    {id:'f_dm',type:'pick',label:'All decision makers present?',options:['Yes','No'],required:true,st:'Job › Custom field (mock)',demo:'Yes'}
-   ]},
+    {id:'f_dm',type:'pick',label:'All decision makers present?',options:['Yes','No'],required:true,st:'Job › Custom field (mock)',demo:'Yes'},
+    psyItem('k_psy_permission','permission','Ask permission to check everything and say "no" is a fine answer','Job › Custom field (mock)')
+   ],
+   triggers:[psyTriggers.worry(),psyTriggers.replaceEarly(),...psyTriggers.guards()]},
   {id:'s_equip',key:'equip',title:'Identify the equipment',
    goal:'Record what is installed so the right checks appear and the proposal fits this home.',
    coach:'Photo both data plates before you open anything. The system type you pick turns the heat pump and gas furnace checks on or off.',
@@ -103,14 +105,22 @@ function seed(){
    fields:[
     {id:'f_priority',type:'pick',label:'What matters most to them?',options:['Safety','Reliability','Comfort','Lower bills','Budget'],required:true,st:'Job › Custom field (mock)',demo:'Comfort'},
     {id:'f_fin',type:'pick',label:'Interested in monthly payments?',options:['Yes','Maybe','No'],st:'Customer › Custom field (mock)',demo:'Maybe'},
-    {id:'f_rnotes',type:'longtext',label:'Notes from the conversation',st:'Job › Summary',demo:'Wife works from home upstairs. Worried about the CO alarm. Asked how long the system has left.'}
+    {id:'f_rnotes',type:'longtext',label:'Notes from the conversation',st:'Job › Summary',demo:'Wife works from home upstairs. Worried about the CO alarm. Asked how long the system has left.'},
+    psyItem('k_psy_goodnews','goodnews','Share the good news first: what is working well','Job › Custom field (mock)'),
+    psyItem('k_psy_priority','priority','Get their number one priority in their own words','Job › Custom field (mock)'),
+    psyItem('k_psy_implication','implication','Ask an implication question: what does the problem lead to?','Job › Custom field (mock)')
    ]},
   {id:'s_present',key:'present',title:'Present options',special:'proposal',
    goal:'Show the three options built from today\'s findings, let the homeowner choose, and capture any objection in their words.',
    coach:'Present all three, top to bottom. Stop talking after the price and let them react.',
    fields:[
-    {id:'f_obj',type:'multi',label:'Objections heard',options:['Price','Need to think','Spouse not here','Get other quotes','Timing','None'],st:'Job › Tags',demo:['Price']}
-   ]},
+    {id:'f_obj',type:'multi',label:'Objections heard',options:['Price','Need to think','Spouse not here','Get other quotes','Timing','None'],st:'Job › Tags',demo:['Price']},
+    psyItem('k_psy_math','math','On systems 10+ years old, show the repair-vs-replace math','Job › Custom field (mock)'),
+    psyItem('k_psy_costwait','costwait','If they lean toward waiting, give the honest cost of waiting once','Job › Custom field (mock)'),
+    psyItem('k_label','label','Label the concern before answering it','Job › Custom field (mock)'),
+    psyItem('k_psy_calm','calmclose','Calm close: ask once, then stop talking','Job › Custom field (mock)')
+   ],
+   triggers:[psyTriggers.waiting(),psyTriggers.monologue()]},
   {id:'s_close',key:'close',title:'Close and set follow-up',
    goal:'Record the outcome, get the signature if sold, and set a specific follow-up if not.',
    coach:'Never leave without a date and time for the next touch.',
@@ -118,10 +128,12 @@ function seed(){
     {id:'f_outcome',type:'pick',label:'Outcome',options:['Sold today','Follow-up scheduled','Tune-up only'],required:true,st:'Job › Outcome tag',demo:'Sold today'},
     {id:'f_sig',type:'photo',label:'Signed estimate',st:'Estimate › Signature',demo:1},
     {id:'f_fu',type:'text',label:'Follow-up date and time',st:'Follow-up task › Due',demo:'Thu Dec 3, 5:30 PM'},
-    {id:'f_fnotes',type:'longtext',label:'Notes for the follow-up',st:'Follow-up task › Notes',demo:'Install crew to confirm parts. Send CO monitor placement guide.'}
+    {id:'f_fnotes',type:'longtext',label:'Notes for the follow-up',st:'Follow-up task › Notes',demo:'Install crew to confirm parts. Send CO monitor placement guide.'},
+    psyItem('k_psy_recap','recap','Recap in their words and ask "Did I get that right?"','Job › Custom field (mock)'),
+    psyItem('k_psy_cancel','cancel','If sold, explain the right to cancel before they sign','Job › Custom field (mock)')
    ]}
   ];
-  return {id:'tpl_tune',track:'tech',builtin:true,name:'Whole-home tune-up visit',version:1,steps,pricebook:samplePricebook()};
+  return {id:'tpl_tune',track:'tech',builtin:true,name:'Whole-home tune-up visit',version:2,rev:2,steps,pricebook:samplePricebook()};
 }
 
 /* ---------------- state ---------------- */
