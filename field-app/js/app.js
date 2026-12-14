@@ -511,6 +511,10 @@ function asrTestHTML(){
    <div class="msgs" style="max-height:220px;overflow:auto">${ASRT.lines.map(l=>`<div class="tx ho"><span class="sp">${l.tone?`<span class="tone">${esc(l.tone)}</span>`:''}</span><span>${esc(l.text)}</span></div>`).join('')}</div>`;
 }
 function asrTestPaint(){const el=document.getElementById('asrTest');if(el)el.innerHTML=asrTestHTML()}
+async function copyText(t){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);return true}}catch(e){}
+  try{const el=document.createElement('textarea');el.value=t;el.setAttribute('readonly','');el.style.position='fixed';el.style.opacity='0';document.body.appendChild(el);el.select();const ok=document.execCommand('copy');el.remove();return ok}catch(e){return false}
+}
 Object.assign(ACT,{
   asrtest:()=>{if(F.screen==='step'&&F.listen==='mic'){toast('Finish the visit in progress first');return}
     ASRT.on=true;ASRT.lines=[];ASRT.state='starting';renderSettings();
@@ -580,6 +584,12 @@ Object.assign(ACT,{
     if(window.VS)VS.finish(payload);
     F.sync={done:0};renderField();
     Services.serviceTitan.syncVisit(payload,n=>{F.sync.done=n;renderField()}).then(r=>{toast(r&&r.simulated?'Synced to ServiceTitan (simulated)':'Synced to ServiceTitan')}).catch(()=>{F.sync=null;renderField();toast('Sync failed. It will retry when you are back online.')})},
+  finishcopy:async()=>{
+    const notes=jobNotes();const ok=await copyText(notes);
+    if(window.VS)VS.finish({copied:true,notes,outcome:F.data.f_outcome||null});
+    F.sync={done:1,copied:true};renderField();toast(ok?'Visit saved. Notes copied: paste them into the job.':'Visit saved. Copy the notes from the screen.');
+  },
+  copynotes:async()=>{toast(await copyText(jobNotes())?'Notes copied.':'Select the notes on the screen to copy them.')},
   restart:()=>{if(window.VS&&F.iid&&F.screen!=='brief')VS.capture({status:F.sync?'completed':'abandoned',ended_at:new Date().toISOString()});LIVE.cleared();F.auto=false;F.timers.forEach(clearTimeout);stopListening();applyPendingProc();F=freshVisit();clearVisit();setView('today')},
   coachview:()=>setView('coaching'),
   clearproc:()=>{Services.process.clearImported(role());boot(true)},

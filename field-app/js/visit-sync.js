@@ -173,7 +173,10 @@ const VS = (() => {
     // the server scores the visit again from the full recording when it arrives; ask now too, so a visit
     // without a recording still gets its server score (function "rescore")
     Backend.call('rescore', { interaction_id: iid });
-    if (payload) Backend.put('integration_syncs', [{ interaction_id: iid, system: 'servicetitan', status: 'simulated', request: payload }], 'id', true);
+    // signed-in visits copy the job notes for the tech to paste; nothing claims a sync that did not happen
+    if (payload) Backend.put('integration_syncs', [payload.copied
+      ? { interaction_id: iid, system: 'job_notes', status: 'copied', request: { notes: payload.notes, outcome: payload.outcome || null } }
+      : { interaction_id: iid, system: 'servicetitan', status: 'simulated', request: payload }], 'id', true);
   }
 
   /* ---------- recording ---------- */

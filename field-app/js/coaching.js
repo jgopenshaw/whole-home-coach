@@ -33,6 +33,37 @@ const BS={
 const AIMORE=['Bring up what they said mattered most before you say any number. Coach can show you their top priority on the options screen.','Use the reading, not the adjective: "0.78 against a 0.5 max" lands better than "your ductwork is bad".','If they mention a competitor by name, ask what they liked about them. It tells you what to stack.'];
 const PLAYBOOK=[];
 function rpState(){return V.rp||(V.rp={i:0,picks:[],typed:''})}
+/* Role-play from the real visit (signed in): it starts with the customer's own objection from the call, at its
+   time, and uses their top priority and the price book's option and plan names. It then covers the other common
+   objections: price, think about it, spouse, other quotes, timing. The demo keeps its scripted story (RP). */
+function realRP(){
+  if(!(typeof REAL==='function'&&REAL())||!window.Scoring)return null;
+  const lines=visitLines(),objs=Scoring.findObjections(lines),pr=priorities()[0],pb=pbOf(P);
+  const top=pr?pr.short.toLowerCase():'what they told you matters most',opt2=pb.names.recommended,plan=pb.plan.short||'the membership plan';
+  const say={price:"That's more than I was expecting.",think:'We need to think about it.',spouse:'I need to talk it over with my spouse first.',quotes:"We're getting a couple of other quotes.",timing:"It's not the right time. Maybe next season."};
+  const R={
+    price:h=>({ho:h,opts:[[`Fair question. Before we talk price, which matters most to you: ${top}, or keeping the cost down today?`,95,`Strong. You brought it back to ${top} before any number.`],
+      ['Let me see what discount I can get you.',40,'You went to a discount before restating the value. Ask a question first.'],
+      ['Our prices are the same for everyone.',50,'True, but it ends the conversation. Ask what feels like too much.']]}),
+    think:h=>({ho:h,opts:[['Of course. So I know what to send you, which part do you want to think about: the need, the price, or us?',94,'Good. You isolated the real concern without pushing.'],
+      ["Sure, I'll email you the quote.",35,'The moment passes. Find out what they want to think about and set a time to talk.'],
+      ['The price is only good today.',10,'That is pressure. Never use false urgency.']]}),
+    spouse:h=>({ho:h,opts:[['That makes sense. Could we get them on a quick video call now, or set a time when you are both home?',93,'Good. You kept both decision makers in the conversation.'],
+      ['What if I knock some off so you can decide now?',30,'A discount does not solve a missing decision maker.'],
+      ["Okay, call us when you're ready.",35,'Leave with a time to talk to both of them.']]}),
+    quotes:h=>({ho:h,opts:[[`That's smart. When you compare, check that each quote fixes ${top}. What would make one of them the right choice for you?`,94,'Strong. You agreed, gave them a fair way to compare, and asked a question.'],
+      ["We'll beat any price.",20,'That trains them to shop on price alone and gives away margin.'],
+      ["You don't need other quotes.",25,'Arguing about other bids costs trust.']]}),
+    timing:h=>({ho:h,opts:[[`Understood. What happens with ${top} if nothing changes until then? ${opt2} with ${plan} is one way to cover it in the meantime.`,92,'Good. The honest cost of waiting, and a smaller step, without pressure.'],
+      ['This could break any day.',15,'Scare talk. Say what you saw and measured instead.'],
+      ["Okay, I'll check back next year.",40,'Leave with a specific next step.']]})};
+  const order=['price','think','spouse','quotes','timing'];
+  const first=objs[0];
+  const kinds=first?[first.kind,...order.filter(k=>k!==first.kind)]:order;
+  const rounds=kinds.map((k,i)=>Object.assign(R[k](i===0&&first?first.text:say[k]),{kind:k,from:i===0&&first?first:null}));
+  return {title:first?`Their own objection from the call (${first.at}), then the other common ones`:'The common objections, with their top priority',real:true,rounds};
+}
+function curRP(){return realRP()||RP}
 /* Technician visit score. A visit that has run is scored live with the shared 100-point rules (scoring.js
    techVisitScore): process adherence 25, discovery 15, listening for priorities 15, presenting options 20,
    objection handling 10, closing 15, each with a reason and the moment it came from. Only the demo, before the
@@ -62,7 +93,7 @@ function renderCoaching(){
   if(trackOf(P)==='sales')return renderSalesCoaching();
   if(typeof isConv==='function'&&isConv(trackOf(P)))return renderConvCoaching();
   const sc=scoreCard();const r=rpState();const bk=V.bs||'cheaper';const b=BS[bk];
-  const rd=RP.rounds[r.i];const finished=r.i>=RP.rounds.length;
+  const RPx=curRP();const rd=RPx.rounds[r.i];const finished=r.i>=RPx.rounds.length;
   const rpAvg=r.picks.length?Math.round(r.picks.reduce((t,p)=>t+p.s,0)/r.picks.length):null;
   keepFocus(()=>{$('#app').innerHTML=(window.COACH_OPEN||'')+`
   <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · Dylan R. · Alvarez residence</span><h2 style="font-size:28px">Coaching</h2></div>
@@ -73,6 +104,7 @@ function renderCoaching(){
     ${sc.live?`<div class="tip" style="margin-top:10px">${esc(sc.tier)}: 85 and up is strong, 70 to 84 is developing.</div>`:'<div class="tip" style="margin-top:10px">Sample: pod average this month 79; Dylan\'s last 10 calls 76 → 84.</div>'}</div>
    <div style="display:grid;gap:16px">
     ${sc.live?`<div class="card"><h3>What you did well</h3><div class="ins-list">${sc.sc.strengths.length?sc.sc.strengths.map(t=>`<div class="ins-item"><span>${esc(t)}</span></div>`).join(''):'<div class="ins-item"><span>Nothing scored full marks yet. Pick one thing below for the next visit.</span></div>'}</div></div>
+    <div class="card" id="weakTips"><h3>Three tips from this visit</h3><div class="ins-list">${sc.sc.lines.slice().sort((a,b)=>a.pts/a.max-b.pts/b.max||b.max-a.max).slice(0,3).map(l=>`<div class="ins-item"><span><b>${esc(l.label)}</b> <span class="mono">${l.pts}/${l.max}</span> · ${esc(l.tip||l.why)}</span>${l.moment?`<span class="src">${esc(l.moment.at)}</span>`:''}</div>`).join('')}</div></div>
     <div class="card"><h3>Opportunities</h3><div class="ins-list">${sc.sc.improvements.map(t=>`<div class="ins-item"><span>${esc(t)}</span></div>`).join('')}${sc.miss.map(m=>`<div class="ins-item"><span>${esc(m.what)} on "${esc(m.step)}".</span><span class="src">Process</span></div>`).join('')}${!sc.sc.improvements.length&&!sc.miss.length?'<div class="ins-item"><span>Nothing to fix from this visit.</span></div>':''}</div></div>`:`    <div class="card"><h3>What you did well</h3><div class="ins-list">
      <div class="ins-item"><span>Let Karen describe the upstairs in her own words and wrote it down.</span><span class="src">00:24</span></div>
      <div class="ins-item"><span>Showed the meter next to the label on the capacitor instead of just saying "it's bad".</span><span class="src">Indoor</span></div>
@@ -90,12 +122,12 @@ ${rpHTML()}
 ${bsHTML()}
   </div>`+(window.COACH_CLOSE||'');});
 }
-function rpHTML(){const r=rpState();const rd=RP.rounds[r.i];const finished=r.i>=RP.rounds.length;
+function rpHTML(){const RPx=curRP();const r=rpState();const rd=RPx.rounds[r.i];const finished=r.i>=RPx.rounds.length;const who=RPx.real?'Homeowner (AI)':'Tom (AI)';
   const rpAvg=r.picks.length?Math.round(r.picks.reduce((t,p)=>t+p.s,0)/r.picks.length):null;
-  return `   <div class="card" style="display:grid;gap:10px"><div class="rec-top"><h3>Role-play right now</h3><span class="pill ai">AI plays Tom</span></div>
-    <div class="tip">Scenario: ${esc(RP.title)}. Built from the moment on today's call. Round ${Math.min(r.i+1,3)} of 3.</div>
-    <div class="txbox" style="max-height:none">${r.picks.map((p,i)=>`<div class="tx ho"><span class="sp">Tom (AI)</span><span>${esc(RP.rounds[i].ho)}</span></div><div class="tx"><span class="sp">You</span><span>${esc(p.text)}</span></div><div class="txcue"><b>${p.s}/100</b> · ${esc(p.fb)}</div>`).join('')}
-     ${!finished?`<div class="tx ho"><span class="sp">Tom (AI)</span><span>${esc(rd.ho)}</span></div>`:''}</div>
+  return `   <div class="card" style="display:grid;gap:10px"><div class="rec-top"><h3>Role-play right now</h3><span class="pill ai">${RPx.real?'AI plays the homeowner':'AI plays Tom'}</span></div>
+    <div class="tip" id="rpTitle">Scenario: ${esc(RPx.title)}.${RPx.real?'':' Built from the moment on today\'s call.'} Round ${Math.min(r.i+1,RPx.rounds.length)} of ${RPx.rounds.length}.</div>
+    <div class="txbox" style="max-height:none">${r.picks.map((p,i)=>`<div class="tx ho"><span class="sp">${who}</span><span>${esc(RPx.rounds[i].ho)}</span></div><div class="tx"><span class="sp">You</span><span>${esc(p.text)}</span></div><div class="txcue"><b>${p.s}/100</b> · ${esc(p.fb)}</div>`).join('')}
+     ${!finished?`<div class="tx ho"><span class="sp">${who}</span><span>${esc(rd.ho)}</span>${rd.from?` <span class="mono">said at ${esc(rd.from.at)}</span>`:''}</div>`:''}</div>
     ${!finished?`<div class="eyebrow">Pick your answer or say your own</div><div style="display:grid;gap:6px">${rd.opts.map((o,i)=>`<button class="btn" style="justify-content:flex-start;text-align:left;font-weight:500" data-act="rppick" data-i="${i}">${esc(o[0])}</button>`).join('')}</div>
      <form class="compose" id="rpForm" style="padding:0"><input class="input" id="rpIn" value="${esc(r.typed)}" placeholder="Or type what you'd say (voice in the real app)" autocomplete="off"><button class="btn primary">Answer</button></form>`
      :`<div class="banner ${rpAvg>=80?'pass':'ai'}"><b>Role-play score ${rpAvg}/100.</b>&nbsp;${rpAvg>=80?'Ready for the next price objection. Saved to your coaching record.':'Try again: lead with their priority before any number.'}</div><div><button class="btn" data-act="rpreset">Run it again</button></div>`}
@@ -117,9 +149,10 @@ function rpTyped(t){const l=t.toLowerCase();let s=45,fb='Okay. Next time tie it 
   if(/upstairs|matter|priorit|most/.test(l)){s=88;fb='Good. You brought it back to their priority.'}
   if(/thursday|schedule|lock|today/.test(l)&&rpState().i===2){s=92;fb='Clear close on their signal.'}
   if(/discount|% off|manager/.test(l)){s=Math.min(s,50);fb='You reached for a discount. Re-anchor on value first.'}
+  if(/only (good|valid) (today|tonight)|price goes up|any day now|break any day|could kill|death trap|everyone in (your|the) neighborhood/.test(l)){s=10;fb='That is pressure or scare talk. Say what you saw and measured, and let them decide.'}
   return [s,fb]}
 Object.assign(ACT,{
-  rppick:a=>{const r=rpState();const o=RP.rounds[r.i].opts[+a.dataset.i];rpAnswer(o[0],o[1],o[2])},
+  rppick:a=>{const r=rpState();const o=curRP().rounds[r.i].opts[+a.dataset.i];rpAnswer(o[0],o[1],o[2])},
   rpreset:()=>{V.rp=null;renderCoaching()},
   bsel:a=>{V.bs=a.dataset.k;renderCoaching()},
   bvote:a=>{const k=V.bs||'cheaper';BSYNC.op({op:'vote',k,id:BS[k].ideas[+a.dataset.i].id});renderCoaching()},

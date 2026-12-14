@@ -37,6 +37,14 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Price book, job notes, checks before publishing, real coaching (new in 0.15.0)
+
+- **Price book.** In the console builder, the options step has a Price book card: the three option names, the membership plan, the add-on, the replacement option (from age, what it includes, total, monthly, months, APR) and every check's repair price in one list. A check can be marked "Quote on site" (the built-in CO check is). The price book is published with the process.
+- **No made-up prices on a real account.** Until a manager ticks "These are our real prices", a signed-in phone shows "Quote on site" on every option. Demo mode keeps its sample prices.
+- **Job notes instead of a pretend sync.** A signed-in visit never says it synced to a field service system. The wrap-up shows job notes (equipment, concern and priorities, every test result with readings, recommendations, options and the chosen one, outcome, follow-up). "Finish visit and copy notes" saves the visit, copies the notes and records it as `copied`. Demo keeps its simulated sync.
+- **Checks before publishing.** Problems block publishing (an unnamed step or item, a pick list with fewer than two choices, a low limit above the high limit, a step tied to system types that do not exist, two items with the same id). Warnings can be published anyway (a step with nothing to fill in, a trigger with no words or no prompt, an unpriced check, a price book not marked real). Each line has "Show me". The built-in templates are clean apart from the price book warning on the technician template until real prices are set.
+- **Coaching from the real visit.** After a real visit the Coaching page gives three tips from the three weakest score lines. The role-play opens with the customer's own objection at its time, uses their top priority and the price book's option and plan names, and covers price, "think about it", spouse, other quotes and timing. Demo keeps its scripted story.
+
 ## Every visit scored again from the full recording (new in 0.14.0)
 
 Before, call scores and "what matters most to the customer" were worked out only on the phone, from live text that stops when the screen goes off. The full transcript that arrives later was never scored, and the technician score's categories were fixed example numbers even on real visits.

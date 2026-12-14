@@ -90,7 +90,7 @@ function seed(){
     chk('Ignitor','Check operation.',{rec:{item:'Replace hot surface ignitor',price:265,cat:'repair'}}),
     chk('Flue venting','Check slope and connections.',{rec:{item:'Repair flue venting',price:320,cat:'safety'}}),
     chk('Differential pressure (2-stage valve)','If 2-stage gas valve. Verify operating correctly.',{demo:{r:'na'}}),
-    chk('CO reading in home','CO detector reading after the unit has run.',{id:'f_co',unit:'ppm',min:0,max:9,rec:{item:'Combustion safety repair',price:null,cat:'safety'},demo:{r:'pass',v:2}}),
+    chk('CO reading in home','CO detector reading after the unit has run.',{id:'f_co',unit:'ppm',min:0,max:9,rec:{item:'Combustion safety repair',price:null,quote:true,cat:'safety'},demo:{r:'pass',v:2}}),
     chk('CO monitor installed','Check whether a CO monitor is in the home.',{rec:{item:'Install CO monitor',price:89,cat:'safety'},demo:{r:'fail',note:'No CO alarm on either floor.'}}),
     chk('Flame sensor','Cleanliness and operation.',{unit:'µA',min:2,max:10,rec:{item:'Clean flame sensor',price:129,cat:'repair'},demo:{r:'fail',v:1.2,note:'Heavy oxide, flame signal low.'}}),
     chk('Furnace safety switches','Proper shutdown operation.',{rec:{item:'Replace limit switch',price:235,cat:'safety'}}),
@@ -121,7 +121,7 @@ function seed(){
     {id:'f_fnotes',type:'longtext',label:'Notes for the follow-up',st:'Follow-up task › Notes',demo:'Install crew to confirm parts. Send CO monitor placement guide.'}
    ]}
   ];
-  return {id:'tpl_tune',track:'tech',builtin:true,name:'Whole-home tune-up visit',version:1,steps};
+  return {id:'tpl_tune',track:'tech',builtin:true,name:'Whole-home tune-up visit',version:1,steps,pricebook:samplePricebook()};
 }
 
 /* ---------------- state ---------------- */
@@ -147,27 +147,51 @@ function stepStatus(s){if(s.special==='hh'){const d=window.HH?HH.done(s):false;r
 function outOfRange(f,v){if(v===''||v==null||isNaN(+v))return false;v=+v;return (f.min!=null&&v<f.min)||(f.max!=null&&v>f.max)}
 function allChecks(){const out=[];for(const s of visibleSteps())for(const f of s.fields)if(f.type==='check')out.push({s,f,d:F.data[f.id]});return out}
 function findings(){return allChecks().filter(x=>x.d&&x.d.r==='fail').map(x=>({...x,rec:x.f.rec||{item:'Repair: '+x.f.label,price:null,cat:'repair'}}))}
+/* ---------------- price book ----------------
+   The options step reads its names and prices from the process's price book (P.pricebook), edited in the leader
+   console's process builder and published with the process. Each check's repair price lives on the check itself
+   ("if failed, recommend" line). Signed-in phones show "Quote on site" for every price until a leader ticks
+   "These are our real prices" (pricebook.set), so sample prices never reach a customer. Demo mode keeps the
+   sample prices below. */
+function samplePricebook(){return {set:false,
+  names:{essential:'Fix what we found',recommended:'Repair and protect',replace:'Replace the system'},
+  plan:{name:'Comfort Club, 1 year (2 tune-ups, priority service)',short:'Comfort Club',price:228,repairPct:15},
+  addon:{item:'Install surge protector',price:395},
+  replace:{fromAge:10,includes:'16 SEER2 matched system, installed; return upgrade for high static; 2 years Comfort Club',total:12850,monthly:149,months:120,apr:9.99}}}
+function pbOf(proc){const d=samplePricebook(),pb=(proc&&proc.pricebook)||{};
+  return {set:!!pb.set,names:Object.assign({},d.names,pb.names),plan:Object.assign({},d.plan,pb.plan),addon:Object.assign({},d.addon,pb.addon),replace:Object.assign({},d.replace,pb.replace)}}
+/** Real prices may be shown: always in the demo; signed in only once a leader marked the price book as real. */
+function pricesReal(proc){return !REAL()||pbOf(proc||P).set}
 const CATORDER={safety:0,repair:1,efficiency:2};
 const CATLABEL={safety:'Safety',repair:'Reliability',efficiency:'Comfort and efficiency'};
 
 function proposal(){
+  const pb=pbOf(P),ok=pricesReal(P),pr=v=>ok&&v!=null&&v!==''?+v:null;
   const fs=findings().sort((a,b)=>CATORDER[a.rec.cat]-CATORDER[b.rec.cat]);
-  const repairs=fs.map(x=>({name:x.rec.item,price:x.rec.price,cat:x.rec.cat}));
-  const base=repairs.reduce((t,r)=>t+(r.price||0),0);
-  const surge=F.data.f_surge&&F.data.f_surge.r!=='pass'&&!fs.some(x=>x.f.id==='f_surge');
+  const repairs=fs.map(x=>({name:x.rec.item||'Repair: '+x.f.label,price:x.rec.quote?null:pr(x.rec.price),quote:!!x.rec.quote,cat:x.rec.cat}));
+  // a line marked "quote on site" is priced at the home: the total adds up the rest and says so
+  const sum=ls=>ls.some(l=>l.price==null&&!l.quote&&l.cat!=='included')?null:ls.reduce((t,r)=>t+(r.price||0),0);
+  const base=sum(repairs);
+  const addonFid=(fs.find(x=>x.rec.item===pb.addon.item)||{}).f;
+  const addonCheck=allChecks().find(x=>x.f.rec&&x.f.rec.item===pb.addon.item);
+  const wantAddon=pb.addon.item&&addonCheck&&addonCheck.d&&addonCheck.d.r!=='pass'&&!addonFid;
   const recLines=[...repairs];
-  if(surge)recLines.push({name:'Install surge protector',price:395,cat:'repair'});
-  recLines.push({name:'Comfort Club, 1 year (2 tune-ups, priority service)',price:228,cat:'plan'});
-  const recSub=recLines.reduce((t,r)=>t+(r.price||0),0);
-  const member=Math.round(repairs.reduce((t,r)=>t+(r.price||0),0)*0.15);
-  const lead=Math.round((recSub-member)*F.leadDiscount);
+  if(wantAddon)recLines.push({name:pb.addon.item,price:pr(pb.addon.price),cat:'repair'});
+  if(pb.plan.name)recLines.push({name:pb.plan.name,price:pr(pb.plan.price),cat:'plan'});
+  const recSub=sum(recLines);
+  const member=base==null||!ok?0:Math.round(base*(+pb.plan.repairPct||0)/100);
+  const lead=recSub==null?0:Math.round((recSub-member)*F.leadDiscount);
   const tiers=[
-    {key:'essential',name:'Fix what we found',sub:'Every failed item, nothing extra.',lines:repairs,adj:[],total:base},
-    {key:'recommended',name:'Repair and protect',sub:'Repairs plus Comfort Club. Members save 15% on repairs.',tag:'Most chosen',lines:recLines,adj:[{name:'Comfort Club 15% on repairs',amt:-member}].concat(lead?[{name:'Sales lead approved, sign today',amt:-lead,lead:true}]:[]),total:recSub-member-lead}
+    {key:'essential',name:pb.names.essential,sub:'Every failed item, nothing extra.',lines:repairs,adj:[],total:base},
+    {key:'recommended',name:pb.names.recommended,sub:`Repairs plus ${pb.plan.short||'the membership plan'}.${+pb.plan.repairPct?` Members save ${+pb.plan.repairPct}% on repairs.`:''}`,tag:'Most chosen',lines:recLines,
+     adj:(member?[{name:`${pb.plan.short||'Plan'} ${+pb.plan.repairPct}% on repairs`,amt:-member}]:[]).concat(lead?[{name:'Sales lead approved, sign today',amt:-lead,lead:true}]:[]),total:recSub==null?null:recSub-member-lead}
   ];
-  const age=+F.data.f_age||0;
-  if(age>=10)tiers.push({key:'replace',name:'Replace the system',sub:`Your system is ${age} years old. New matched system, 10-year parts and labor.`,lines:[{name:'16 SEER2 matched system, installed',price:12850},{name:'Return upgrade for high static',price:0},{name:'2 years Comfort Club included',price:0}],adj:[],total:12850,monthly:'or $149/mo, 120 months (financing example)'});
-  return {fs,tiers};
+  const age=+F.data.f_age||0,rp=pb.replace;
+  if(age>=(+rp.fromAge||10)){const inc=String(rp.includes||'').split(/;|\n/).map(x=>x.trim()).filter(Boolean);
+    tiers.push({key:'replace',name:pb.names.replace,sub:`Your system is ${age} years old.`,lines:inc.map((n,i)=>({name:n,price:i===0?pr(rp.total):0,cat:i===0?'replace':'included'})),adj:[],total:pr(rp.total),
+      monthly:ok&&rp.monthly?`or ${money(rp.monthly)}/mo, ${rp.months} months${rp.apr!=null&&rp.apr!==''?' at '+rp.apr+'% APR':''}`:null})}
+  for(const t of tiers)if(t.total!=null&&t.lines.some(l=>l.quote))t.plusQuote=true;
+  return {fs,tiers,priced:ok};
 }
 
 /* ---------------- coach (simulated) ---------------- */
