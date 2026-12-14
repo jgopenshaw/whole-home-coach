@@ -2,7 +2,7 @@
    Leader console shell: routing, settings, events.
    Views: monitor | builder | dash | insights | coaching | settings
    ========================================================= */
-const VIEWS=['monitor','visits','team','builder','dash','insights','coaching','settings'];
+const VIEWS=['monitor','visits','scoreboard','team','builder','dash','insights','coaching','settings'];
 function hashView(){const h=location.hash.slice(1);if(/^visit\/[0-9a-f-]{36}$/i.test(h)){window.__openVisit=h.slice(6);return 'visits'}return VIEWS.includes(h)?h:'monitor'}   // #visit/<id>: a link from the daily review email
 libInit();V.demoTrack=Services.store.get('whcoach_demo_track','tech')==='sales'?'sales':'tech';P=tplActive(V.demoTrack);V.view=hashView();V.sel=B.steps[0].id;
 function setTrig(tg,key,el){
@@ -18,7 +18,7 @@ function refresh(){if(V.view==='monitor')renderMonitor();else if(V.view==='insig
 function render(){
   VIEWS.forEach(v=>{const t=document.getElementById('tab-'+v);if(t)t.setAttribute('aria-pressed',V.view===v)});
   if(gated()){renderSignIn();return}
-  if(V.view==='visits')return renderVisits();if(V.view==='team')return renderTeam();
+  if(V.view==='visits')return renderVisits();if(V.view==='scoreboard')return renderScoreboard();if(V.view==='team')return renderTeam();
   if(V.view==='builder')renderBuilder();else if(V.view==='dash')renderDash();else if(V.view==='insights')renderInsights();else if(V.view==='coaching')renderCoaching();else if(V.view==='settings')renderSettings();else{$('#app').innerHTML='';renderMonitor()}
 }
 

@@ -37,6 +37,17 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Pilot scoreboard (new in 0.20.0)
+
+- **A Scoreboard tab in the console:** week by week, Monday to Sunday in the company's time zone, for technician and sales visits:
+  - **Close rate on opportunity calls.** An opportunity call is a sales consultation, or a technician visit where a replacement is a real option: heating and cooling or the water heater 10+ years old, the electrical panel 25+, or a replacement option shown.
+  - **Average ticket.**
+  - **Checklist completion.**
+  - **Calls coached:** a live message or guide-back, a leader score, or a leader note.
+- **Pilot to date** sits on top of the weekly rows, each set next to the baseline.
+- **No assumed baseline:** every tile says "Baseline: not entered yet" until a manager or admin enters the company's own pre-pilot numbers and the pilot start date (**Enter baseline**). Blanks stay blank.
+- **Who sees what:** pod leaders see their own pod; managers, admins and analysts see the company or any pod.
+
 ## My calls and 7-day commitments (new in 0.19.0)
 
 - **A My calls tab on the phone.** It says "[Leader] sees the same scores and notes you see here." It shows this week's commitment and the week's totals (visits, average score, required items done). Below that are the last 30 days of visits, each with the score, the summary headline, one thing done well, one thing to work on, the leader's notes, "Reviewed", and whether the follow-up went out. Tap a visit for its summary and follow-up; an unsent follow-up can still be sent from there. Demo mode shows 3 sample visits, each marked "Sample".
