@@ -9,7 +9,7 @@
 // result is stored in public.insights, which is never exported to the AI learning store.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { principlesBlock } from "../_shared/principles.ts";
+import { principlesBlock, type AiCompany } from "../_shared/principles.ts";
 
 // Sonnet 5.5 at low effort: a few cents a visit.
 export const SUMMARY_MODEL = Deno.env.get("SUMMARY_MODEL") || "claude-sonnet-5-5";
@@ -31,6 +31,8 @@ export type VisitInput = {
   checklist: Check[]; options: Opt[]; priorities: { topic: string; rank: number | null }[];
   transcript: Line[]; transcriptSource: string | null;
   principles?: string | null;   // the company's guiding principles (tenants.ai_principles); empty = the default
+  facts?: string | null;        // its approved customer-facing facts (tenants.ai_company_facts); none = no company claims
+  avoid?: string[] | null;      // its "don't say" phrases (tenants.ai_avoid_phrases)
 };
 
 export type Urgency = "safety" | "now" | "soon" | "watch";
@@ -92,9 +94,9 @@ Rules:
 - If the transcript is missing or thin, say so in the headline and work from the checklist.`;
 
 /** The summary's system prompt, with the company's guiding principles. */
-export function summarySystem(principles: string | null | undefined): string {
+export function summarySystem(principles: string | null | undefined, company?: AiCompany): string {
   return SYSTEM + "\n\n" + principlesBlock(principles,
-    "In the summary: note what matters to the customer from this perspective. In the follow-up text and email: build on them, aimed at this customer's needs.");
+    "In the summary: note what matters to the customer from this perspective. In the follow-up text and email: build on them, aimed at this customer's needs.", company);
 }
 
 const fmtMs = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` };
@@ -175,7 +177,7 @@ export async function summarize(v: VisitInput, apiKey: string): Promise<{ summar
     model: SUMMARY_MODEL,
     max_tokens: 8000,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    system: summarySystem(v.principles),
+    system: summarySystem(v.principles, v),
     messages: [{ role: "user", content: buildPrompt(v) }],
   };
   if (takesFallback(SUMMARY_MODEL)) { req.betas = ["server-side-fallback-2026-07-01"]; req.fallbacks = "default"; }

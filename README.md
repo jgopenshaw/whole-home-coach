@@ -37,6 +37,13 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Approved facts and the don't-say list (new in 0.24.0)
+
+- **Settings > Approved facts about your company** (up to 8,000 characters): the only claims any AI may make about the company. Empty means no company claims at all.
+- **Settings > Phrases we never use** (up to 50, each up to 120 characters, repeats dropped ignoring case): every AI avoids them. The follow-up email is also scanned (whole words, ignoring case, punctuation and curly apostrophes), and each hit goes first in "Check before sending".
+- **Ethics** now also say: company claims only from the approved facts, and never reveal internal information. The call review flags both as risks. The built-in principles add "how we lead a visit".
+- Managers and admins only, own company, every change logged, never in the learning store. See docs/AI_GUIDING_PRINCIPLES.md.
+
 ## Guiding principles and the follow-up email (new in 0.23.0)
 
 - **Guiding principles for every AI that writes or judges** (summary, follow-up email, call review, coach drafts; not the clean-up). Three blocks:

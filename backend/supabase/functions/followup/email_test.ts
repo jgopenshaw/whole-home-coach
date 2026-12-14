@@ -99,3 +99,37 @@ Deno.test("the built-in principles hold no company name, partner or proof point"
   assert(!/\b(Collins|CCM|Costco|Home Depot|Lowe'?s|Wrench|Pod Coach|newborn|classroom|five-star|since 19\d\d)\b/i.test(DEFAULT_PRINCIPLES), "proof points belong in each company's own text");
   assertStringIncludes(ETHICS, "Never imitate or claim to be a real person's voice.");
 });
+
+// ---------- Part 22: approved facts and the don't-say list ----------
+import { avoidHits, avoidList, factsText } from "../_shared/principles.ts";
+import { analysisSystem as reviewSys } from "./analyze.ts";
+
+Deno.test("don't-say: whole words, case, punctuation and curly apostrophes ignored", () => {
+  const avoid = ["We'll beat anyone's price", "I understand", "earn your business"];
+  assertEquals(avoidHits("Good news: we’ll BEAT anyone’s price, Karen.", avoid), ["We'll beat anyone's price"]);
+  assertEquals(avoidHits("I understand. Thanks.", avoid), ["I understand"]);
+  assertEquals(avoidHits("I understood the upstairs problem.", avoid), [], "not a whole-word match");
+  assertEquals(avoidHits("What can we do to earn-your business?", avoid), ["earn your business"], "punctuation ignored");
+  assertEquals(avoidList(["  A  ", "a", "", "x".repeat(121), "B"]), ["A", "B"], "trimmed, repeats ignoring case, too long and blank dropped");
+  assertEquals(avoidList(Array.from({ length: 60 }, (_, i) => "p" + i)).length, 50, "at most 50");
+});
+
+Deno.test("the email check puts don't-say phrases first: 'Take out ...'", () => {
+  const e = tidyEmail({ subject: "I understand your concerns", body: "Hi,\n\nWe will beat anyone's price.", built_on: [], three_questions: { right_company: "", right_solution: "", fair_price: "" },
+    back_pocket: [], check_before_sending: ["Confirm Friday"] }, ["we will beat anyone's price", "I understand"]);
+  assertEquals(e.check_before_sending.slice(0, 3), ["Take out \"we will beat anyone's price\": it is on your company's don't-say list", "Take out \"I understand\": it is on your company's don't-say list", "Confirm Friday"]);
+});
+
+Deno.test("every AI gets the facts (or 'no claims') and the don't-say list; ethics forbid claims beyond the facts and internal info", () => {
+  const co = { facts: "Licensed for heating and cooling, plumbing and electrical.", avoid: ["I understand"] };
+  for (const sys of [systemPrompt(null, co), summarySystem(null, co), reviewSys(null, co), draftSystem(null, co)]) {
+    assertStringIncludes(sys, "<approved_facts>\nLicensed for heating and cooling, plumbing and electrical.\n</approved_facts>");
+    assertStringIncludes(sys, 'Never write these (or close variants): "I understand".');
+    assertStringIncludes(sys, "only as listed in the company's approved facts");
+    assertStringIncludes(sys, "Never reveal internal business information");
+  }
+  for (const sys of [systemPrompt(null), summarySystem(null), reviewSys(null), draftSystem(null)]) assertStringIncludes(sys, "None given: make no claims about the company");
+  assertStringIncludes(reviewSys(null, co), "Flag in risks any claim about the company that is not in the approved facts");
+  assertEquals(factsText("x".repeat(9000)).length, 8000);
+  assertStringIncludes(systemPrompt(null), "never diagnose the equipment");
+});

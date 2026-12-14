@@ -114,7 +114,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
   const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, prev] = await Promise.all([
-    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -137,7 +137,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
     outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
     checklist: chk.data || [], options: opts.data || [], priorities: pr.filter((p) => p.source === prSrc), transcript: lines,
     transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
-    principles: ten.data?.ai_principles,
+    principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
   };
   const t0 = Date.now();
   try {
@@ -199,7 +199,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
     .select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data, process_version_id").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, pv] = await Promise.all([
-    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -223,7 +223,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
       checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines,
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src, steps,
-      principles: ten.data?.ai_principles,
+      principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
     }, AI_KEY);
     const run = await admin.from("model_runs").insert({
       tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: r.model,
@@ -290,7 +290,7 @@ export async function writeEmail(iid: string): Promise<{ ok: boolean; status: st
   const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, ins] = await Promise.all([
-    admin.from("tenants").select("name, outside_ai, ai_principles").eq("id", i.tenant_id).maybeSingle(),
+    admin.from("tenants").select("name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases").eq("id", i.tenant_id).maybeSingle(),
     admin.from("members").select("full_name").eq("id", i.member_id).maybeSingle(),
     i.customer_id ? admin.from("customers").select("name").eq("id", i.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("checklist_results").select("label, item_id, kind, value, passed, unit").eq("interaction_id", iid).order("id"),
@@ -320,7 +320,7 @@ export async function writeEmail(iid: string): Promise<{ ok: boolean; status: st
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
       checklist: chk.data || [], options: opts.data || [], priorities: prio.map((p) => ({ topic: p.topic, rank: p.rank })), transcript: lines,
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
-      summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, principles: ten.data?.ai_principles,
+      summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
     }, AI_KEY);
     await admin.from("model_runs").insert({
       tenant_id: i.tenant_id, interaction_id: iid, task: "followup_email", model: r.model,
