@@ -5,3 +5,4 @@ mobile/www/
 .env
 .env.*
 supabase/.temp/
+dist/
