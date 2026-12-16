@@ -234,10 +234,11 @@ const SCRIPTS={
   hp:[{q:'Defrost won\'t initiate on test. What next?',a:'Jump the test pins for 30 seconds and watch for the reversing valve to shift. If the board never initiates, fail the item and photo the board. Do not quote a board until the sensor is ruled out.',conf:84,src:'Company process v3'}],
   gas:[{q:'CO detector reads 35 ppm near the furnace.',esc:'Safety: always goes to the sales lead',safety:true,lead:'Turn the furnace off and leave it off. Open a window and keep the family out of that area. Do not leave it running for any reason. I am calling you now.',conf:null}],
   review:[{q:'Homeowner says "we need to think about it."',a:'Ask what part they want to think about: the need, the price, or who does it. Usually it is price. Say: "That is fair. Let me show you the options so you are thinking about real numbers, not a guess."',conf:86,src:`${LEAD}'s past replies (57 similar)`}],
+  buyer:[{q:'How do I tell a Relater from an Analytical?',a:'Both are measured: they pause and want things in order. Listen to what they talk about. A Relater talks about people ("Emma can\'t sleep", "we decide together"). An Analytical talks about results and numbers (temperatures, dates, past repairs). Ask question 3, what has to be true for it to be the right call, and note what comes back first.',conf:90,src:'Know your buyer training'}],
   present:[{q:'Can I take 10% off if they sign today?',esc:'Discount is above your authority (5%)',lead:'Approved. 10% off option 2 only, signed today. Say: "I asked my manager and he approved 10% if we get you on the schedule today."',conf:61,discount:0.10}],
   close:[{q:"They want to do it but the spouse isn't home.",a:'Hold today\'s pricing for 48 hours and book a 10 minute call with both of them. Put the call time in the follow-up field so it lands in ServiceTitan as a task.',conf:84,src:`${LEAD}'s past replies (19 similar)`}]
 };
-const KEYWORDS=[['capacitor','indoor'],['refrigerant','outdoor'],['top off','outdoor'],['co ','gas'],['carbon','gas'],['gas','gas'],['discount','present'],['% off','present'],['price','present'],['think about','review'],['spouse','close'],['wife','close'],['husband','close'],['plate','equip'],['age','equip'],['upsell','arrive'],['defrost','hp']];
+const KEYWORDS=[['buyer type','buyer'],['relater','buyer'],['analytical','buyer'],['driver','buyer'],['socializer','buyer'],['capacitor','indoor'],['refrigerant','outdoor'],['top off','outdoor'],['co ','gas'],['carbon','gas'],['gas','gas'],['discount','present'],['% off','present'],['price','present'],['think about','review'],['spouse','close'],['wife','close'],['husband','close'],['plate','equip'],['age','equip'],['upsell','arrive'],['defrost','hp']];
 function scriptsFor(){const s=curStep();return s&&SCRIPTS[s.key]?SCRIPTS[s.key]:SCRIPTS.arrive}
 function coachPush(m){F.coach.push(Object.assign({t:Date.now()},m));if(!F.coachOpen&&m.from!=='me')F.unread++;}
 function ask(text,script){
@@ -326,6 +327,20 @@ const TX={
   ['H',"As long as the upstairs gets fixed and we get the CO alarms, I'm happy.",{tp:['comfort','safety'],tone:'emphatic',hl:['upstairs gets fixed','CO alarms'],signal:true,cue:'She named her two priorities again. Point to the airflow evaluation and the CO monitor in option 2.'}],
   ['H',"If we did option two, could you come Thursday?",{signal:true,cue:'Closing signal. Confirm Thursday and move to close.'}]],
 /* sales rep track demo (Alvarez family, replacement consult). Lines are written to set off the live coach triggers. */
+ buyer:[['R',"What's going on with the system, and why look at it now?"],
+  ['H',"Well, it started in June. First the upstairs got warm, then our daughter couldn't sleep in her room, and after that Tom moved his desk downstairs because his office was too hot. We just want everyone comfortable again.",{tp:['comfort'],tone:'stressed',hl:["couldn't sleep"]}],
+  ['R',"Walk me through the house. Where and when is it least comfortable?"],
+  ['H',"Emma's room is the worst at night, and Tom's office upstairs in the afternoon. The kids' playroom downstairs is fine, so they all end up down there.",{tp:['comfort']}],
+  ['R',"When this is finished, what has to be true for you to say it was the right call?"],
+  ['H',"That everyone sleeps through the night again, and we don't have any regrets about it.",{tp:['comfort']}],
+  ['R',"Think of your last big purchase for the house. How did you decide?"],
+  ['H',"The roof. Tom and I talked it over for a few weeks, and we took our time."],
+  ['R',"Who else will live with this decision, and how do you like to make it together?"],
+  ['H',"Tom, for sure. We need to talk first. We always decide together."],
+  ['R',"Would you like my recommendation first, or how I got there first?"],
+  ['H',"Walk me through how you got there, please."],
+  ['R',"And how much detail is useful to you: the short version or all of it?"],
+  ['H',"All of it. I want to understand it before Tom calls in."]],
  warmup:[['R',"Hi Karen, I'm Dylan. Thanks for having me back after the tune-up. Is it OK if my app listens so my team can help me in real time?"],
   ['H',"Sure. Come on in, mind the dog."],
   ['R',"Before anything, we've got a great financing special this month, zero percent for 18 months on a new system."],

@@ -16,6 +16,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildPrompt, type VisitInput } from "./summary.ts";
 import { principlesBlock, type AiCompany } from "../_shared/principles.ts";
+import { BUYER_REVIEW } from "../_shared/buyer.ts";
 
 export const ANALYSIS_MODEL = Deno.env.get("ANALYSIS_MODEL") || "claude-haiku-5-5";
 // $ per million tokens [input, output]. Haiku 5.5: $0.10 / $0.50 up to 100K prompt tokens, $0.50 / $2.50 above.
@@ -52,13 +53,16 @@ export type Analysis = {
   scorecard: { id: string; points: number; reason: string; quote: string; at: string }[];
   strengths: string[];
   improvements: string[];
+  buyer?: BuyerReview;   // know your buyer (always filled in by tidyAnalysis)
 };
+export type BuyerReview = { pace: string; focus: string; style: string; readiness: string; backup: string; evidence: { text: string; at: string }[]; recorded: string; delivery_matched: boolean | null; note: string };
+const STYLE_ENUM = ["Driver", "Socializer", "Relater", "Analytical", "unclear"];
 
 const s = { type: "string" } as const;
 const quoteAt = { type: "object", additionalProperties: false, required: ["text", "at"], properties: { text: s, at: s } };
 export const SCHEMA = {
   type: "object", additionalProperties: false,
-  required: ["priorities", "objections", "buying_signals", "followup_actions", "marketing", "risks", "missed_steps", "scorecard", "strengths", "improvements"],
+  required: ["priorities", "objections", "buying_signals", "followup_actions", "marketing", "risks", "missed_steps", "scorecard", "strengths", "improvements", "buyer"],
   properties: {
     priorities: { type: "array", items: { type: "object", additionalProperties: false, required: ["topic", "why", "weight", "quotes"],
       properties: { topic: s, why: s, weight: { type: "number" }, quotes: { type: "array", items: quoteAt } } } },
@@ -75,6 +79,11 @@ export const SCHEMA = {
       properties: { id: s, points: { type: "number" }, reason: s, quote: s, at: s } } },
     strengths: { type: "array", items: s },
     improvements: { type: "array", items: s },
+    buyer: { type: "object", additionalProperties: false, required: ["pace", "focus", "style", "readiness", "backup", "evidence", "recorded", "delivery_matched", "note"],
+      properties: { pace: { type: "string", enum: ["fast", "measured", "unclear"] }, focus: { type: "string", enum: ["results", "people", "mixed", "unclear"] },
+        style: { type: "string", enum: STYLE_ENUM }, readiness: { type: "string", enum: ["ready", "disengaged", "none"] },
+        backup: { type: "string", enum: ["Driver", "Socializer", "Relater", "Analytical", "none"] }, evidence: { type: "array", items: quoteAt },
+        recorded: s, delivery_matched: { type: ["boolean", "null"] }, note: s } },
   },
 };
 
@@ -91,6 +100,7 @@ Return:
 - missed_steps: process steps whose goal was not covered in the conversation or the record. Use the step id given. Only list a step when it clearly was not done; when unsure, leave it out.
 - scorecard: only when a scorecard is given (sales calls). One entry per line id, with points from 0 up to that line's maximum, a one-line reason, and the best supporting quote with its time (empty strings if there is none). Score what was said, not what was tapped. Give full points only for clear evidence. Pressure, scare talk or false urgency loses points on "calm". Otherwise return an empty list.
 - strengths and improvements: up to 3 each, specific to this visit, each one line. The first improvement is the one habit to fix on the next call.
+${BUYER_REVIEW}
 
 Rules:
 - Use only what is in the record and the transcript. Never invent quotes, prices, dates or promises. Quotes are copied word for word from the transcript.
@@ -130,7 +140,7 @@ export function stepsOf(def: unknown, data: Record<string, unknown> = {}): Proce
 }
 
 /** Keeps the answer inside what the apps and the database expect. */
-export function tidyAnalysis(a: Analysis, v: AnalysisInput): Analysis & { total: number | null; max: number | null } {
+export function tidyAnalysis(a: Analysis, v: AnalysisInput): Analysis & { total: number | null; max: number | null; buyer: BuyerReview } {
   const stepIds = new Set(v.steps.map((x) => x.id));
   const seen = new Set<string>();
   const scorecard = v.track === "sales"
@@ -152,8 +162,20 @@ export function tidyAnalysis(a: Analysis, v: AnalysisInput): Analysis & { total:
     scorecard,
     strengths: (a.strengths || []).filter(Boolean).slice(0, 3),
     improvements: (a.improvements || []).filter(Boolean).slice(0, 3),
+    buyer: tidyBuyer(a.buyer),
     total, max: complete ? 100 : null,
   };
+}
+
+/** The buyer read inside the allowed values; "unclear" when the model gave something else. */
+export function tidyBuyer(b: BuyerReview | null | undefined): BuyerReview {
+  const pick = (x: unknown, ok: string[], d: string) => (ok.includes(String(x)) ? String(x) : d);
+  const x = (b || {}) as Partial<BuyerReview>;
+  return { pace: pick(x.pace, ["fast", "measured", "unclear"], "unclear"), focus: pick(x.focus, ["results", "people", "mixed", "unclear"], "unclear"),
+    style: pick(x.style, STYLE_ENUM, "unclear"), readiness: pick(x.readiness, ["ready", "disengaged", "none"], "none"),
+    backup: pick(x.backup, ["Driver", "Socializer", "Relater", "Analytical", "none"], "none"),
+    evidence: (x.evidence || []).filter((e) => e && e.text).slice(0, 3), recorded: String(x.recorded || "none").slice(0, 40),
+    delivery_matched: typeof x.delivery_matched === "boolean" ? x.delivery_matched : null, note: String(x.note || "").slice(0, 300) };
 }
 
 export async function analyze(v: AnalysisInput, apiKey: string): Promise<{ analysis: ReturnType<typeof tidyAnalysis> | null; refused: boolean; model: string; inputTokens: number; outputTokens: number; costUsd: number }> {

@@ -11,6 +11,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { principlesBlock, type AiCompany } from "../_shared/principles.ts";
+import { buyerWriting, type Buyer } from "../_shared/buyer.ts";
 
 // Sonnet 5.5 at low effort: well under a cent a draft.
 export const COPILOT_MODEL = Deno.env.get("COPILOT_MODEL") || "claude-sonnet-5-5";
@@ -38,6 +39,7 @@ export type DraftInput = {
   principles?: string | null;   // the company's guiding principles (tenants.ai_principles); empty = the default
   facts?: string | null;        // its approved customer-facing facts
   avoid?: string[] | null;      // its "don't say" phrases
+  buyer?: Buyer | null;         // how the customer in this visit decides (know your buyer), when the tech recorded it
 };
 export type Topic = "price" | "discount" | "technical" | "process" | "scheduling" | "objection" | "other";
 export type Draft = { answer: string; topic: Topic; confidence: number; check_first: boolean; reason: string };
@@ -153,6 +155,8 @@ export function buildPrompt(v: DraftInput): string {
     out.push("", "Coach thread so far:");
     for (const m of v.recent.slice(-8)) out.push(`${m.from}: ${cut(m.text, 240)}`);
   }
+  const fit = buyerWriting(v.buyer || null, "advice to the tech (how the tech should say it to this customer)");
+  if (fit) out.push("", fit);
   out.push("", `${first(v.techName)} asks: ${v.question}`);
   return out.join("\n");
 }

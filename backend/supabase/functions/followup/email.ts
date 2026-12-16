@@ -16,6 +16,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { buildPrompt, type VisitInput } from "./summary.ts";
 import { avoidHits, principlesBlock, type AiCompany } from "../_shared/principles.ts";
+import { buyerOf, buyerWriting } from "../_shared/buyer.ts";
 
 // Sonnet 5.5: careful customer-facing writing for a few cents a visit. EMAIL_MODEL to change it.
 export const EMAIL_MODEL = Deno.env.get("EMAIL_MODEL") || Deno.env.get("SUMMARY_MODEL") || "claude-sonnet-5-5";
@@ -109,6 +110,8 @@ export function buildEmailPrompt(v: EmailInput): string {
   if (r.priorities.length) out.push("", "Customer priorities, most important first (from what they repeated and stressed):", fmtList(r.priorities, (p) => `${p.topic}${p.why ? ` (${p.why})` : ""}`));
   if (r.objections.length) out.push("", "Concerns the customer raised:", fmtList(r.objections, (o) => `${o.objection} · ${o.resolved ? "resolved" : "still open"}${o.response ? ` · answered with: ${o.response}` : ""}`));
   if (r.followup_actions.length) out.push("", "Agreed follow-up actions:", fmtList(r.followup_actions, (a) => `${a.what} · ${a.who} · ${a.when}`));
+  const fit = buyerWriting(buyerOf(v.checklist), "email");   // know your buyer: write it the way this customer decides
+  if (fit) out.push("", fit, "Keep the email inside the usual length either way.");
   return out.join("\n");
 }
 

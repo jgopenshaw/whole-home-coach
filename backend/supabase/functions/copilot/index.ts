@@ -11,6 +11,7 @@
 // Secrets: ANTHROPIC_API_KEY (without it: status 'off', and the console hides the draft). COPILOT_MODEL (optional, default Sonnet 5.5).
 // A company with tenants.outside_ai = false gets status 'blocked': its questions never go to Claude (the console stays quiet).
 
+import { buyerOfData } from "../_shared/buyer.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { COPILOT_MODEL, draftAnswer, isSafety, type Edit, type Msg, type Reply } from "./draft.ts";
 
@@ -75,6 +76,7 @@ async function draft(req: Request) {
       company: ctx.company || "the company", leaderName: L.name || "the leader", techName: str(b.tech_name, 80) || "the tech",
       track: ctx.track || "tech", question, step, process: ctx.process || null,
       recent: msgs(b.recent, 8), heard: msgs(b.heard, 12), replies: ex.replies || [], edits: ex.edits || [], principles: ten.ai_principles, facts: ten.ai_company_facts, avoid: ten.ai_avoid_phrases,
+      buyer: buyerOfData(b.buyer && typeof b.buyer === "object" ? b.buyer as Record<string, unknown> : null),
     }, AI_KEY);
     const run = await admin.from("model_runs").insert({
       tenant_id: L.tenant_id, interaction_id: interaction?.id || null, task: "coach_answer", model: r.model,

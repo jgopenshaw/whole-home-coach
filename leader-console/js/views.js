@@ -56,7 +56,7 @@ function renderBuilder(){
     <div class="rail-head"><span class="eyebrow">${TRACKS[B.track].name} · ${TRACKS[B.track].sub}</span><h2>${esc(B.name)}</h2>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill info">Version ${B.version}</span><span class="pill plain">${B.steps.length} steps · ${B.steps.reduce((t,x)=>t+x.fields.length,0)} items</span></div></div>
     <ol class="steplist">${list}</ol>
-    <div class="rail-foot"><button class="btn small" data-act="addstep">+ Add step</button>${window.HH?HH.libraryHTML(B.steps):''}</div>
+    <div class="rail-foot"><button class="btn small" data-act="addstep">+ Add step</button>${typeof buyerBuilderButton==='function'?buyerBuilderButton(B.steps):''}${window.HH?HH.libraryHTML(B.steps):''}</div>
    </aside>
    <section class="editor">
     ${pubChecksHTML()}
@@ -68,6 +68,7 @@ function renderBuilder(){
           <button class="btn small ${s.on===false?'primary':''}" data-hh="onoff" title="Switched-off steps are skipped in the field app">${s.on===false?'Turn step on':'Turn step off'}</button>
           <button class="btn small danger" data-act="delstep">Delete</button>
           ${CONFIG.FIELD_APP_URL?`<a class="btn small" href="${esc(CONFIG.FIELD_APP_URL)}" target="_blank" rel="noopener">Open field app ↗</a>`:''}</div></div>
+      ${typeof buyerBuilderNote==='function'?buyerBuilderNote(s):''}
       <div class="grid2" style="grid-template-columns:minmax(0,3fr) minmax(0,1fr)">
         <label class="lbl"><span>Step name</span><input class="input" id="st-title" data-b="title" value="${esc(s.title)}" style="font-size:18px;font-weight:600"></label>
         <label class="lbl"><span>Time guide</span><input class="input" id="st-time" data-b="time" value="${esc(s.time||'')}" placeholder="e.g. 10–15 min"></label></div>
@@ -263,7 +264,7 @@ function remoteDetailHTML(c){
   const s=c.s,first=c.name.split(' ')[0];
   const lastQ=[...(s.coach||[])].reverse().find(m=>m.from==='me');
   const head=`<div class="card"><div class="rec-top"><div><span class="eyebrow">${esc(c.job)}</span><h2>${esc(c.name)} · ${esc(c.home)}</h2></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${recPill(c.rec,true)}<span class="pill ${c.lost?'warn':'pass'}">${c.lost?'Signal lost':'Live from phone'}</span>${waitingFor(c.techId).length?`<span class="pill warn" title="Weak signal at the home. Whole-Home Coach keeps resending until the phone confirms.">${waitingFor(c.techId).length} message${waitingFor(c.techId).length>1?'s':''} waiting to reach the phone</span>`:''}${c.rec==='on'?`<span class="pill plain">${s.engine==='apple'?'Phone dictation':'On-phone speech'}</span>`:c.rec==='starting'&&s.micState?`<span class="pill plain">${esc(s.micState)}</span>`:''}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${recPill(c.rec,true)}<span class="pill ${c.lost?'warn':'pass'}">${c.lost?'Signal lost':'Live from phone'}</span>${typeof buyerChipHTML==='function'?buyerChipHTML(s):''}${waitingFor(c.techId).length?`<span class="pill warn" title="Weak signal at the home. Whole-Home Coach keeps resending until the phone confirms.">${waitingFor(c.techId).length} message${waitingFor(c.techId).length>1?'s':''} waiting to reach the phone</span>`:''}${c.rec==='on'?`<span class="pill plain">${s.engine==='apple'?'Phone dictation':'On-phone speech'}</span>`:c.rec==='starting'&&s.micState?`<span class="pill plain">${esc(s.micState)}</span>`:''}</div></div>
     ${s.waiting?`<div class="banner fail" style="margin-top:10px;display:grid;gap:8px"><span><b>${esc(first)} is waiting on your answer.</b>${lastQ?` "${esc(lastQ.text)}"`:''}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small primary" data-act="rapprove" data-t="${c.techId}" data-d="0.10">Approve 10% sign-today</button><button class="btn small" data-act="rquick" data-t="${c.techId}" data-m="No discount on this one. Hold the price and lead with the value of option 2.">Decline</button><span class="tip">Or type a reply below.</span></div></div>`:''}
     ${s.waiting&&typeof copilotHTML==='function'?copilotHTML(c,lastQ):''}

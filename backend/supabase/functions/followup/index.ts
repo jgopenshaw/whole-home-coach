@@ -192,7 +192,7 @@ async function sweep(req: Request) {
 }
 
 // ---------- post-call review (Claude Haiku, analyze.ts, Part 20) ----------
-const REVIEW_KINDS = ["objection", "buying_signal", "followup_action", "marketing_segment", "risk"];
+const REVIEW_KINDS = ["objection", "buying_signal", "followup_action", "marketing_segment", "risk", "buyer_read"];
 
 export async function writeReview(iid: string): Promise<{ ok: boolean; status: string; error?: string }> {
   const { data: i } = await admin.from("interactions")
@@ -252,6 +252,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
       ...a.followup_actions.map((f) => ({ kind: "followup_action", payload: { ...v, ...f } })),
       ...a.risks.map((x) => ({ kind: "risk", payload: { ...v, ...x } })),
       { kind: "marketing_segment", payload: { ...v, ...a.marketing } },
+      ...(i.track === "sales" || a.buyer.style !== "unclear" ? [{ kind: "buyer_read", payload: { ...v, ...a.buyer } }] : []),
     ].map((x) => ({ tenant_id: T, interaction_id: iid, source: "ai", model_run_id: runId, ...x }));
     const ei = await admin.from("insights").insert(ins);
     if (ei.error) throw new Error("insights: " + ei.error.message);

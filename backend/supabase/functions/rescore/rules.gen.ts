@@ -25,6 +25,7 @@ function evalTriggers(proc,v){
   for(const s of steps){const si=order.indexOf(s.id);if(si<0)continue;
     for(const t of s.triggers||[]){
       if(t.on===false)continue;
+      if(t.style&&String(data.f_bstyle||'').toLowerCase()!==t.style)continue;   // a buyer-type trigger fires only for that buyer type
       if((t.unlessDone||[]).length&&t.unlessDone.every(id=>isDoneVal(data[id])))continue;
       if(t.kind==='leave'){if(curI>si)push({key:t.id,t,s,at:null});continue}
       if(t.kind==='talk'){

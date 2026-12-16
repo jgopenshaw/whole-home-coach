@@ -38,7 +38,9 @@ const after = await page.evaluate(`(${shape})()`);
       for (const t of s.triggers) { const g = n.triggers.find(x => x[0] === t[0]); if (!g || JSON.stringify(g) !== JSON.stringify(t)) lost.push(`${b.tr}: trigger ${t[0]} changed`) }
       const order = n.fields.map(x => x[0]).filter(id => s.fields.some(f => f[0] === id));
       if (JSON.stringify(order) !== JSON.stringify(s.fields.map(f => f[0]))) lost.push(`${b.tr}: step ${s.id} item order changed`) }
-    if (a.steps.length !== b.steps.length) lost.push(`${b.tr}: step count changed`) }
+    // later upgrades may add whole steps (Know your buyer adds ss_buyer to sales); nothing else may appear or go
+    const added = a.steps.filter(x => !b.steps.some(y => y.id === x.id)).map(x => x.id);
+    if (added.some(id => id !== 'ss_buyer') || a.steps.length - added.length !== b.steps.length) lost.push(`${b.tr}: step count changed`) }
   check('additive only: no step, item or trigger removed, reworded or reordered', before.length === 4 && !lost.length, lost);
 }
 const psy = await page.evaluate(() => ['tech', 'sales', 'csr', 'outbound'].map(tr => { const t = seedFor(tr); const items = t.steps.flatMap(s => s.fields.filter(f => f.psych));
@@ -52,7 +54,7 @@ check('sales and tech carry all ten (permission, implication, #1 priority, good 
 check('live prompts and ethics guards in sales and tech; guards in CSR and outbound',
   ['t_psy_worry', 't_psy_waiting', 't_psy_monologue', 't_psy_replace_early', 't_psy_pressure', 't_psy_scare', 't_psy_social'].every(id => sales.trig.includes(id) && tech.trig.includes(id))
   && psy.filter(p => p.tr === 'csr' || p.tr === 'outbound').every(p => ['t_psy_pressure', 't_psy_scare', 't_psy_social', 't_psy_worry'].every(id => p.trig.includes(id))), psy.map(p => [p.tr, p.trig]));
-check('built-in versions bumped (version 2, rev 2)', psy.every(p => p.version === 2 && p.rev === 2), psy.map(p => [p.tr, p.version, p.rev]));
+check('built-in versions bumped (version 2, rev 2 or later)', psy.every(p => p.version >= 2 && p.rev >= 2), psy.map(p => [p.tr, p.version, p.rev]));
 check('word lists in one shared place, loaded before the processes', await page.evaluate(() => { const s = [...document.scripts].map(x => x.src.split('/').pop()); return typeof PSY_WORDS === 'object' && s.indexOf('psychology.js') >= 0 && s.indexOf('psychology.js') < s.indexOf('core.js') && s.indexOf('psychology.js') < s.indexOf('sales.js') }));
 check('no company names: the outbound template uses placeholders', await page.evaluate(() => !/Volo/i.test(JSON.stringify([seedFor('outbound'), TRACK_DEFS, TENANT_DEMO]))));
 
@@ -116,7 +118,7 @@ check('field page: no errors', !errors.length, errors);
   check('builder says a newer built-in is available', /newer built-in version/.test(await cp.textContent('#builtinNewer')));
   await cp.click('[data-act=reset]'); await cp.waitForTimeout(400);
   const r = await cp.evaluate(() => ({ rev: B.rev, version: B.version, n: B.steps.flatMap(s => s.fields).filter(f => f.psych).length, t: B.steps.flatMap(s => s.triggers || []).filter(x => /^t_psy_/.test(x.id)).length, note: !!document.getElementById('builtinNewer') }));
-  check('Restore picks up the new items and prompts (publish count kept)', r.rev === 2 && r.version === 3 && r.n >= 10 && r.t === 7 && !r.note, r);
+  check('Restore picks up the new items and prompts (publish count kept)', r.rev === await cp.evaluate(() => salesSeed().rev) && r.version === 3 && r.n >= 10 && r.t === 7 && !r.note, r);
   const bi = await cp.evaluate(() => ['tech', 'sales', 'csr', 'outbound'].map(tr => { const c = publishChecks(seedFor(tr)); return [tr, c.problems.length, c.warnings.filter(w => !w.pb).length] }));
   check('built-in templates still publish with no problems and no new warnings', bi.every(([, p, w]) => !p && !w), bi);
   // builder: the monologue trigger shows its own setting

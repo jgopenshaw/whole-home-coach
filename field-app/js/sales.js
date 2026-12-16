@@ -1,7 +1,7 @@
 /* =========================================================
    Whole-Home Coach sales rep track (shared: identical in both apps)
    ---------------------------------------------------------
-   1. salesSeed(): the built-in 7-step consultative in-home sales
+   1. salesSeed(): the built-in 8-step consultative in-home sales
       process, a template of its own, separate from the technician
       diagnostic workflows.
    2. Live coach triggers: rules on each step that watch the live
@@ -39,6 +39,7 @@ function salesSeed(){
     psyTriggers.replaceEarly(),
     ...psyTriggers.guards()
    ]},
+  ...(window.BUYER?[BUYER.step()]:[]),   // know your buyer: right after the opening (buyer.js)
   {id:'ss_disc',key:'discovery',title:'Deep discovery and pain uncovering',time:'15–20 min',
    goal:'Take the time to learn what they want to solve beyond price: comfort, health and bill pain, recurring repairs, how long they will stay, and what is driving the decision emotionally.',
    coach:'Ask, then let them finish. Follow every answer with one more "why" or "how long". "What would you change about how your home feels?" Write their words, not yours.',
@@ -115,12 +116,13 @@ function salesSeed(){
     {id:'f_fin',type:'pick',label:'Financing interest',options:['Monthly payments','Pay in full','Undecided'],st:'Customer › Custom field (mock)',demo:'Monthly payments'}
    ],
    triggers:[
-    trig('t_cheap_first',{label:'Rep shows only one option or leads with the cheapest tier',who:'rep',scope:'after',phrases:['cheapest','lowest price','basic option','budget option','just one option','only option','one option','single quote','start with the good','starting with the basic','start with the basic'],
+    trig('t_cheap_first',{label:'Rep shows only one option or leads with the cheapest tier',who:'rep',scope:'after',phrases:['cheapest','lowest price','basic option','budget option','just one option','only option','one option','single quote','start with the good','starting with the basic','start with the basic'],unless:['at a time','one alternative','plus one'],
       prompt:'Anchor with Best / Premium first and frame it around full comfort, protection and the monthly payment.'}),
     trig('t_sticker',{label:'Homeowner reacts to the total price',who:'homeowner',scope:'after',phrases:['how much','that\'s a lot','wow','whoa','more than i expected','more than i was expecting','expensive','pricey','sticker','that much','yikes'],
       prompt:'Reframe around the monthly payment and long-term value. Don\'t cut scope or rush to a discount before you isolate the concern.'}),
     psyTriggers.waiting(),
-    psyTriggers.monologue()
+    psyTriggers.monologue(),
+    ...(window.BUYER?BUYER.styleTriggers().opts:[])   // fire only for the buyer type recorded in "Know your buyer"
    ]},
   {id:'ss_obj',key:'objections',title:'Isolate and resolve objections',time:'As needed',
    goal:'Listen with full patience and zero defensiveness, isolate the true objection (monthly payment, total price, partner, other quotes, timing) rather than guessing, and only then use approved incentives or financing, cleanly.',
@@ -162,7 +164,7 @@ function salesSeed(){
       prompt:'Ask directly: "Which option would you like to move forward with today?"'})
    ]}
   ];
-  return {id:'tpl_sales',track:'sales',builtin:true,name:'Whole-home consultative sales',version:2,rev:2,steps};
+  return {id:'tpl_sales',track:'sales',builtin:true,name:'Whole-home consultative sales',version:3,rev:3,steps};
 }
 
 /* ---------------- live coach trigger engine ---------------- */
@@ -188,6 +190,7 @@ function evalTriggers(proc,v){
   for(const s of steps){const si=order.indexOf(s.id);if(si<0)continue;
     for(const t of s.triggers||[]){
       if(t.on===false)continue;
+      if(t.style&&String(data.f_bstyle||'').toLowerCase()!==t.style)continue;   // a buyer-type trigger fires only for that buyer type
       if((t.unlessDone||[]).length&&t.unlessDone.every(id=>isDoneVal(data[id])))continue;
       if(t.kind==='leave'){if(curI>si)push({key:t.id,t,s,at:null});continue}
       if(t.kind==='talk'){

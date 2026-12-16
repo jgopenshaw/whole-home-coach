@@ -10,7 +10,7 @@ function techName(){return Services.store.get('whcoach_tech_name',CONFIG.TECH_NA
 /* Which track this phone runs: technician diagnostic workflow, or the sales rep track. */
 function role(){return validTrack(Services.store.get('whcoach_role','tech'))}
 const ROLE_LABEL=Object.fromEntries(TRACK_IDS.map(t=>[t,ROLES[TRACK_DEFS[t].role].name]));
-const ROLE_DESC={tech:'Diagnostic workflow: tune-up checklist, tests, findings and repair options.',sales:'Consultative in-home sales track: 7 steps with checklists, live coach prompts and a 100-point call score.',csr:'Inbound calls: disclosure, safety screen, need, offer, booking. Scored for process compliance.',outbound:'Outbound lead calls for campaigns: consent and Do Not Call checks, qualify, set the appointment. Scored for compliance.'};
+const ROLE_DESC={tech:'Diagnostic workflow: tune-up checklist, tests, findings and repair options.',sales:'Consultative in-home sales track: 8 steps, starting with know your buyer, with checklists, live coach prompts and a 100-point call score.',csr:'Inbound calls: disclosure, safety screen, need, offer, booking. Scored for process compliance.',outbound:'Outbound lead calls for campaigns: consent and Do Not Call checks, qualify, set the appointment. Scored for compliance.'};
 
 /* ---- keep the visit if the phone kills the app (iOS does this often) ---- */
 function persistVisit(){
@@ -557,7 +557,7 @@ Object.assign(ACT,{
   rechelp:()=>{F.recHelp=true;refresh()},
   soundhide:()=>{F.soundHide=true;refresh()},
   rechide:()=>{F.recHelp=false;refresh()},
-  start:()=>{if(window.VS&&VS.live()){VS.readConsentInputs();if(!F.consent){toast('Ask for recording consent first');return}VS.ensure()}
+  start:()=>{if(window.BUYERUI)BUYERUI.loadStats();if(window.VS&&VS.live()){VS.readConsentInputs();if(!F.consent){toast('Ask for recording consent first');return}VS.ensure()}
     F.screen='step';F.idx=0;F.t0=Date.now();startListening();renderField();if(window.VS)VS.capture()},
   back:()=>{if(F.idx===0)F.screen='brief';else F.idx--;renderField()},
   next:()=>{const vs=visibleSteps();aiCatchMissed(vs[F.idx]);if(F.idx<vs.length-1)F.idx++;else{F.screen='sync';stopListening()}F.coachOpen=false;renderField();const b=$('.ph-body');if(b)b.scrollTop=0},
@@ -571,7 +571,7 @@ Object.assign(ACT,{
   coach:()=>{F.coachOpen=!F.coachOpen;if(F.coachOpen)F.unread=0;renderField._keep=true;renderField()},
   suggest:a=>{const sc=scriptsFor()[+a.dataset.i];ask(sc.q,sc)},
   suggestk:a=>{const sc=SCRIPTS[a.dataset.k][0];ask(sc.q,sc)},
-  task:a=>{const fid=a.dataset.fid;F.data[fid]=F.data[fid]==='done'?undefined:'done';renderField._keep=true;renderField()},
+  task:a=>{const fid=a.dataset.fid;F.data[fid]=F.data[fid]==='done'?undefined:'done';if(window.BUYERUI)BUYERUI.onTask(fid);renderField._keep=true;renderField()},
   sync:()=>{if(isConv(trackOf(P))){const sales=trackOf(P)==='sales';const items=sales?salesSyncItems():convSyncItems();const payload={tenantId:Services.tenant.id(),jobId:F.job.id,track:trackOf(P),processVersion:P.version,items,outcome:F.data.f_outcome||'Not recorded',summary:sales?salesSummary():convSummary(),compliance:compliance(P,F.data,Object.values(F.fired||{})).pct,
       record:{data:noPhotos(F.data),fired:Object.values(F.fired||{}),transcript:F.tx.filter(l=>!l.cue).map(l=>({at:l.at,sp:l.sp,text:l.text})),coach:F.coach}};
       if(window.VS)VS.finish(payload);

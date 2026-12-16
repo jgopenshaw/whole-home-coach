@@ -57,7 +57,8 @@ function renderScoreboard() {
         <td>${cell(w.close_rate, v => `${v}% <span class="muted">(${w.sold}/${w.opportunity_calls})</span>`)}</td><td>${cell(w.avg_ticket, v => '$' + Math.round(v).toLocaleString() + ` <span class="muted">(${w.tickets})</span>`)}</td>
         <td>${cell(w.checklist_pct, v => v + '%')}</td><td>${w.calls_coached}</td></tr>`).join('')}
     </tbody></table></div>
-    ${base.source ? `<div class="tip" style="margin-top:8px">Baseline source: ${esc(base.source)}${base.updated_by ? ' · entered by ' + esc(base.updated_by) : ''}</div>` : ''}`}`;
+    ${base.source ? `<div class="tip" style="margin-top:8px">Baseline source: ${esc(base.source)}${base.updated_by ? ' · entered by ' + esc(base.updated_by) : ''}</div>` : ''}
+    ${typeof buyerLearningHTML === 'function' ? buyerLearningHTML() : ''}`}`;
 }
 function baselineForm(b, d) {
   const f = (id, label, v, ph) => `<label class="lbl"><span>${label}</span><input class="input" id="${id}" value="${v == null ? '' : esc(String(v))}" placeholder="${ph}"></label>`;
@@ -69,7 +70,7 @@ function baselineForm(b, d) {
     <div style="display:flex;gap:8px;align-items:center"><button class="btn primary" data-act="sbsave">Save baseline</button>${SB.msg ? `<span class="tip">${esc(SB.msg)}</span>` : ''}</div></div>`;
 }
 Object.assign(ACT, {
-  sbreload: () => { SB.loaded = false; SB.data = null; renderScoreboard() },
+  sbreload: () => { SB.loaded = false; SB.data = null; if (typeof BC !== 'undefined') BC.learnLoaded = false; renderScoreboard() },
   sbedit: () => { SB.edit = !SB.edit; SB.msg = ''; renderScoreboard() },
   sbsave: async () => {
     const num = id => { const v = ($('#' + id).value || '').replace(/[$,%\s]/g, ''); return v === '' || isNaN(+v) ? undefined : +v };
