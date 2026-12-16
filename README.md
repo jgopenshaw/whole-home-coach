@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Know your buyer (new in 0.25.0)
+
+- **A new discovery step right after the opening of the sales process.** Five questions find the comfort problem and show how the homeowner decides, together. Two check questions confirm the read before presenting ("recommendation first, or how I got there first?", "short version or all of it?"); the answer beats the read.
+- **Coach's read on the iPad**: pace (fast or measured) and focus (results or people) from what the homeowner says, the suggested buyer type (Driver, Socializer, Relater, Analytical, or the Ready and Disengaged buyers), a backup style, each person in the room read separately, and the common misreads (a broken system, good manners, doubt, a bad past experience). It waits for two signals from two different answers on each read. It never uses job, age, gender or the house. The tech confirms the type with one tap or picks another.
+- **The rest of the visit adapts**: on the summary, options, objections and close steps a card shows how to present to this buyer (open with, options, proof, price, pace, avoid, how to ask) and an opener for this home. Buyer-type triggers coach live (for example "no rounding or trust me" for an Analytical). Only the delivery changes: the inspection, sizing, recommendation, price and disclosures never do.
+- **The AI adapts too**: the follow-up email and coach drafts are written the way this customer decides; the call review gives its own read and says whether the presentation fit.
+- **It learns**: each visit saves the type, the reads and the question order (labels and counts only, never anyone's words, never in the learning store). Once a company has 20 visits with a type, the iPads ask the questions that settle the read fastest first, and the Scoreboard shows close rate per type and which way of presenting closes best.
+- Built into the sales template (version 3). Any other template can add it from the Process builder with "+ Know your buyer". See docs/KNOW_YOUR_BUYER.md.
+
 ## Approved facts and the don't-say list (new in 0.24.0)
 
 - **Settings > Approved facts about your company** (up to 8,000 characters): the only claims any AI may make about the company. Empty means no company claims at all.

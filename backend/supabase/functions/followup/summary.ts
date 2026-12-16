@@ -10,6 +10,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { principlesBlock, type AiCompany } from "../_shared/principles.ts";
+import { buyerLine, buyerOf } from "../_shared/buyer.ts";
 
 // Sonnet 5.5 at low effort: a few cents a visit.
 export const SUMMARY_MODEL = Deno.env.get("SUMMARY_MODEL") || "claude-sonnet-5-5";
@@ -136,7 +137,9 @@ export function buildPrompt(v: VisitInput): string {
   out.push(`Customer first name: ${v.customerFirst || "unknown"}`);
   if (v.startedAt) out.push(`Date: ${v.startedAt.slice(0, 10)}`);
   out.push(`Outcome recorded: ${v.outcome || "not recorded"}${v.soldAmount ? ` (sold ${money(v.soldAmount)})` : ""}`);
-  const filled = v.checklist.filter((c) => valueText(c.value) !== "" && !(c.kind === "task" && c.value === "done" && /^k_psy|^k_label$/.test(c.item_id)));
+  const buyer = buyerLine(buyerOf(v.checklist));   // know your buyer: how the customer decides, as the employee recorded it
+  if (buyer) out.push(buyer);
+  const filled = v.checklist.filter((c) => valueText(c.value) !== "" && !(c.kind === "task" && c.value === "done" && /^k_psy|^k_label$/.test(c.item_id)) && !/^f_b(style|backup|order|detail|pace|focus)$/.test(c.item_id));
   if (filled.length) {
     out.push("", "Checklist and readings (✕ = failed, ✓ = passed):");
     for (const c of filled) out.push(`- ${c.passed === false ? "✕ " : c.passed === true ? "✓ " : ""}${c.label || c.item_id}: ${valueText(c.value)}${c.unit ? " " + c.unit : ""}`);

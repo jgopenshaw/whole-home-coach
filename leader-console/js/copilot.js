@@ -39,6 +39,7 @@ async function cpRequest(c, q, k) {
   const body = {
     question: q.text, step: s.stepLabel || null, interaction_id: s.iid || null, track: (s.proc && s.proc.track) || null, tech_name: c.name,
     recent: (s.coach || []).slice(-8).map(m => ({ from: CP_WHO[m.from] || m.from, text: m.text })), heard: cpHeard(s),
+    buyer: typeof buyerForDraft === 'function' ? buyerForDraft(s) : null,   // know your buyer: the tech's picks, so the draft fits this customer
   };
   let st;
   try {

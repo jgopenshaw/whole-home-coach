@@ -110,6 +110,7 @@ function renderVisit() {
      </div>
      ${summaryCardHTML(b)}
      ${reviewCardHTML(b)}
+     ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>

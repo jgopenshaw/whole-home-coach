@@ -59,6 +59,8 @@ jobs:
           grep -q "ALL COPILOT TESTS PASSED" copilot.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/jobnotes_test.sql | tee jobnotes.out
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/buyer_reads_test.sql | tee buyer.out
+          grep -q "ALL BUYER READ TESTS PASSED" buyer.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
@@ -76,7 +78,7 @@ jobs:
       - name: Post-call summary function tests and type check
         working-directory: backend/supabase/functions/followup
         run: |
-          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts
+          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts buyer_test.ts
           deno check index.ts
       - name: Coach draft function tests and type check
         working-directory: backend/supabase/functions/copilot

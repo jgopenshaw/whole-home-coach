@@ -137,6 +137,8 @@ const VS = (() => {
       s.chk[f.id] = key; chk.push(itemRow(sx, f, v));
     }
     if (chk.length) Backend.put('checklist_results', chk.map(r => Object.assign({ interaction_id: iid }, r)), 'interaction_id,step_id,item_id');
+    // know your buyer: type labels, question ids and counts for learning (never anyone's words)
+    if (window.BUYERUI) BUYERUI.capture(iid);
   }
   function itemRow(s, f, v) {
     const isPhoto = Array.isArray(v) && v[0] && typeof v[0] === 'object' && 'name' in v[0];
