@@ -70,6 +70,16 @@
     check_before_sending: ['Confirm Thursday 8:00 AM still works'] };
   const COMM = { purpose: 'followup', status: 'draft', text: "Hi Karen, it's Jordan. Thanks for having me out today. We're set for Thursday at 8:00 AM to fix the capacitor and clean the coil.",
     email_subject: 'Your upstairs comfort and Thursday visit', email_body: "Hi Karen,\n\nThank you for having me out today. You told me the upstairs bedrooms were too hot and the bills were climbing, so here is what we found and what happens next.\n\nThe run capacitor reads 3.9 against a 5 rating, which makes the compressor work harder, and the indoor coil is dirty, which cuts airflow upstairs. The Repair and protect plan replaces the capacitor, cleans the coil and covers your two yearly tune-ups.\n\nWe are booked for Thursday at 8:00 AM. If anything changes, reply here or call me.\n\nJordan Ellis", email_notes: NOTES };
+  // know your buyer: what each sample visit recorded, and the AI's second opinion
+  const BUY = {
+    'v-1': { name: 'Relater', backup: 'Analytical', pace: 'Measured', focus: 'People', order: 'How I got there first', key: 'relater', q: ['q1', 'q3', 'q4'], dec: 'q3', conf: 86, people: 2, matched: true,
+      ev: [{ text: 'At least ten more years. The kids are in school here.', at: '1:41' }, { text: 'We need to talk first.', at: '4:10' }], note: 'Fits what was said. Starting from what each of them told him and going one step at a time worked; keep it.' },
+    'v-2': { name: 'Analytical', backup: 'Driver', pace: 'Measured', focus: 'Results', order: 'How I got there first', key: 'analytical', q: ['q1', 'q4', 'q3', 'q5'], dec: 'q4', conf: 74, people: 1, matched: false,
+      ev: [{ text: 'We compared three quotes line by line.', at: '6:02' }], note: 'Fits. The price was rounded ("about twelve") instead of itemized; show the numbers in writing on the follow-up.' },
+    'v-4': { name: 'Driver', backup: 'Analytical', pace: 'Fast', focus: 'Results', order: 'Recommendation first', key: 'driver', q: ['q1', 'q3'], dec: 'q3', conf: 81, people: 1, matched: true,
+      ev: [{ text: 'Just tell me what works and when you can do it.', at: '2:15' }], note: 'Fits. Recommendation, price and date up front, brisk: a clean close.' },
+    'v-7': { name: 'Socializer', backup: 'Relater', pace: 'Fast', focus: 'People', order: 'Recommendation first', key: 'socializer', q: ['q1', 'q2', 'q3'], dec: 'q2', conf: 69, people: 2, matched: true,
+      ev: [{ text: 'We host the whole family every Thanksgiving.', at: '3:30' }], note: 'Fits. Painting the holidays with a comfortable house landed well.' } };
   const bundleOf = id => {
     const v = visits.find(x => x.id === id) || visits[0];
     return { interaction: { id: v.id, started_at: v.started_at, track: v.track, status: v.status }, employee: { id: v.member_id, name: v.employee }, field_data: { job: { home: v.customer, id: 'Job 4' + v.id.slice(2) + '821' } },
@@ -77,7 +87,10 @@
       transcript: tx.map(([ms, sp, text], i) => ({ id: i + 1, start_ms: ms, end_ms: ms + 3000, speaker: sp, text, recording_id: 'r1', source: 'server_final', relevance: 'conversation' })),
       consent: [{ decision: 'granted', method: 'verbal', parties: ['Karen', 'Tom'], state: 'AZ', all_party_state: false, at: v.started_at }, { decision: 'granted', method: 'verbal_on_recording', parties: ['Karen', 'Tom'], state: 'AZ', all_party_state: false, at: v.started_at }],
       steps: [{ step_id: 'ss_disc', step_title: 'Discovery', event: 'entered', actor: 'employee', at: v.started_at }, { step_id: 'ss_inspect', step_title: 'Inspect the system', event: 'missed', actor: 'ai', detail: { what: 'Static pressure not measured', post_call: true }, at: v.started_at }],
-      checklist: [{ item_id: 'k1', label: 'Asked why today', value: 'done' }, { item_id: 'k2', label: 'Capacitor reading', value: '3.9 µF' }, { item_id: 'k3', label: 'Static pressure', value: '' }],
+      checklist: [...(BUY[v.id] ? [{ item_id: 'k_bq1', label: 'Ask Q1', value: 'done' }, { item_id: 'k_bq3', label: 'Ask Q3', value: 'done' }, { item_id: 'k_bq4', label: 'Ask Q4', value: 'done' },
+        { item_id: 'f_bstyle', label: 'Buyer type (lead style)', value: BUY[v.id].name }, { item_id: 'f_bbackup', label: 'Backup style', value: BUY[v.id].backup },
+        { item_id: 'f_bpace', label: 'Pace', value: BUY[v.id].pace }, { item_id: 'f_bfocus', label: 'Focus', value: BUY[v.id].focus }, { item_id: 'f_border', label: 'They want', value: BUY[v.id].order }] : []),
+        { item_id: 'k1', label: 'Asked why today', value: 'done' }, { item_id: 'k2', label: 'Capacitor reading', value: '3.9 µF' }, { item_id: 'k3', label: 'Static pressure', value: '' }],
       coach: [{ kind: 'leader_message', text: 'Hold the price first. Lead with what Repair and protect does for the upstairs.', at: v.started_at }], notes: [],
       options: [{ title: 'Repair', price: 450, chosen: false }, { title: 'Repair and protect', price: 1450, chosen: true }, { title: 'Replace', price: 11800, chosen: false }],
       priorities: [{ topic: 'upstairs comfort', weight: 5.5, rank: 1, source: 'ai', evidence: [{ ms: 66000, rid: 'r1', at: '01:06', text: 'The upstairs bedrooms are way too hot', why: 'Raised three times, with emphasis', loud: true }] },
@@ -85,7 +98,9 @@
       scores: [{ scorecard: 'tech_visit', scored_by: 'transcript', total: v.score || 88, max: 100, tier: 'Strong', strengths: ['Discovery: their concern is on record in their words.', 'Closing: asked for a decision and set the next step.'], improvements: ['Hold the price and restate the value before any discount.'], items: { lines, missed: [{ step: 'Inspect the system', items: ['Static pressure'] }] } },
         { scorecard: 'talk_time', scored_by: 'transcript', total: 46, max: 100, items: { employee_pct: 46, longest_ms: 42000, longest_at: { ms: 905000, rid: 'r1', at: '15:05' }, talkovers: 1, talkover_at: [{ ms: 961000, rid: 'r1', at: '16:01' }] } },
         { scorecard: 'sales_100', scored_by: 'ai', total: 84, max: 100, tier: 'Strong', items: [{ id: 'drivers', points: 9, max: 10, cat: 'disc', label: 'Uncovered emotional and practical drivers', reason: 'Asked about comfort, bills and how long they plan to stay', quote: 'what made today the day', at: '0:40' }], strengths: ['Tied the options to the upstairs'], improvements: ['Hold the price before offering a discount'] }],
-      insights: [{ kind: 'summary', source: 'ai', payload: SUMMARY }, { kind: 'communication', source: 'ai', payload: COMM },
+      insights: [...(BUY[v.id] ? [{ kind: 'buyer_read', source: 'ai', payload: Object.assign({ pace: BUY[v.id].pace.toLowerCase(), focus: BUY[v.id].focus.toLowerCase(), style: BUY[v.id].name, readiness: 'none', backup: BUY[v.id].backup,
+          evidence: BUY[v.id].ev, recorded: BUY[v.id].name, delivery_matched: BUY[v.id].matched, note: BUY[v.id].note }, ai) }] : []),
+        { kind: 'summary', source: 'ai', payload: SUMMARY }, { kind: 'communication', source: 'ai', payload: COMM },
         { kind: 'objection', source: 'ai', payload: Object.assign({ objection: 'Price higher than expected', type: 'price', response: 'Asked what they hoped to invest, then showed the monthly plan', resolved: true, quote: "That's more than I expected", at: '16:00' }, ai) },
         { kind: 'buying_signal', source: 'ai', payload: Object.assign({ signal: 'Asked about install dates', quote: 'How soon could you do it?', at: '18:00' }, ai) },
         { kind: 'followup_action', source: 'ai', payload: Object.assign({ what: 'Confirm Thursday install by text the day before', who: 'employee', when: 'Wednesday' }, ai) },
@@ -114,6 +129,9 @@
         wk(1, { visits: 23, opportunity_calls: 13, sold: 7, close_rate: 53.8, avg_ticket: 6734, tickets: 7, checklist_pct: 93, calls_coached: 11 }), wk(0, { visits: 8, opportunity_calls: 5, sold: 3, close_rate: 60, avg_ticket: 5900, tickets: 3, checklist_pct: 90, calls_coached: 3 })],
       pilot_total: { visits: 76, opportunity_calls: 44, close_rate: 50, avg_ticket: 6050, checklist_pct: 89, calls_coached: 29 } }),
     set_pilot_baseline: a => Object.assign(base, a.p_baseline || {}),
+    buyer_learning: () => ({ days: 365, visits: 64, questions: { q1: { asked: 64, decisive: 12 }, q2: { asked: 55, decisive: 6 }, q3: { asked: 61, decisive: 25 }, q4: { asked: 58, decisive: 17 }, q5: { asked: 50, decisive: 4 } },
+      styles: { relater: { n: 22, sold: 13, kept: 19 }, analytical: { n: 17, sold: 9, kept: 13 }, driver: { n: 15, sold: 8, kept: 11 }, socializer: { n: 10, sold: 5, kept: 7 } },
+      delivery: { relater: { how: { n: 14, sold: 10 }, rec: { n: 8, sold: 3 } }, analytical: { how: { n: 11, sold: 8 }, rec: { n: 6, sold: 1 } }, driver: { rec: { n: 12, sold: 7 }, how: { n: 3, sold: 1 } }, socializer: { rec: { n: 7, sold: 4 }, how: { n: 3, sold: 1 } } } }),
     copilot_stats: () => ({ drafts: 18, sent: 11, edited: 5, replaced: 2, dismissed: 0 }),
     copilot_record: a => ({ ok: true, status: a.p_status }),
     get_vocabulary: () => ['Repair and protect', 'run capacitor', 'static pressure', 'heat pump'],
@@ -122,7 +140,8 @@
     set_ai_company: a => { tenant.ai_company_facts = a.p_facts; tenant.ai_avoid_phrases = a.p_avoid; return { facts: a.p_facts, avoid: a.p_avoid } },
     mark_followup_sent: a => ({ status: 'sent', channel: a.p_channel })
   };
-  const ROWS = { tenants: [tenant], teams, members, interaction_list: visits, commitments: [], notes: [], process_versions: [], recordings: [], scores: [] };
+  const ROWS = { buyer_reads: Object.entries(BUY).map(([id, b]) => ({ interaction_id: id, suggested_style: b.key, confirmed_style: b.key, backup_style: b.backup.toLowerCase(), confidence: b.conf, question_order: b.q, decisive_q: b.dec, people: b.people })),
+    tenants: [tenant], teams, members, interaction_list: visits, commitments: [], notes: [], process_versions: [], recordings: [], scores: [] };
   let nDraft = 0;
   const FN = {
     followup: b => b.action === 'principles' ? { ok: true, default: 'Built-in principles: care, honesty and quality. Lead with what the homeowner said matters. Never pressure or scare.' } : b.action === 'health' ? { ok: true, ai: 'on' } : { ok: true, status: 'done' },
@@ -157,7 +176,7 @@
     REMOTE['m-taylor'] = { seen: Date.now(), s: { v: 1, iid: 'v-live', tech: 'Taylor Brooks', job: { home: 'Martinez residence', booked: 'Whole-home check', heat: 'Hot lead' }, screen: 'step', t0, idx: 4, of: 6, stepLabel: 'Present options',
       steps: steps.map((t, i) => ({ id: 's' + i, t, st: i < 4 ? 'd' : i === 4 ? 'c' : '' })), consent: 'yes', rec: 'on', miss: [],
       tx: [{ at: at(60), sp: 'T', text: 'What made today the day you called us?' }, { at: at(70), sp: 'H', text: 'The bedrooms upstairs never cool down, and the bill was $412.' }, { at: at(1500), sp: 'T', text: 'Here are the three options, starting with what fixes the upstairs.' }, { at: at(1700), sp: 'H', text: 'The other company was almost two thousand less.' }, { at: at(1720), sp: 'H', text: 'Can you do ten percent off if we sign today?' }],
-      coach: [{ from: 'me', text: 'They want 10% off to sign today. Other quote was $2k less. OK to approve?', t: at(1740) }], waiting: true, safety: false, signals: 2, discount: 0, proc: { track: 'sales' } } };
+      coach: [{ from: 'me', text: 'They want 10% off to sign today. Other quote was $2k less. OK to approve?', t: at(1740) }], waiting: true, safety: false, signals: 2, discount: 0, proc: { track: 'sales' }, data: { f_bstyle: 'Analytical', f_bbackup: 'Driver', f_border: 'How I got there first', f_bdetail: 'All of it' } } };
   }
   window.addEventListener('load', () => {
     const bar = document.createElement('div');
