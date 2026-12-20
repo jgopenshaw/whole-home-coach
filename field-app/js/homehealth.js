@@ -283,6 +283,8 @@
 .hh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.hh-cur{outline:2px solid var(--accent)}
 .hh-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hh-item small{display:block;color:var(--muted);font-size:12.5px}`;
   function css() { if (document.getElementById('hhcss')) return ''; const s = document.createElement('style'); s.id = 'hhcss'; s.textContent = CSS; document.head.appendChild(s); return '' }
+  // load the styles once at start, so the console's builder, Admin and pricing cards get them too (not only the iPad's steps)
+  if (typeof document !== 'undefined' && document.head) css();
   function fieldHTML(m, f, d) {
     const v = d[f.k], ak = 'hh|' + ukey(m) + '|' + f.k, AF = fn => window.AutoFill ? AutoFill[fn](ak) : '', lab = `${E(f.l)}${f.u ? ` <span class="muted" style="font-weight:500">(${E(f.u)})</span>` : ''} ${AF('badge')}`;
     const id = `hh-${m}-${f.k}`;
@@ -376,7 +378,7 @@
     if (!MODS[m]) return `<div class="card" style="display:grid;gap:8px"><h3>${E((SPECIAL[m] || {}).name || 'Home Health')}</h3><div class="tip">${m === 'score' ? 'Builds the Home Score from every Home Health section switched on in this process, worst first.' : 'Builds the bundle from the findings: one system replacement per HVAC system, sized by the heat load, plus insulation, water heater and water treatment when the findings back them. Prices come from Settings > Home Health pricing.'}</div></div>`;
     const off = s.off || [];
     return `<div class="card" style="display:grid;gap:6px"><div class="edhead"><div><h3>Home Health items</h3><div class="tip">Switch off any item you do not want in this process. "Technician" items show only on the technician track, "Comfort consultant" items only on the sales track. To add or reword checks, use the Admin tab. ${PER.has(m) ? 'Recorded separately for each HVAC system in the home.' : ''}</div></div></div>
-      ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: f.o.length + ' tap-to-flag findings' }[f.t]}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
+      ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: (f.o || []).length + ' tap-to-flag findings' }[f.t] || ''}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
   }
   function libraryHTML(steps) {
     const have = new Set((steps || []).filter(x => x.special === 'hh').map(x => x.hh)), miss = ALL.filter(m => !have.has(m));

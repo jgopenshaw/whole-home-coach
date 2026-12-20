@@ -54,9 +54,9 @@ function renderSettings(){
     <div class="card" style="display:grid;gap:10px"><h3>Process templates</h3>
      <dl class="kv" style="grid-template-columns:110px minmax(0,1fr)">${TRACK_IDS.map(tr=>{const t=tplActive(tr);const st=tplState(t);return `<dt>${TRACKS[tr].name}</dt><dd>${esc(t.name)} · v${t.version}${st?` <span class="pill ${st[0]}">${st[1]}</span>`:''}</dd>`}).join('')}<dt>Saved</dt><dd>${LIB.list.length} templates</dd></dl>
      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="view" data-v="builder">Open process builder</button></div></div>
-    <div class="card" style="display:grid;gap:10px"><h3>Demo data</h3>
-     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="restartdemo">Restart Dylan's demo visit</button><button class="btn danger" data-act="resetlib">Restore built-in templates</button></div>
-     <div class="tip">Console ${esc(CONFIG.APP_VERSION)} · ${Services.mode==='mock'?'mock services':'API '+esc(CONFIG.API_BASE)}</div></div>
+    <div class="card" style="display:grid;gap:10px"><h3>${signedIn()?'Templates and version':'Demo data'}</h3>
+     <div style="display:flex;gap:8px;flex-wrap:wrap">${signedIn()?'':'<button class="btn" data-act="restartdemo">Restart Dylan\'s demo visit</button>'}<button class="btn danger" data-act="resetlib">Restore built-in templates</button></div>
+     <div class="tip">Console ${esc(CONFIG.APP_VERSION)} · ${signedIn()?'connected to your company\'s database':Services.mode==='mock'?'mock services':'API '+esc(CONFIG.API_BASE)}</div></div>
    </div>
   </div>`;
 }
@@ -64,6 +64,16 @@ function renderSettings(){
 /* ---- company (tenant), teams, roles and data rules: js/tenancy.js ---- */
 function orgHTML(){
   const T=Services.tenant.current();const L=T.learning||{};
+  if(typeof signedIn==='function'&&signedIn()){   // a real account: the real company name, no sample teams or settings
+    const m=Backend.me&&Backend.me();
+    return `<div class="card" style="display:grid;gap:12px;grid-column:1/-1"><div><span class="eyebrow">Company account</span><h3>${esc((m&&m.tenant&&m.tenant.name)||T.name)}</h3></div>
+    <div class="tip">Everything in this console belongs to this company only. Other companies on Whole-Home Coach cannot see any of it, and you cannot see theirs.</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Your pods, leaders and people are on the Team tab.</span><button class="btn small" data-act="view" data-v="team">Open Team</button></div>
+    <h3 style="margin-top:4px">How the AI uses your data</h3>
+    <div class="tip">Customer names live in a locked table. Customer words and raw audio are never used to train AI; the system learns only from counts and labels, inside your company.</div>
+    <div class="tip">${Object.entries(DATA_CLASSES).map(([k,v])=>`<b>${k} ${esc(v.name)}:</b> ${esc(v.desc)}`).join('<br>')}</div>
+  </div>`;
+  }
   const yes=b=>b?'<span class="pill pass">On</span>':'<span class="pill plain">Off</span>';
   return `<div class="card" style="display:grid;gap:12px;grid-column:1/-1"><div class="rec-top"><div><span class="eyebrow">Company account</span><h3>${esc(T.name)}</h3></div><span class="pill plain">${esc(T.plan||'')} · data in ${esc(T.region||'US')}</span></div>
     <div class="tip">Everything in this console belongs to this company only. Other companies on Whole-Home Coach cannot see any of it, and you cannot see theirs. ${Services.mode==='mock'?'Sample company and teams until the backend exists.':''}</div>
@@ -157,3 +167,14 @@ setInterval(()=>{if(V.view==='monitor'&&!gated()){const a=document.activeElement
     Backend.onChange(()=>{if(V.view!=='settings'||gated())return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;renderSettings()})}
   render();LINK.start();
 })();
+
+/* Signed in, Dashboards and Call insights have no real-data version yet: say so plainly and point to where the real
+   numbers are, instead of showing the demo's sample data (no made-up data on a real account). Demo mode is unchanged. */
+function notOnRealData(v){
+  const t=v==='dash'?['Dashboards','Dashboards on your own data are not built yet. Your real numbers are on the Scoreboard (close rate, average ticket, checklist completion and calls coached, week by week) and in Visits (every call, its score and the review queue).']
+    :['Call insights','Call insights for a real call are on its visit page: what mattered to the homeowner in their words, the questions asked, the summary, the follow-up and the call review.'];
+  $('#app').innerHTML=`<div class="rec-top" style="margin-bottom:14px"><div><h2 style="font-size:28px">${t[0]}</h2></div></div>
+  <div class="card" style="display:grid;gap:10px;max-width:720px"><p class="muted" style="margin:0">${t[1]}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${v==='dash'?'<button class="btn primary" data-act="view" data-v="scoreboard">Open Scoreboard</button>':''}<button class="btn${v==='dash'?'':' primary'}" data-act="view" data-v="visits">Open Visits</button></div></div>`;
+}
+for(const [fn,v] of [['renderDash','dash'],['renderInsights','insights']]){const orig=window[fn];if(typeof orig!=='function')continue;
+  window[fn]=function(){if(typeof signedIn==='function'&&signedIn()){if(V.view===v)notOnRealData(v);return}return orig.apply(this,arguments)}}

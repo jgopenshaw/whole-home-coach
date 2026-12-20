@@ -37,6 +37,19 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Full test pass and fixes (0.34.1)
+
+- **No sample data on a real account, anywhere.** Signed in:
+  - **Live monitor:** shows only real iPads on the pod code ("No visits live right now" when there are none) and the signed-in leader's own name.
+  - **Dashboards and Call insights:** say they don't run on real data yet and link to Scoreboard and Visits.
+  - **Coaching:** shows a visit's coaching only after a real visit. The console points to each visit page. The objection brainstorm and the sample role-play are demo only.
+  - **Settings:** shows the real company, not the sample business units.
+- **Process builder:** Home Health steps no longer fail to open, and their on/off switches are full size. The Home Health styles now load at start, not only on the iPad's steps.
+- **Bigger tap targets:** Dismiss on coach prompts and Move up/down in the builder.
+- **New tests:**
+  - `tests/browser/ui-sweep-e2e.mjs`: every screen of both apps at iPad portrait, landscape and mini, and two laptop sizes. It checks for covered buttons, anything off the screen, cut-off words and buttons with no handler; `--clicks` also presses every kind of button.
+  - `tests/browser/data-routing-e2e.mjs`: signed in, every screen reads the right tables and functions, opening a screen writes nothing, each save goes to its own table, and no sample data shows.
+
 ## Admin console (new in 0.34.0)
 
 - A new **Admin** tab in the leader console. Managers and admins change what is checked on each whole-home screen: show, hide and reorder checks, reword checks and findings, choose who sees each one (technicians, comfort consultants or everyone), change scoring and add new checks. The iPads pick up the changes at sign-in.

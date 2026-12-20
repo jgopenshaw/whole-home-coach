@@ -89,14 +89,26 @@ function scoreCard(){
   return {live:false,cats,overall:Math.round(cats.reduce((t,c)=>t+c[1],0)/cats.length),miss:[{step:'Indoor unit and airflow',what:'Duct static pressure not recorded'}]};
 }
 function scoreColor(n){return n>=85?'var(--pass)':n>=70?'var(--warn)':'var(--fail)'}
+/* Signed in, coaching shows only what came from a real visit (never the demo's sample call, names or scores). */
+function coachSignedIn(){return !!(window.Backend&&Backend.status&&Backend.status().signedIn)}
+function coachHasVisit(){return !!(typeof F!=='undefined'&&F&&F.job&&(F.screen==='sync'||F.screen==='step'))}
+function renderCoachingEmpty(){
+  const onConsole=typeof renderMonitor==='function';
+  keepFocus(()=>{$('#app').innerHTML=(window.COACH_OPEN||'')+`<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call</span><h2 style="font-size:28px">Coaching</h2></div></div>
+  <div class="ins"><div class="card" style="display:grid;gap:10px;align-content:start">${onConsole
+    ?`<h3>Coaching on real calls is on each visit page</h3><p class="muted" style="margin:0">Open a call from Visits to see its score and why, what they did well, the discovery score with the best question and missed openings, and to set the week's commitment.</p><div><button class="btn primary" data-act="view" data-v="visits">Open Visits</button></div>`
+    :`<h3>Your coaching shows here after a visit</h3><p class="muted" style="margin:0">Finish a visit and this page shows your score, what you did well, three tips from your weakest lines and a role-play built from that call. Your past visits are in My calls.</p>`}</div>
+  ${!onConsole&&typeof qpHTML==='function'?qpHTML():''}</div>`+(window.COACH_CLOSE||'')});
+}
 function renderCoaching(){
+  if(coachSignedIn()&&!coachHasVisit())return renderCoachingEmpty();
   if(trackOf(P)==='sales')return renderSalesCoaching();
   if(typeof isConv==='function'&&isConv(trackOf(P)))return renderConvCoaching();
   const sc=scoreCard();const r=rpState();const bk=V.bs||'cheaper';const b=BS[bk];
   const RPx=curRP();const rd=RPx.rounds[r.i];const finished=r.i>=RPx.rounds.length;
   const rpAvg=r.picks.length?Math.round(r.picks.reduce((t,p)=>t+p.s,0)/r.picks.length):null;
   keepFocus(()=>{$('#app').innerHTML=(window.COACH_OPEN||'')+`
-  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · Dylan R. · Alvarez residence</span><h2 style="font-size:28px">Coaching</h2></div>
+  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${coachSignedIn()?esc((typeof techName==='function'?techName():'')+' · '+((F.job&&F.job.home)||'this visit')):'Dylan R. · Alvarez residence'}</span><h2 style="font-size:28px">Coaching</h2></div>
    <span class="muted" style="font-size:13px;max-width:460px">${sc.live?'Scored from this visit\'s transcript and checklist with the same rules the server uses. The full recording scores it again when it arrives.':'Example score for the demo visit. Run the visit to score it live.'}</span></div>
   <div class="ins">
    <div class="card"><div class="rec-top"><h3>Call score</h3><span class="price" style="font-size:40px;color:${scoreColor(sc.overall)}">${sc.overall}<span style="font-size:18px;color:var(--muted)"> / 100</span></span></div>
@@ -116,11 +128,11 @@ function renderCoaching(){
    </div>
    <div class="card"><h3>Coaching tips for your next call</h3><div class="ins-list">
      <div class="ins-item"><span><b>Value before discount.</b> When they push on price, ask which issue matters most and point to the option that fixes it.</span><span class="pill ai">Practice now ↓</span></div>
-     <div class="ins-item"><span><b>Name their words back.</b> "You said the upstairs is miserable. This is the part that fixes that."</span><span class="src">Marcus's style</span></div>
-     <div class="ins-item"><span><b>Record every reading before you leave the step.</b> Coach will remind you, but Marcus sees each skip.</span><span class="src">Process</span></div></div></div>
+     <div class="ins-item"><span><b>Name their words back.</b> "You said the upstairs is miserable. This is the part that fixes that."</span><span class="src">${esc(LEAD)}'s style</span></div>
+     <div class="ins-item"><span><b>Record every reading before you leave the step.</b> Coach will remind you, but ${esc(LEAD)} sees each skip.</span><span class="src">Process</span></div></div></div>
 ${typeof qpHTML==='function'?qpHTML():''}
-${rpHTML()}
-${bsHTML()}
+${coachSignedIn()&&!realRP()?'':rpHTML()}
+${coachSignedIn()?'':bsHTML()}
   </div>`+(window.COACH_CLOSE||'');});
 }
 function rpHTML(){const RPx=curRP();const r=rpState();const rd=RPx.rounds[r.i];const finished=r.i>=RPx.rounds.length;const who=RPx.real?'Homeowner (AI)':'Tom (AI)';
@@ -157,7 +169,7 @@ Object.assign(ACT,{
   rpreset:()=>{V.rp=null;renderCoaching()},
   bsel:a=>{V.bs=a.dataset.k;renderCoaching()},
   bvote:a=>{const k=V.bs||'cheaper';BSYNC.op({op:'vote',k,id:BS[k].ideas[+a.dataset.i].id});renderCoaching()},
-  bbest:a=>{const k=V.bs||'cheaper';BSYNC.op({op:'best',k,id:BS[k].ideas[+a.dataset.i].id});toast('Added to Coach playbook. Marcus approved.');renderCoaching()},
+  bbest:a=>{const k=V.bs||'cheaper';BSYNC.op({op:'best',k,id:BS[k].ideas[+a.dataset.i].id});toast(`Added to Coach playbook. ${LEAD} approved.`);renderCoaching()},
   bai:()=>{const k=V.bs||'cheaper';const b=BS[k];const t=AIMORE[(b.ideas.length)%AIMORE.length];BSYNC.op({op:'add',k,idea:{id:BSYNC.nid(),who:'AI',text:t,votes:0,src:'Patterns across pod calls (mock)'}});renderCoaching()},
   coachview:()=>setView('coaching')
 });
@@ -215,8 +227,8 @@ function renderSalesCoaching(){
    </div>
    ${typeof oneOnOneHTML==='function'?oneOnOneHTML(sc,src):''}
    ${typeof qpHTML==='function'?qpHTML():''}
-   ${rpHTML()}
-   ${bsHTML()}
+   ${coachSignedIn()&&!realRP()?'':rpHTML()}
+   ${coachSignedIn()?'':bsHTML()}
   </div>`+(window.COACH_CLOSE||'');});
 }
 

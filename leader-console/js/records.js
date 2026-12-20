@@ -276,7 +276,8 @@ function consoleMember() {
   if (m.team && m.team.pod_code && Relay.normalize(Relay.code()) !== Relay.normalize(m.team.pod_code)) { Relay.setCode(m.team.pod_code); if (window.LINK && LINK.start) LINK.start() }
   if (m.tenant) Services.store.set('whcoach_tenant', Object.assign({}, TENANT_DEMO, { id: m.tenant.id, name: m.tenant.name }));
   const b = document.querySelector('.brand span'); if (b) b.textContent = '· leader console · ' + (m.tenant ? m.tenant.name : '');
-  const f = document.querySelector('.mockflag'); if (f) { f.textContent = 'Signed in: ' + m.full_name; f.title = 'Visits and Team use the real database. Dashboards still show sample data.' }
+  const f = document.querySelector('.mockflag'); if (f) { f.textContent = 'Signed in: ' + m.full_name; f.title = 'Signed in to your company\'s real data.' }
+  if (m.full_name) LEAD = m.full_name.split(/\s+/)[0];   // the console says whose pod it is: the signed-in leader, not the demo's sample name
 }
 // keep the open list fresh while visits come in
 setInterval(() => { if (V.view === 'visits' && signedIn() && !RECS.sel && document.visibilityState === 'visible') loadVisits().then(() => { if (V.view === 'visits' && !RECS.sel) renderVisits() }) }, 30000);
