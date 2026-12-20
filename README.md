@@ -37,6 +37,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## The discovery score after each call (new in 0.32.0)
+
+- **Scored on the server:** after each full transcript, `rescore` saves a `discovery` scorecard: the conversation replayed through the Question Engine, out of 100: open questions, must-asks covered (for the buyer type), depth on the ladder, openings followed with a question, recap and #1 priority (sales), and habits. It keeps the best question asked (the employee's own words) and up to three missed doors as a moment and a topic, with the question to ask next time. No customer words are kept in the score.
+- **Visit page:** the score by part, the best question and the missed doors ("They said: …", "Ask next time: …"), each with a play button.
+- **My calls (phone):** "Your questions": the average discovery score and the trend against the 30 days before, the share of open questions, the two most frequent habits with the fix, and the must-ask most often missed, each with **Practice this**. Under each visit: its discovery score, best question and a missed opening. Reads `my_discovery()` (own visits only).
+- **Practice this:** opens the practice card with that focus; the result says whether the habit showed up again (or the must-ask was asked).
+- **Scoreboard:** a Discovery score tile (new with the Question Engine, so no baseline) and a weekly column.
+- **Tests:** `backend/tests/discovery_test.sql`, rescore `score_test.ts`, `tests/questions-unit.mjs`, `tests/browser/discovery-e2e.mjs`.
+
 ## Questions in the leader console (new in 0.31.0)
 
 - **Settings > Question library:** browse the questions the Question coach picks from, by stage. Hide any that don't sound like your company and add your own wording (stage, topic, ladder rung, sales or tech, best buyer types). Each new question is checked against the six rules as you type; only managers and admins edit. Saved with `set_question_library` (shape-checked and logged); every phone loads it at sign-in and checks each question again. Must-asks stay on every visit. Demo mode keeps it in the browser.

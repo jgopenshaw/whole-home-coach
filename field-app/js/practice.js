@@ -16,7 +16,7 @@
    Nothing said in practice is saved: only the score (signed in:
    practice_runs; demo: this phone).
    ========================================================= */
-const QP = { screen: 'pick', card: 'A', buyer: '', st: null, turns: [], busy: false, sugg: null, coach: false, ai: false, result: null, recent: null, saved: false, err: '' };
+const QP = { focus: null, screen: 'pick', card: 'A', buyer: '', st: null, turns: [], busy: false, sugg: null, coach: false, ai: false, result: null, recent: null, saved: false, err: '' };
 const QP_KEY = 'whcoach_practice_runs';
 const QP_BUYERS = ['', 'driver', 'socializer', 'relater', 'analytical', 'ready', 'disengaged'];
 const qpLive = () => !!(window.Backend && Backend.status && Backend.status().on && Backend.me() && typeof REAL === 'function' && REAL());
@@ -107,11 +107,24 @@ function qpFlagHTML(t) {
   return t.flags.map(f => `<div class="txcue qp-flag"><b>${esc(name[f.type] || f.type)}.</b> ${esc(f.fix || '')}</div>`).join('') + (t.better ? `<div class="txcue qp-better">Try: “${esc(t.better)}”</div>` : '');
 }
 
+/** "Practice this" from My calls: one habit to avoid, or one must-ask to remember. */
+const QP_MUST = { system: 'the system question', comfort: 'the comfort question', dust: 'the dust question', bills: 'the power bills question', household: 'the household question' };
+function qpFocusHTML(short) {
+  const f = QP.focus; if (!f) return '';
+  const what = f.kind === 'must' ? `Ask ${QP_MUST[f.k] || f.k} on every run.` : `${QP_HABIT[f.k] || f.k}: ${(Questions.HABIT_FIX || {})[f.k] || ''}`;
+  return `<div class="cue" id="qpFocus"><b>Your focus:</b> ${esc(what)}${short ? '' : ' <button class="btn small" data-act="qpnofocus">Clear</button>'}</div>`;
+}
+function qpFocusResult(st) {
+  const f = QP.focus; if (!f || !st) return '';
+  if (f.kind === 'must') { const ok = st.topics[f.k] && st.topics[f.k].asked; return `<div class="banner ${ok ? 'pass' : 'warn'}" id="qpFocusDone">${ok ? 'Focus done: you asked ' : 'Focus missed: you did not ask '}${esc(QP_MUST[f.k] || f.k)}.</div>` }
+  const n = st.log.filter(l => l.who === 'rep').reduce((t, l) => t + l.flags.filter(x => x === f.k).length, 0);
+  return `<div class="banner ${n ? 'warn' : 'pass'}" id="qpFocusDone">${n ? `${esc(QP_HABIT[f.k] || f.k)} ×${n} this run. Try the card again.` : `No ${esc((QP_HABIT[f.k] || f.k).toLowerCase())} this run. Nice.`}</div>`;
+}
 function qpPickHTML() {
   const S = Questions.QE_SCENARIOS, c = S[QP.card];
   const recent = (Array.isArray(QP.recent) ? QP.recent : []).slice(0, 5);
   const when = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return `<div class="tip">A homeowner answers only what you ask. Climb the ladder, use their words, find the hidden fact. Coach shows what worked after every question. Only your score is saved, never what was said.</div>
+  return `${qpFocusHTML()}<div class="tip">A homeowner answers only what you ask. Climb the ladder, use their words, find the hidden fact. Coach shows what worked after every question. Only your score is saved, never what was said.</div>
     <div class="qp-cards" role="radiogroup" aria-label="Scenario card">${Object.values(S).map(k => `<button type="button" role="radio" class="qp-cardbtn${QP.card === k.key ? ' on' : ''}" aria-checked="${QP.card === k.key}" data-act="qpcard" data-k="${k.key}">
       <b>${k.key} · ${esc(k.title)}</b><small>${k.age}-year-old system · ${esc(qpBuyerName(k.buyer))}</small></button>`).join('')}</div>
     <div class="lbl"><span>Play the homeowner as</span><div class="chips" role="radiogroup" aria-label="Buyer type">${QP_BUYERS.map(b => `<button type="button" role="radio" aria-checked="${QP.buyer === b}" class="${QP.buyer === b ? 'on' : ''}" data-act="qpbuyer" data-k="${b}">${b ? esc(qpBuyerName(b)) : 'Card\'s own (' + esc(qpBuyerName(c.buyer)) + ')'}</button>`).join('')}</div></div>
@@ -123,7 +136,7 @@ function qpPickHTML() {
 function qpRunHTML() {
   const st = QP.st, c = Questions.QE_SCENARIOS[st.practice.card], s = QP.sugg;
   const asked = Questions.QE_BUYERS[st.buyer].must.map(k => `<span class="qp-dot${st.topics[k] && st.topics[k].asked ? ' on' : ''}" title="${esc(k)}">${esc({ system: 'System', comfort: 'Comfort', dust: 'Dust', bills: 'Bills', household: 'Household' }[k])}</span>`).join('');
-  return `<div class="tip">Card ${c.key} · ${esc(c.title)} · playing a ${esc(qpBuyerName(st.buyer))}. ${esc(Questions.QE_BUYERS[st.buyer].how)}</div>
+  return `${qpFocusHTML(true)}<div class="tip">Card ${c.key} · ${esc(c.title)} · playing a ${esc(qpBuyerName(st.buyer))}. ${esc(Questions.QE_BUYERS[st.buyer].how)}</div>
     <div class="qp-dots" aria-label="Must-asks">${asked}</div>
     <div class="txbox qp-tx" id="qpTx" style="max-height:none">${QP.turns.map(t => t.from === 'homeowner'
       ? `<div class="tx ho"><span class="sp">Homeowner${QP.ai ? ' (AI)' : ''}${t.hidden ? ' <span class="pill pass">Hidden fact found</span>' : ''}</span><span>${esc(t.text)}</span></div>`
@@ -142,6 +155,7 @@ function qpDoneHTML() {
   const col = n => scoreColor(n);
   return `<div class="rec-top"><div><b>Card ${c.key} · ${esc(c.title)}</b><div class="tip">Played as a ${esc(qpBuyerName(st.buyer))}${QP.ai ? ' by the AI' : ''}</div></div><span class="price" style="font-size:36px;color:${col(r.total)}" id="qpScore">${r.total}<span style="font-size:16px;color:var(--muted)"> / 100</span></span></div>
     <div class="prio">${r.lines.map(l => `<div class="prow"><b style="font-weight:600">${esc(l.label)}</b><span class="sc">${l.pts} / ${l.max}</span><div class="bar"><i style="width:${Math.round(l.pts / l.max * 100)}%;background:${col(l.pts / l.max * 100)}"></i></div><small class="muted">${esc(l.why)}</small></div>`).join('')}</div>
+    ${qpFocusResult(st)}
     ${r.habits.length ? `<div><div class="eyebrow">Work on</div>${r.habits.map(h => `<div class="ins-item"><span><b>${esc(QP_HABIT[h.type] || h.type)}</b> ×${h.count}. ${esc(h.fix)}</span></div>`).join('')}</div>` : '<div class="banner pass">No habits flagged. Clean run.</div>'}
     ${r.hidden ? '' : `<div class="cue warn"><b>The hidden fact:</b> ${esc(c.hidden.fact)}. It comes out with ${esc(c.hidden.find)}.</div>`}
     ${QP.err ? `<div class="cue warn">${esc(QP.err)}</div>` : QP.saved ? `<div class="tip">Score saved${qpLive() ? `. ${esc(LEAD)} can see it too` : ' on this phone'}.</div>` : ''}
@@ -182,6 +196,8 @@ Object.assign(ACT, {
   qpcoach: () => { QP.coach = !QP.coach; qpRender() },
   qpfinish: () => qpFinish(),
   qpgo: () => { QP.screen = 'pick'; setView('coaching'); setTimeout(() => { const c = $('#qpCard'); if (c) c.scrollIntoView() }, 50) },
+  qpfocus: a => { QP.focus = { kind: a.dataset.kind === 'must' ? 'must' : 'habit', k: a.dataset.k }; QP.screen = 'pick'; QP.st = null; QP.turns = []; setView('coaching'); setTimeout(() => { const c = $('#qpCard'); if (c) c.scrollIntoView() }, 50) },
+  qpnofocus: () => { QP.focus = null; qpRender() },
   qpquit: () => { QP.screen = 'pick'; QP.st = null; QP.turns = []; qpRender() },
 });
 document.addEventListener('submit', e => { if (e.target.id === 'qpForm') { e.preventDefault(); const v = $('#qpIn').value.trim(); if (v) qpAsk(v) } });

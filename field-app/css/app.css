@@ -569,3 +569,6 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:13px;margin-t
 .qp-dot.deep{border-color:var(--ai);font-weight:600}
 .qe-brief{display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .qe-pain{font-size:14px}.qe-pain.top{font-size:15px}.qe-pain b{margin-right:4px}
+/* Your questions on My calls (upgrade 32) */
+.md-row{display:flex;gap:10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.md-row .tip{margin-top:2px}

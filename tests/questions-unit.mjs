@@ -306,6 +306,25 @@ st = Q.newState({ track: 'tech', month: 12 }); st.stage = 'commit'; ok('no sales
   Q.applyLibrary({});
   ok('library: an empty library is the built-in one', Q.library() === Q.QE_LIBRARY);
 }
+
+// ---- the discovery score (upgrade 32) ----
+{
+  const mk = rows => rows.map(([sp, text], i) => ({ sp, text, at: '0:' + String(i * 5).padStart(2, '0'), ms: i * 5000 }));
+  const good = Q.discoveryScore(mk([['R', 'What had you reach out to us?'], ['H', 'The upstairs is like an oven by five and my daughter sleeps up there.'], ['R', 'How does that affect your daughter?'],
+    ['H', 'She can\'t sleep, she ends up on the couch most nights.'], ['R', 'If nothing changes, what happens next summer?'], ['H', 'Honestly we would have to move her room.'],
+    ['R', 'How much dust do you notice building up between cleanings?'], ['H', 'A lot, there\'s a gray film on everything by Wednesday.'], ['R', 'How do you feel about your summer power bills?'], ['H', 'They were $412 in August.'],
+    ['R', 'How old is the system, roughly?'], ['H', 'About 15 years.'], ['R', 'So you mentioned your daughter and the bills. Of everything, what matters most to fix first?'], ['H', 'My daughter sleeping.']]), { track: 'sales', buyer: 'Relater' });
+  const thin = Q.discoveryScore(mk([['R', 'Is it working okay?'], ['H', 'It\'s fine, the upstairs is kind of an oven at night.'], ['R', 'Okay, do you want a new one or just a repair?'], ['H', 'Not sure.'], ['R', "I'll take a look at the unit and show you some options."]]), { track: 'sales' });
+  ok('discovery: parts add to 100', good.parts.reduce((t, p) => t + p.max, 0) === 100 && thin.parts.reduce((t, p) => t + p.max, 0) === 100);
+  ok('discovery: a good conversation beats a thin one', good.total > thin.total + 25, [good.total, thin.total]);
+  ok('discovery: the thin call has a missed door with a dig, and closed questions', thin.missed.length === 1 && /\?$/.test(thin.missed[0].ask) && thin.habits.closed >= 1, thin);
+  ok('discovery: missed-door questions hold no quotes', [good, thin].every(d => d.missed.every(m => !/"/.test(m.ask || ''))));
+  ok('discovery: the best question is a deep one', good.best && /next summer|affect your daughter/.test(good.best.text), good.best);
+  ok('discovery: recap and #1 priority counted on sales', good.priority && good.parts.find(p => p.key === 'recap').pts >= 5);
+  const tech = Q.discoveryScore(mk([['T', 'What has the system been doing?'], ['H', 'Making a clunk at night.']]), { track: 'tech' });
+  ok('discovery: tech has no recap part and still adds to 100', !tech.parts.some(p => p.key === 'recap') && tech.parts.reduce((t, p) => t + p.max, 0) === 100);
+  ok('discovery: an answer to the #1 priority question is not a missed door', !good.missed.some(m => m.ms === 13 * 5000));
+}
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

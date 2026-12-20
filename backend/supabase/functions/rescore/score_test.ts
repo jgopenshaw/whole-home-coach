@@ -190,3 +190,29 @@ Deno.test("sales scorecard: pressure or scare lines cost 4 each on Stayed calm (
   eq(pt(calm(obj, { k_label: "done" }), "isolate"), 4, "labeled but not isolated");
   eq(pt(calm(obj, { k_label: "done", k_isolate: "done" }), "isolate"), 10, "isolated");
 });
+
+// Upgrade 32: the discovery score
+Deno.test("discovery: scored from the conversation, with no customer words kept", () => {
+  const out = scoreVisit(visit());
+  const d = out.scores.find((s) => s.scorecard === "discovery");
+  ok(d, "a discovery score");
+  ok(d.total > 0 && d.total <= 100 && typeof d.tier === "string", "total and tier");
+  eq(d.items.parts.reduce((t: number, p: { max: number }) => t + p.max, 0), 100, "parts add to 100");
+  ok(d.items.questions >= 5 && d.items.open <= d.items.questions, "questions counted");
+  ok(d.items.best && /\?$/.test(d.items.best.text) && d.items.best.moment && d.items.best.moment.at, "the best question, with its moment");
+  const words = JSON.stringify(d);
+  // a family role ("your husband") can appear in a suggested question; their own words, numbers and names never do
+  for (const w of ["miserable", "\\$412", "kids can.t sleep", "clunk", "on the phone"]) ok(!new RegExp(w).test(words), "no customer words: " + w + " in " + (words.match(new RegExp(".{60}" + w + ".{30}")) || [""])[0]);
+  for (const m of d.items.missed) ok(m.moment && m.topic && !/"/.test(m.ask || ""), "a missed door is a moment, a topic and a quote-free question");
+});
+Deno.test("discovery: none when the employee asked no questions", () => {
+  const out = scoreVisit(visit({ segments: segs([[62, "T", "I'll take a look at the system now."], [66, "C", "Okay."]]) }));
+  ok(!out.scores.some((s) => s.scorecard === "discovery"), "no score without questions");
+});
+Deno.test("discovery: a better conversation scores higher", () => {
+  const thin = scoreVisit(visit({ segments: segs([[62, "T", "Is it working okay?"], [66, "C", "It's fine, the upstairs is kind of an oven at night."], [70, "T", "Okay, so do you want a new one or just a repair?"], [75, "C", "Not sure."]]) }));
+  const good = scoreVisit(visit());
+  const t = thin.scores.find((s) => s.scorecard === "discovery"), g = good.scores.find((s) => s.scorecard === "discovery");
+  ok(t && g && g.total > t.total, `good ${g?.total} > thin ${t?.total}`);
+  ok(t.items.missed.length >= 1 && t.items.habits.closed >= 1, "the thin call: a missed door and closed questions");
+});

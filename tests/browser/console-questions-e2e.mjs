@@ -98,7 +98,7 @@ for (const role of ['manager', 'lead']) {
     const c = await p.textContent('#visitQe').catch(() => '');
     check('visit page: their words, the agreement and the rehash opener', /#1 priority\s*“My mom being okay in the heat”/.test(c) && /like an oven by five/.test(c) && /their mom/.test(c) && /Upfront agreement: agreed/.test(c)
       && /When we met, you said "My mom being okay in the heat"\. Is that still going on\?/.test(c), c);
-    check('visit page: the questions asked, how many open, and the habits', /3 questions · 2 open \(67%\)/.test(c) && /Trailing "or"|Closed/.test(c), c);
+    check('visit page: the discovery score: open questions and habits (upgrade 32)', /2 of 3 questions were open/.test(c) && /Habits/.test(c) && /closed ×1|trailing/.test(c), c);
     await p.locator('#visitQe').screenshot({ path: '/tmp/shots/u31-visit.png' }).catch(() => { });
   } else {
     check('lead: sees the library, cannot change it', (await p.locator('#qlCard [data-act=qlhide]').count()) === 0 && (await p.locator('#qlText').count()) === 0 && /Only managers and admins/.test(await p.textContent('#qlCard')));
