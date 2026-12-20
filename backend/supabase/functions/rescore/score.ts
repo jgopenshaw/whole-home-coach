@@ -66,7 +66,7 @@ function moment(m: Any, lines: Line[]) {
   return l ? { ms: l.ms, rid: l.rid, at: l.at } : (m.at ? { ms: null, rid: null, at: m.at } : null);
 }
 
-export type Scored = { scores: Any[]; priorities: Any[]; summary: Any };
+export type Scored = { scores: Any[]; priorities: Any[]; uses: Any[]; summary: Any };
 
 /** Scores one visit from rescore_input() rows. */
 export function scoreVisit(inp: Any): Scored {
@@ -106,9 +106,10 @@ export function scoreVisit(inp: Any): Scored {
         missed: c.per.filter((x: Any) => x.req > x.done).map((x: Any) => ({ sid: x.s.id, step: x.s.title, items: x.s.fields.filter((f: Any) => f.required && !isDoneVal(data[f.id])).map((f: Any) => f.label) })) } });
   }
   // discovery (upgrade 32): the questions asked, replayed through the Question Engine. No customer words are kept.
+  let uses: Any[] = [];
   if (track === "tech" || track === "sales") {
     const d: Any = discovery(inp, conv, track, data);
-    if (d) scores.push(d);
+    if (d) { scores.push(d.row); uses = d.uses }
   }
   if (talk.labeled) scores.push({ scorecard: "talk_time", total: talk.employee_pct, max: 100, tier: null, items: talk });
 
@@ -117,10 +118,10 @@ export function scoreVisit(inp: Any): Scored {
     evidence: p.quotes.map((q: Any) => ({ ms: q.ms, rid: q.rid, at: q.at, text: q.text, loud: q.loud })),
   }));
   const main = scores.find((s) => s.scorecard === "tech_visit" || s.scorecard === "sales_100") || scores.find((s) => s.scorecard === "compliance");
-  return { scores, priorities, summary: { track, lines: conv.length, all_lines: lines.length, total: main ? main.total : null, tier: main ? main.tier : null,
+  return { scores, priorities, uses, summary: { track, lines: conv.length, all_lines: lines.length, total: main ? main.total : null, tier: main ? main.tier : null,
     has_process: !!proc, fired: fireList.length } };
 }
-/** The discovery score for a visit, or null when the employee asked no questions. */
+/** The discovery score row for a visit and its question uses (the learning loop), or null when the employee asked no questions. */
 export function discovery(inp: Any, conv: Line[], track: string, data: Record<string, Any>): Any {
   const lines = conv.filter((l) => l.sp === "R" || l.sp === "T" || l.sp === "H").map((l) => ({ sp: l.sp, text: l.text, at: l.at, ms: l.ms }));
   if (!lines.some((l) => l.sp !== "H" && /\?/.test(l.text))) return null;
@@ -128,7 +129,7 @@ export function discovery(inp: Any, conv: Line[], track: string, data: Record<st
   const buyer = data.f_bstyle || inp.field_data?.qe?.buyer || null;
   const d: Any = qeDiscoveryScore(lines, { track, buyer, month: started ? new Date(started).getUTCMonth() + 1 : null });
   const pt = (x: Any) => x ? { ms: x.ms, at: x.at, rid: conv.find((l) => l.ms === x.ms)?.rid ?? null } : null;
-  return {
+  const row = {
     scorecard: "discovery", total: d.total, max: 100, tier: d.tier,
     strengths: d.parts.filter((p: Any) => p.pts === p.max).map((p: Any) => p.label + "."),
     improvements: d.parts.filter((p: Any) => p.pts < p.max).sort((a: Any, b: Any) => a.pts / a.max - b.pts / b.max).slice(0, 3).map((p: Any) => p.label + ": " + p.why),
@@ -141,5 +142,9 @@ export function discovery(inp: Any, conv: Line[], track: string, data: Record<st
       missed: d.missed.map((m: Any) => ({ topic: m.topic, signals: m.signals, ask: m.ask, moment: pt(m) })),
     },
   };
+  // the learning loop (upgrade 33): library question ids and what each answer opened; no words
+  const uses = (d.uses || []).filter((u: Any) => /^[a-z0-9_.-]{1,60}$/.test(u.id)).map((u: Any) => ({
+    question_id: u.id, track, buyer: d.buyer || "neutral", answered: !!u.answered, opened: u.doors > 0, doors: Math.min(20, u.doors || 0), real_answer: !!u.real, open_question: !!u.ok }));
+  return { row, uses };
 }
 export { scoreTier };

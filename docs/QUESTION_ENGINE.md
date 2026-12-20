@@ -361,3 +361,9 @@ The leader's question reaches the phone as `{type:'qe_ask', text}` over the live
 Tiers: 85+ Strong discovery, 70+ Solid discovery, 50+ Developing, below 50 Surface only.
 
 Best question: the open question whose answer opened the most (doors in the answer, plus its rung when the answer was a real one). Missed doors: up to three; each is a moment, a topic and the engine's next question at that moment with any quote replaced by "that". The answer to the recap or the #1 priority question is never a door, and neither are their last words.
+
+## The learning loop
+
+`discoveryScore()` also returns `uses`: each question the rep asked that matched a library question (`qeMatchLibrary`, 60% word overlap or more), whether it was answered, the doors in the answer, and whether it was a real answer. `rescore` stores them in `question_uses` (replaced on every run).
+
+`Questions.applyYield(question_yield())` loads the company totals. In `qeScore`, `qeYieldBonus(id, buyer)` adds `round((opened rate − company average) × 10)`, capped at ±3, once the question has 8 answers (per buyer type when that type alone has 8). Off when the library's `learn` is false. Questions asked in the rep's own words that match no library question are not counted.

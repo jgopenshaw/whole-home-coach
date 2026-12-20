@@ -325,6 +325,28 @@ st = Q.newState({ track: 'tech', month: 12 }); st.stage = 'commit'; ok('no sales
   ok('discovery: tech has no recap part and still adds to 100', !tech.parts.some(p => p.key === 'recap') && tech.parts.reduce((t, p) => t + p.max, 0) === 100);
   ok('discovery: an answer to the #1 priority question is not a missed door', !good.missed.some(m => m.ms === 13 * 5000));
 }
+
+// ---- the learning loop (upgrade 33) ----
+{
+  const st0 = () => { const s = Q.newState({ track: 'sales', month: 12 }); s.stage = 'frame'; return s };
+  const before = Q.next(st0());
+  const frame = Q.QE_LIBRARY.filter(q => q.stage === 'frame' && q.track !== 'tech' && q.id !== before.id && q.fit.length === 0 && !/\{/.test(q.text));
+  const other = Q.QE_LIBRARY.find(q => q.stage === 'frame' && q.track === 'sales' && q.id !== before.id && !q.fit.length) || frame[0];
+  const stats = { on: true, questions: { [before.id]: { n: 40, opened: 4 }, [other.id]: { n: 40, opened: 36 }, 'situation.system.facts.1': { n: 40, opened: 16 } } };
+  const sum = Q.applyYield(stats);
+  ok('learning: totals', sum.questions === 3 && sum.answers === 120 && sum.avg === 47, sum);
+  ok('learning: a question that opens more is suggested over one that rarely does', Q.yieldBonus(other.id) === 3 && Q.yieldBonus(before.id) === -3 && Q.next(st0()).id !== before.id, [Q.next(st0()).id, before.id, other.id]);
+  Q.applyYield({ on: true, questions: { [before.id]: { n: 5, opened: 0 } } });
+  ok('learning: fewer than 8 answers moves nothing', Q.yieldBonus(before.id) === 0 && Q.next(st0()).id === before.id);
+  Q.applyYield({ on: true, questions: { [before.id]: { n: 40, opened: 30, by: { driver: [10, 1] } }, [other.id]: { n: 40, opened: 10 } } });
+  ok('learning: per buyer type once it has 8 answers from that type', Q.yieldBonus(before.id, 'driver') < 0 && Q.yieldBonus(before.id, 'relater') > 0);
+  Q.applyYield(Object.assign({}, stats, { on: false }));
+  ok('learning: switched off, nothing moves', Q.yieldBonus(other.id) === 0 && Q.next(st0()).id === before.id);
+  Q.applyYield({ on: true, questions: { [before.id]: { n: 40, opened: 0 } } });
+  const s2 = st0(); s2.stage = 'uncover';
+  ok('learning: never breaks the six rules or skips must-asks', Q.checkQuestion(Q.next(s2).question, s2).ok);
+  Q.applyYield({});
+}
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

@@ -37,6 +37,13 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## The learning loop (new in 0.33.0)
+
+- **What it learns:** after each scored call, `rescore` records which library questions were asked and whether each answer opened something (a vivid word, a number, a person, a past event, a worry). Question ids, buyer types and counts only, in `question_uses` (company silo; never the learning store; deleted with the visit).
+- **How it uses it:** every phone and console reads `question_yield()` at sign-in. Once a question has 8 or more answers, the engine ranks it up to 3 points higher if it opens more than the company's average, or up to 3 lower if it rarely does; per buyer type once that type has 8 answers. The six rules, must-asks and hidden questions never change.
+- **Settings > Question library:** "Learn from our calls" with the totals, and on each question what it opened ("working, asked more", "rarely opens, asked less", or "learning"). Managers can switch learning off; it is saved with the library.
+- **Tests:** `backend/tests/question_learning_test.sql`, rescore `score_test.ts`, `tests/questions-unit.mjs`, `tests/browser/learning-e2e.mjs`.
+
 ## The discovery score after each call (new in 0.32.0)
 
 - **Scored on the server:** after each full transcript, `rescore` saves a `discovery` scorecard: the conversation replayed through the Question Engine, out of 100: open questions, must-asks covered (for the buyer type), depth on the ladder, openings followed with a question, recap and #1 priority (sales), and habits. It keeps the best question asked (the employee's own words) and up to three missed doors as a moment and a topic, with the question to ask next time. No customer words are kept in the score.

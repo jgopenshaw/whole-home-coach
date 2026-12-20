@@ -846,9 +846,37 @@ function qeScore(q,s,topic,text){
   if(qeWords(text)>b.maxWords)sc-=3;
   if(/\{(quote|person)\}/.test(q.text))sc+=1;   // their words beat ours
   if(q.company)sc+=1;                           // the company's own wording, when it fits as well
+  sc+=qeYieldBonus(q.id,b.key);                 // what has opened homeowners up on this company's calls (upgrade 33)
   return sc;
 }
 function qeAsked(s,q,text){return s.asked.includes(q.id)||s.log.some(l=>l.who==='rep'&&qeSim(l.text,text)>=0.7)}
+/* ---- the learning loop (upgrade 33) ----
+   What each library question opened on this company's real calls: n = times asked and answered, opened = answers
+   with a door in them (a vivid word, a number, a person, a past event, a worry...). Loaded at sign-in. Once a question
+   has 8 or more answers, it gains up to 3 points (opens more than the company's average) or loses up to 3 (opens
+   less) when the engine ranks questions. Per buyer type when there are 8 answers from that buyer type, else overall.
+   Never changes the six rules, the must-asks, or a hidden question. */
+let QE_YIELD={on:false,avg:0,q:{}};
+const QE_YIELD_MIN=8;
+/** stats: {on, questions: {id: {n, opened, by: {buyer: [n, opened]}}}} */
+function qeApplyYield(stats){
+  const q={};let N=0,O=0;
+  const src=stats&&stats.questions&&typeof stats.questions==='object'?stats.questions:{};
+  for(const id in src){const x=src[id]||{};const n=Math.max(0,+x.n||0),o=Math.max(0,Math.min(n,+x.opened||0));if(!n)continue;
+    const by={};for(const b in (x.by||{})){const v=x.by[b]||[];const bn=Math.max(0,+v[0]||0),bo=Math.max(0,Math.min(bn,+v[1]||0));if(bn)by[b]=[bn,bo]}
+    q[id]={n,opened:o,by};N+=n;O+=o}
+  QE_YIELD={on:!(stats&&stats.on===false)&&N>0,avg:N?O/N:0,q};
+  return {questions:Object.keys(q).length,answers:N,avg:N?Math.round(100*O/N):null};
+}
+/** The yield bonus for one library question and buyer: -3..+3, 0 until there are enough answers. */
+function qeYieldBonus(id,buyer){
+  if(!QE_YIELD.on)return 0;const x=QE_YIELD.q[id];if(!x)return 0;
+  const b=buyer&&x.by[buyer]&&x.by[buyer][0]>=QE_YIELD_MIN?x.by[buyer]:null;
+  const n=b?b[0]:x.n,o=b?b[1]:x.opened;if(n<QE_YIELD_MIN)return 0;
+  return Math.max(-3,Math.min(3,Math.round((o/n-QE_YIELD.avg)*10)));
+}
+function qeYieldOf(id){const x=QE_YIELD.q[id];return x?{n:x.n,opened:x.opened,rate:x.n?Math.round(100*x.opened/x.n):null,counts:x.n>=QE_YIELD_MIN}:null}
+
 /* ---- the company's library (Settings > Question library, upgrade 31) ----
    A company can hide built-in questions and add its own. Must-asks are not in the library and stay.
    Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules. */
@@ -1033,7 +1061,7 @@ function qeDiscoveryScore(lines,opts){
       if(s.log.length===before)continue;
       const fl=s.log[s.log.length-1].flags;for(const f of fl)if(QE_DISC_HABITS.includes(f))habits[f]=(habits[f]||0)+1;
       const isQ=/\?/.test(l.text);
-      if(isQ){const ok=qeCheckQuestion(l.text,s).ok;lastQ={text:l.text,at:l.at||null,ms:l.ms??null,ok,topic:s.lastRep.topic,rung:s.lastRep.rung,lib:s.lastRep.lib};qs.push(lastQ)}else lastQ=null;
+      if(isQ){const ok=qeCheckQuestion(l.text,s).ok;lastQ={text:l.text,at:l.at||null,ms:l.ms??null,ok,topic:s.lastRep.topic,rung:s.lastRep.rung,lib:s.lastRep.lib,doors:0,real:false,answered:false};qs.push(lastQ)}else lastQ=null;
       if(pend){const tp=qeTopicsOf(l.text);pend.followed=isQ&&!fl.includes('move_on')&&(s.lastRep.topic===pend.topic||tp.includes(pend.topic)||(!!s.lastRep.rung&&!tp.length&&!lastQ.lib));doors.push(pend);pend=null}
     }else{
       qeUpdate(s,{sp:'H',text:l.text,at:l.at});
@@ -1042,7 +1070,8 @@ function qeDiscoveryScore(lines,opts){
       // what the question opened: the doors in the answer, plus the rung it reached when the answer was a real one (not "fine")
       // a rung question that got a real answer counts for its topic, even when the answer wandered to another topic
       if(lastQ&&lastQ.ok&&lastQ.rung&&lastQ.topic&&!a.signals.includes('surface')&&(QE_RANK[lastQ.rung]||0)>(QE_RANK[climb[lastQ.topic]]||0))climb[lastQ.topic]=lastQ.rung;
-      if(lastQ&&lastQ.ok){const real=!a.signals.includes('surface')&&qeWords(a.text||'')>=3;lastQ.yield=(lastQ.yield||0)+n+(real&&lastQ.rung?(QE_RANK[lastQ.rung]||1)-1:0)}
+      if(lastQ){lastQ.answered=true;lastQ.doors=n;lastQ.real=!a.signals.includes('surface')&&qeWords(a.text||'')>=3}
+      if(lastQ&&lastQ.ok){const real=lastQ.real;lastQ.yield=(lastQ.yield||0)+n+(real&&lastQ.rung?(QE_RANK[lastQ.rung]||1)-1:0)}
       lastQ=null;
       const closing=s.lastRep&&(QE_CONTRACT_RE.test(s.lastRep.text)||/did i get that right|is that right\?|what matters most|most important|which (of those|matters most)/i.test(s.lastRep.text));   // their answer to the recap or the #1 priority is not a door
       if(n&&!a.objection&&!closing){
@@ -1075,7 +1104,9 @@ function qeDiscoveryScore(lines,opts){
     must:B.must.map(k=>({k,asked:mustAsked.includes(k),rung:rungOf(k)||null})),
     best:best?{text:best.text,at:best.at,ms:best.ms,rung:best.rung,topic:best.topic}:null,
     missed:doors.filter(d=>!d.followed).slice(0,3).map(d=>({at:d.at,ms:d.ms,topic:d.topic,signals:d.signals,ask:d.ask})),
-    doors:doors.length,followed,priority:!!s.priorityAsked,summarized:!!s.summarized};
+    doors:doors.length,followed,priority:!!s.priorityAsked,summarized:!!s.summarized,
+    // the learning loop (upgrade 33): which library questions were asked and what each opened. Ids and counts only.
+    uses:qs.filter(q=>q.lib).map(q=>({id:q.lib,ok:q.ok,answered:q.answered,doors:q.doors,real:q.real,rung:q.rung||null}))};
 }
 const QE_WHY={vivid_word:'They used a vivid word',number:'They gave a number',person:'They named someone',past_event:'They told you what happened',
   workaround:'They told you a workaround',self_link:'They just connected it themselves',future_worry:'They named a worry',surface:'"Fine" is a surface answer: dig'};
@@ -1271,4 +1302,4 @@ function qePracticeScore(s){
   return {total,lines,habits,questions:qs.length,hidden:hid,buyer:s.buyer};
 }
 
-export { REP_SP, HO_SP, isDoneVal, evalTriggers, SCORECARD, SC_TIERS, scTier, salesScore, compliance, SCORE_TOPICS, SCORE_TIERS, scoreTier, tagTopics, fmtAt, convLines, prioritiesFrom, talkTime, stepAt, techVisitScore, findObjections, QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, qeBuyerKey, qeTagAnswer, qeNewState, qeSetBuyer, qeUpdate, qeCheckQuestion, qeReviewRep, qeNext, qeSummary, QE_SCENARIOS, qeScriptAnswer, qeFindsHidden, qePracticeScore, qeBrief, qeSetEarlier, qeApplyLibrary, qeLibCheck, qeLib, qeDiscoveryScore };
+export { REP_SP, HO_SP, isDoneVal, evalTriggers, SCORECARD, SC_TIERS, scTier, salesScore, compliance, SCORE_TOPICS, SCORE_TIERS, scoreTier, tagTopics, fmtAt, convLines, prioritiesFrom, talkTime, stepAt, techVisitScore, findObjections, QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, qeBuyerKey, qeTagAnswer, qeNewState, qeSetBuyer, qeUpdate, qeCheckQuestion, qeReviewRep, qeNext, qeSummary, QE_SCENARIOS, qeScriptAnswer, qeFindsHidden, qePracticeScore, qeBrief, qeSetEarlier, qeApplyLibrary, qeLibCheck, qeLib, qeDiscoveryScore, qeApplyYield, qeYieldBonus };

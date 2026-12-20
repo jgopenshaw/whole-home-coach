@@ -63,10 +63,16 @@ export async function rescore(id: string) {
     const { error: pe } = await admin.from("priorities").insert(out.priorities.map((p) => ({ ...p, interaction_id: id, tenant_id: it.tenant_id, source: "transcript" })));
     if (pe) throw new Error("priorities: " + pe.message);
   }
+  // the learning loop (upgrade 33): each run replaces this visit's question uses
+  await admin.from("question_uses").delete().eq("interaction_id", id);
+  if (out.uses.length) {
+    const { error: ue } = await admin.from("question_uses").insert(out.uses.map((u) => ({ ...u, interaction_id: id, tenant_id: it.tenant_id })));
+    if (ue) console.error("question_uses", ue.message);   // learning is best effort: the scores above are saved
+  }
   await admin.from("model_runs").insert({
     tenant_id: it.tenant_id, interaction_id: id, task: "rescore", model: RULES_VERSION,
     input_ref: { lines: out.summary.lines, all_lines: out.summary.all_lines, has_process: out.summary.has_process },
-    output: { total: out.summary.total, tier: out.summary.tier, scorecards: out.scores.map((s) => s.scorecard), priorities: out.priorities.length, fired: out.summary.fired },
+    output: { total: out.summary.total, tier: out.summary.tier, scorecards: out.scores.map((s) => s.scorecard), priorities: out.priorities.length, fired: out.summary.fired, question_uses: out.uses.length },
     latency_ms: Date.now() - t0, cost_usd: 0,
   });
   return { ok: true, total: out.summary.total, tier: out.summary.tier, scorecards: out.scores.map((s) => s.scorecard), priorities: out.priorities.length };
