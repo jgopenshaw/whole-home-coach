@@ -82,7 +82,8 @@ const QE_LIBRARY=[].concat(
     ['How did it go with other companies you\'ve had out?',['story'],['socializer','analytical']],
     ['Are you hoping for a repair, a replacement, or just honest information right now?',['results','curious'],['driver','disengaged','ready']],
     ['What would you want me to know about your home before I start?',['people','gentle'],['relater','socializer']],
-    ['What have you already looked into?',['facts','confirm'],['ready','analytical']]
+    ['What have you already looked into?',['facts','confirm'],['ready','analytical']],
+    ['If it\'s the right company, the right solution and a fair price, is there any reason we wouldn\'t move forward?',['confirm'],[]]
   ]),
   qeGroup('frame','general',null,'tech',[
     ['Before I get started, what has the system been doing that you\'d want me to look at?',['story']],
@@ -237,7 +238,8 @@ const QE_LIBRARY=[].concat(
   // objections: one group per kind (Scoring OBJECTION_KINDS keys, plus skeptic and wait)
   qeGroup('objection','think',null,'both',[
     ['That makes sense. What specifically do you want to think through?',['gentle']],
-    ['Is it the system, the company, or the investment?',['results','short'],['driver','analytical']]
+    ['Is it the system, the company, or the investment?',['results','short'],['driver','analytical']],
+    ['Is it the company, the solution, or the price you want to think through?',['confirm'],[]]
   ]),
   qeGroup('objection','price',null,'both',[
     ['What were you expecting?',['facts','short']],
@@ -375,7 +377,8 @@ function qeNewState(opts){
   const o=opts||{};
   const s={track:o.track==='tech'?'tech':'sales',month:o.month||null,stage:o.stage||'uncover',buyer:'neutral',
     topics:{},asked:[],quotes:[],people:[],facts:{},lastRep:null,lastAnswer:null,lastSuggestion:null,
-    permissionAsked:false,summarized:false,priorityAsked:false,objection:null,buying:false,log:[]};
+    permissionAsked:false,summarized:false,priorityAsked:false,objection:null,buying:false,log:[],
+    priority:null,awaitPriority:false,contract:null};   // their #1 priority in their words; the upfront agreement: null | 'asked' | 'agreed' | 'open'
   qeSetBuyer(s,o.buyer);
   return s;
 }
@@ -392,8 +395,8 @@ function qeRungOf(text){
   if(/how long|how often|how (warm|hot|cold|much|many|old|fast)|when (was|did|does)|what have you tried|tell me more|what kind|look like|when you say|is it running more|creeping|changed over/.test(t))return 'facts';
   return null;
 }
-function qeSim(a,b){
-  const w=x=>new Set(String(x||'').toLowerCase().replace(/"[^"]*"/g,' ').match(/[a-z']+/g)||[]);
+function qeSim(a,b,keepQuotes){
+  const w=x=>new Set((keepQuotes?String(x||'').toLowerCase():String(x||'').toLowerCase().replace(/"[^"]*"/g,' ')).match(/[a-z']+/g)||[]);
   const A=w(a),B=w(b);if(!A.size||!B.size)return 0;let n=0;for(const x of A)if(B.has(x))n++;return n/Math.max(A.size,B.size);
 }
 function qeMatchLibrary(text,s){
@@ -411,11 +414,12 @@ function qeIsRep(line,s){
   if(qeMatchLibrary(line.text,s))return true;
   return false;
 }
-/** Feed one conversation line {sp?, text, at?}. Returns the state (changed in place). */
+/** Feed one conversation line {sp?, text, at?}, or a tapped answer {tag:{topic, signals[]}} when there is no audio.
+    Returns the state (changed in place). */
 function qeUpdate(s,line){
-  if(!line||!line.text)return s;
-  const text=String(line.text).trim();
-  if(qeIsRep(line,s)){
+  if(!line||(!line.text&&!line.tag))return s;
+  const text=String(line.text||'').trim();
+  if(!line.tag&&qeIsRep(line,s)){
     const lib=qeMatchLibrary(text,s);
     const rung=lib&&lib.must?null:((lib&&lib.rung)||qeRungOf(text));
     const ansTopic=s.lastAnswer&&s.lastAnswer.topic;
@@ -425,22 +429,26 @@ function qeUpdate(s,line){
     const topic=mustKey||libTopic||(rung&&ansTopic)||topics[0]||ansTopic||'general';
     const flags=qeReviewRep(s.lastAnswer,text,s);
     if(lib&&lib.id&&!s.asked.includes(lib.id))s.asked.push(lib.id);
-    if(s.lastSuggestion&&qeSim(text,s.lastSuggestion.text)>=0.6&&!s.asked.includes(s.lastSuggestion.id))s.asked.push(s.lastSuggestion.id);
+    if(s.lastSuggestion&&qeSim(text,s.lastSuggestion.text,/"/.test(s.lastSuggestion.text))>=0.6&&!s.asked.includes(s.lastSuggestion.id))s.asked.push(s.lastSuggestion.id);
     if(mustKey){qeTopic(s,mustKey).asked=true}
     if(lib&&lib.id&&/^(frame|summary)\./.test(lib.id)&&/okay if|ok if/i.test(lib.text))s.permissionAsked=true;
     if(/is it (okay|ok|alright) if i ask/i.test(text))s.permissionAsked=true;
-    if(/did i get that right/i.test(text))s.summarized=true;
-    if(/which (of those|matters most)|what matters most/i.test(text))s.priorityAsked=true;
+    if(/did i get that right|is that right\?/i.test(text))s.summarized=true;
+    if(/which (of those|matters most)|what matters most|most important|bothers you most/i.test(text)){s.priorityAsked=true;s.awaitPriority=true}
+    if(QE_CONTRACT_RE.test(text)&&s.contract!=='agreed')s.contract='asked';
     s.lastRep={text,topic,rung,lib:lib&&lib.id||null,flags};
     s.log.push({who:'rep',text,flags:flags.map(f=>f.type),at:line.at||null});
     return s;
   }
-  const a=qeTagAnswer(text);
+  // a tapped answer has signals and a topic but no words: nothing is quoted
+  const a=line.tag?{text:'',signals:(line.tag.signals||[]).slice(),objection:line.tag.objection||null,quotes:[],numbers:[],people:[],topics:line.tag.topic?[line.tag.topic]:[],tapped:true}:qeTagAnswer(text);
   const rep=s.lastRep;
   // the answer's topic: what was asked, unless they clearly talk about something else
   let topic=rep&&rep.topic&&rep.topic!=='general'&&(a.topics.includes(rep.topic)||!a.topics.length)?rep.topic:(a.topics[0]||(rep&&rep.topic)||'general');
   if(topic==='household'&&rep&&QE_TOPIC_LABEL[rep.topic]&&rep.topic!=='general'&&rep.topic!=='household')topic=rep.topic;   // "my husband sneezes" answers the dust question
   a.topic=topic;
+  // a short yes or no to a permission or agreement question is an answer, not a surface answer to dig into
+  if(rep&&(QE_CONTRACT_RE.test(rep.text)||QE_PERMIT.test(rep.text)||/did i get that right|is that right\?|anything i missed/i.test(rep.text)))a.signals=a.signals.filter(x=>x!=='surface');
   const T=qeTopic(s,topic);
   T.opened=true;
   if(rep&&rep.rung&&rep.topic===topic&&(QE_RANK[rep.rung]||0)>(QE_RANK[T.rung]||0))T.rung=rep.rung;
@@ -455,13 +463,27 @@ function qeUpdate(s,line){
   else if(a.signals.includes('skeptic'))s.objection='skeptic';
   else if(a.signals.includes('wait_plan'))s.objection='wait';
   if(a.signals.includes('buying_signal'))s.buying=true;
+  // the answer to "which matters most": their #1 priority, in their words
+  if(s.awaitPriority&&!line.tag){
+    // a person they named earlier points to the pain it was about ("my daughter" -> her hot room)
+    const per=a.people.map(p=>s.people.find(x=>x.raw.toLowerCase()===p.toLowerCase())).find(x=>x&&x.topic!=='household');
+    const pt=(per&&per.topic)||a.topics.find(k=>QE_TOPIC_LABEL[k]&&k!=='general'&&k!=='system'&&k!=='household')||a.topics.find(k=>k==='household')||qeTopPain(s)||topic;
+    const bare=qeWords(text)<=4&&QE_AGREE_RE.test(text);   // "Yes." is not a priority
+    const said=bare?null:(a.quotes[0]||(qeWords(text)<=14?text.replace(/[.!?]+$/,''):null));
+    if(!bare)s.priority={topic:pt,text:said};s.awaitPriority=bare&&s.awaitPriority;
+  }else if(s.awaitPriority&&line.tag){s.priority={topic:line.tag.topic||qeTopPain(s)||topic,text:null};s.awaitPriority=false}
+  // the answer to the upfront agreement
+  if(s.contract==='asked')s.contract=QE_AGREE_RE.test(text)||(line.tag&&line.tag.signals.includes('buying_signal'))?'agreed':'open';
   s.lastAnswer=a;
   s.log.push({who:'homeowner',signals:a.signals,topic,at:line.at||null});
   return s;
 }
 
+/* ---- the upfront agreement: right company, right solution, fair price ---- */
+const QE_CONTRACT_RE=/right (company|solution).*(fair|price)|any reason (we|you) (wouldn'?t|would not)|work together|move forward\b.*\b(company|solution|price)/i;
+const QE_AGREE_RE=/\b(no reason|sounds (good|fair|right)|that'?s fair|fair enough|deal|makes sense|of course|absolutely|sure|yes|yeah|yep|okay|ok)\b/i;
 /* ---- the six rules ---- */
-const QE_PERMIT=/^(so,?\s*|okay,?\s*|and\s*)?(can|may|could) i (show|ask|take|walk|share|grab|get)|^(so,?\s*)?is it (ok|okay|alright) if|^did i (get|miss)|^would (it|you) (help|make sense|like|want|rather)|^does that (sound|address|work|solve)|^(are they able|can they|could they|do you feel|is there anything i missed|is there any reason)|^(earlier|weekdays|mornings)\b|^(absolutely|of course|that makes sense|that'?s (fair|an option)|smart|we can|no pressure)\b/i;
+const QE_PERMIT=/^(so,?\s*|okay,?\s*|and\s*)?(can|may|could) i (show|ask|take|walk|share|grab|get)|^(so,?\s*)?is it (ok|okay|alright) if|^did i (get|miss)|^would (it|you) (help|make sense|like|want|rather)|^does that (sound|address|work|solve)|^(are they able|can they|could they|do you feel|is there anything i missed|is there any reason)|^does (this|that|the) (solution|option|investment|price|one|fix|take care|cover|solve|address)|^does (this|that) (fix|take care|cover|solve|address)|^(earlier|weekdays|mornings)\b|^(absolutely|of course|that makes sense|that'?s (fair|an option)|smart|we can|no pressure)\b/i;
 const QE_CLOSED=/^(so,?\s*|okay,?\s*|and\s*|oh,?\s*)?(is|are|was|were|do|does|did|have|has|had|can|could|will|should|any|anything)\b/i;
 const QE_CHOICE=/, or\b|\brather\b|^(so,?\s*)?is it the [\w\s]+ or the\b/i;   // "X, or Y?" offers a choice: not a closed question
 const QE_LEADING=/\bdon'?t you\b|\bwouldn'?t (it|you)\b|\bare you happy\b|\bhappy with\b|\bmust be\b|,\s*right\s*\?|\bisn'?t it\b|\baren'?t you\b|\bshouldn'?t you\b|\bdon'?t you think\b/i;
@@ -498,8 +520,8 @@ function qeCheckQuestion(text,ctx){
   if(/,?\s*\bor\s*\??\s*$/i.test(t))flags.push(qeFlag('trailing_or'));
   if(QE_CLOSED.test(body)&&!QE_PERMIT.test(body)&&!QE_CHOICE.test(body))flags.push(qeFlag('closed'));
   if(QE_LEADING.test(t))flags.push(qeFlag('leading'));
-  const w=qeWords(body),buyer=QE_BUYERS[s.buyer]||QE_BUYERS.neutral;
-  if(w>20&&s.stage!=='summary'&&!/^(you said|you mentioned|so you mentioned)/i.test(t))flags.push(qeFlag('long'));
+  const w=qeWords(body.replace(/"[^"]*"|“[^”]*”/g,'that')),buyer=QE_BUYERS[s.buyer]||QE_BUYERS.neutral;   // their quoted words don't count toward the limit
+  if(w>20&&s.stage!=='summary'&&!/^(so you mentioned)/i.test(t))flags.push(qeFlag('long'));
   else if(w>buyer.maxWords+4&&s.stage!=='summary')flags.push(qeFlag('long_for_buyer'));
   if(QE_TELLING.test(t))flags.push(qeFlag('telling'));
   if(QE_BUDGET.test(t)&&(s.track==='tech'||(s.stage&&s.stage!=='qualify')))flags.push(qeFlag('budget_early'));
@@ -608,6 +630,54 @@ function qeTopPain(s){
   let best=null;for(const k in s.topics){const T=s.topics[k];if(k==='general')continue;if(!best||T.pain>s.topics[best].pain)best=k}
   return best&&s.topics[best].pain>0?best:null;
 }
+/** Their most vivid words on a topic (else their longest). */
+function qeBestQuote(s,k){const T=s.topics[k];if(!T)return null;const qs=T.quotes.map(id=>s.quotes.find(x=>x.id===id)).filter(Boolean);// strong words and a number say the most; more context beats less; the latest wins a tie
+  const sc=(q,i)=>(QE_SIG.vivid.test(q.text)?2:0)+(/\$\s?\d|\d+\s*(degrees?|years?|dollars?|%)/i.test(q.text)?2:0)+Math.min(qeWords(q.text),12)/10+i/100;
+  return qs.map((q,i)=>[q,sc(q,i)]).sort((x,y)=>y[1]-x[1]).map(x=>x[0])[0]||null}
+/** What to present with: their #1 priority, each pain in their words (priority first, then by pain), who it affects, and the upfront agreement. */
+function qeBrief(s){
+  const pr=s.priority&&s.priority.topic;
+  const keys=Object.keys(s.topics).filter(k=>k!=='general'&&QE_TOPIC_LABEL[k]&&(s.topics[k].pain>0||s.topics[k].quotes.length||k===pr));
+  keys.sort((x,y)=>(y===pr)-(x===pr)||s.topics[y].pain-s.topics[x].pain);
+  const pains=keys.map(k=>{const q=qeBestQuote(s,k);const p=s.people.filter(x=>x.topic===k).slice(-1)[0];
+    return {topic:k,label:QE_TOPIC_LABEL[k],pain:s.topics[k].pain,rung:s.topics[k].rung,quote:k===pr&&s.priority.text?s.priority.text:(q?q.text.replace(/[.!?]+$/,''):null),person:p?p.your:null,top:k===pr}});
+  // the same words never show twice (the priority answer is also filed under the person it names)
+  const seen=new Set();
+  return {priority:s.priority,contract:s.contract,pains:pains.filter(p=>{if(!p.quote)return true;const k=p.quote.toLowerCase();if(seen.has(k))return false;seen.add(k);return true})};
+}
+function qeMk(s,id,text,why,stage,alts){
+  if(s.asked.includes(id)||s.log.some(l=>l.who==='rep'&&qeSim(l.text,text,true)>=0.8))return null;   // their quoted words make it a different question
+  if(!qeCheckQuestion(text,s).ok)return null;
+  s.lastSuggestion={id,text};
+  return {question:text,id,alternates:(alts||[]).filter(a=>a&&a.text!==text).slice(0,2),rung:null,topic:'general',stage,why,buyer:s.buyer,how:(QE_BUYERS[s.buyer]||QE_BUYERS.neutral).how,source:'rules'};
+}
+/** Presenting options: lead with their #1 priority, then check each option against each pain in their own words, phrased for the buyer. */
+function qePresentNext(s){
+  const br=qeBrief(s),b=s.buyer;
+  if(br.pains.length&&!s.priorityAsked){const r=qeMk(s,'present.priority','Of everything you told me, what matters most to fix first?','Lead with their #1 priority','present');if(r)return r}
+  const ask=p=>{
+    if(!p.quote)return p.topic==='household'?null:`How does this take care of ${p.label} for you?`;
+    if(b==='driver'||b==='ready')return `Does this fix "${p.quote}"?`;
+    if(b==='analytical')return `You said "${p.quote}". How does this option handle that?`;
+    if((b==='relater'||b==='socializer')&&p.person)return `You said "${p.quote}". How would this be for ${p.person}?`;
+    return `You said "${p.quote}". How would this change that for you?`;
+  };
+  const qs=br.pains.slice(0,3).map(p=>({p,text:ask(p),id:'present.pain.'+p.topic})).filter(x=>x.text&&!s.asked.includes(x.id)&&qeCheckQuestion(x.text,s).ok&&!s.log.some(l=>l.who==='rep'&&qeSim(l.text,x.text,true)>=0.8));
+  if(qs.length){const x=qs[0];return qeMk(s,x.id,x.text,(x.p.top?'Their #1 priority':'A pain they named')+', in their words','present',qs.slice(1).map((y,i)=>({text:y.text,style:i?'deeper':'softer',id:y.id})))}
+  const top=br.pains[0];
+  if(top&&top.quote){const r=qeMk(s,'present.choice',`Which of these takes care of "${top.quote}" best?`,'Let them pick by what matters to them','present');if(r)return r}
+  return null;
+}
+/** The close: back to the upfront agreement, one part at a time, with their #1 priority in their words. */
+function qeCommitNext(s){
+  const br=qeBrief(s),top=br.priority&&br.priority.text?br.priority.text:(br.pains[0]&&br.pains[0].quote);
+  const lead=s.contract==='agreed'?'Back to what you agreed up front: ':'Back to the three things: ';
+  const parts=[['commit.company','Do you feel we\'re the right company to take care of this for you?','right company'],
+    ['commit.solution',top?`Does this solution take care of "${top}"?`:'Does this solution take care of what matters most to you?','right solution'],
+    ['commit.price','Does the investment feel fair for what it solves?','fair price']];
+  for(const [id,text,part] of parts){const r=qeMk(s,id,text,lead+part,'commit');if(r)return r}
+  return null;
+}
 const QE_WHY={vivid_word:'They used a vivid word',number:'They gave a number',person:'They named someone',past_event:'They told you what happened',
   workaround:'They told you a workaround',self_link:'They just connected it themselves',future_worry:'They named a worry',surface:'"Fine" is a surface answer: dig'};
 /** The next best question for this moment and this buyer. Returns {question, alternates[], rung, topic, stage, why, buyer, how, source} or null. */
@@ -623,6 +693,20 @@ function qeNext(s){
     if(!s.summarized&&qeSummary(s).items.length>=2){const sm=qeSummary(s);s.lastSuggestion={id:'summary.recap',text:sm.text};return {question:sm.text,id:'summary.recap',alternates:[],rung:null,topic:'general',stage:'summary',why:'They are ready: recap in their words',buyer:s.buyer,how:b.how,source:'rules'}}
     const r=qeOut(s,qeRank(s,qePool(s,'summary','general'),'general'),{stage:'summary',why:'They are ready: confirm what matters most'});if(r)return r;
   }
+  // the recap step: their words back, then what matters most, then permission to move on
+  if(s.stage==='summary'){
+    if(!s.summarized&&qeSummary(s).items.length){const sm=qeSummary(s);s.lastSuggestion={id:'summary.recap',text:sm.text};return {question:sm.text,id:'summary.recap',alternates:[],rung:null,topic:'general',stage:'summary',why:'Recap in their words',buyer:s.buyer,how:b.how,source:'rules'}}
+    if(!s.priorityAsked){const pq=qePool(s,'summary','general').find(q=>/matters most/.test(q.text));if(pq){const r=qeMk(s,pq.id,pq.text,'Get their #1 priority, in their words','summary');if(r)return r}}
+    const r=qeOut(s,qeRank(s,qePool(s,'summary','general'),'general'),{stage:'summary',why:'Ask permission to move on'});if(r)return r;
+  }
+  if(s.stage==='outcome'){const r=qeOut(s,qeRank(s,qePool(s,'outcome','general'),qeTopPain(s)||'general'),{stage:'outcome',why:'Ask what they want'});if(r)return r}
+  // the opening of a sales visit: once they have said why they called, set the upfront agreement
+  if(s.stage==='frame'&&s.track==='sales'&&s.contract==null&&s.log.some(l=>l.who==='homeowner')){
+    const c=qePool(s,'frame','general').find(q=>QE_CONTRACT_RE.test(q.text));
+    if(c&&!s.asked.includes(c.id)){const r=qeMk(s,c.id,c.text,'Set the upfront agreement: right company, right solution, fair price','frame');if(r)return r}
+  }
+  if(s.stage==='present'){const r=qePresentNext(s);if(r)return r}
+  if(s.stage==='commit'&&s.track==='sales'){const r=qeCommitNext(s);if(r)return r}
   // stages that are not discovery use their own pool
   if(['frame','inspect','reframe','present','commit','turnover','followup','qualify'].includes(s.stage)){
     if(s.stage==='qualify'&&s.track==='tech')return null;
@@ -661,9 +745,7 @@ function qeNext(s){
 /** The recap in their words, by pain: "So you mentioned …, … and …. Did I get that right?" */
 function qeSummary(s){
   const keys=Object.keys(s.topics).filter(k=>k!=='general'&&s.topics[k].quotes.length).sort((x,y)=>s.topics[y].pain-s.topics[x].pain).slice(0,3);
-  // per topic, their most vivid words (else their longest)
-  const pick=k=>{const qs=s.topics[k].quotes.map(id=>s.quotes.find(x=>x.id===id)).filter(Boolean);return qs.find(q=>QE_SIG.vivid.test(q.text))||qs.sort((x,y)=>qeWords(y.text)-qeWords(x.text))[0]};
-  const items=keys.map(k=>{const q=pick(k);return {topic:k,text:q?q.text.replace(/[.!?]+$/,''):QE_TOPIC_LABEL[k]}});
+  const items=keys.map(k=>{const q=qeBestQuote(s,k);return {topic:k,text:q?q.text.replace(/[.!?]+$/,''):QE_TOPIC_LABEL[k]}});
   const list=items.length>1?items.slice(0,-1).map(i=>`"${i.text}"`).join(', ')+` and "${items[items.length-1].text}"`:items.length?`"${items[0].text}"`:'';
   const text=(s.buyer==='driver'||s.buyer==='ready')?`So: ${list}. Is that right?`:`So you mentioned ${list}. Did I get that right?`;
   return {text,items,follow:'Of those, which matters most to you?'};
@@ -700,7 +782,7 @@ const QE_SCENARIOS={
     brief:'You bought a cheap tune-up and expect an upsell. System is 16 years old. It makes a clunk then a hum when it starts, and there is a new rattle this year. Your wife hates the noise, especially at night. You warm up if the tech is curious, not pushy.',
     hidden:{fact:'A new rattle this year, on top of the clunk and hum',find:'a curious question about what it does or sounds like',re:/nois|sound|loud|wish it wasn|doing that|hear|clunk|rattl/i,
       say:'Honestly? It\'s loud. A clunk, then a hum. And there\'s a new rattle this year that wasn\'t there before.'},
-    script:{system:{s:'It works. I just bought the tune-up deal. I\'m not looking to buy anything.',f:'It works. It\'s 16 years old, so I figure the noise is just what it does now.',e:'It wakes me up at night sometimes. My wife hates it.',u:'Louder, I guess. With that new rattle I\'m starting to wonder if something\'s about to go.'},
+    script:{system:{s:'It works. I just bought the tune-up deal. I\'m not looking to buy anything.',f:'It works. It\'s 16 years old, so I figure the noise is just what it does now.',e:'It wakes me up at night sometimes. My wife hates it.',u:'Louder, I guess. I\'m starting to wonder if something\'s about to go.'},
       noise:{s:'Kind of.',f:'A clunk when it kicks on, then a hum. And a new rattle the last year or so.',e:'It wakes me up at night, and we turn the TV up every time it kicks on. My wife hates it.',u:'Probably the same noise, only worse, and maybe it quits in the middle of July.'},
       dust:{s:'Not really.',f:'Huh. Actually my wife says she dusts the bedroom and a couple of days later it\'s back.',e:'She\'s sneezing more and cleaning more, and she gives me that look.',u:'More dust, more sneezing.'},
       bills:{s:'They\'re high, but it\'s Arizona.',f:'July was about $380. It used to be under $300.',e:'That\'s eighty bucks a month more, for a system that\'s louder than it used to be.',u:'Bills keep climbing, I guess.'},
@@ -720,7 +802,7 @@ const QE_SCENARIOS={
   E:{key:'E',title:'The newer system',buyer:'ready',track:'both',age:4,mood:'neutral',
     brief:'System is 4 years old and runs great. No maintenance plan. You worry about protecting the warranty, but only say so if asked about the future or protecting it. Your home office in the back bedroom runs 4 to 5 degrees warm in the afternoon. You know what you want and like short, clear questions.',
     hidden:{fact:'You worry about losing the warranty without maintenance',find:'a question about protecting the system or the future',re:/protect|warranty|future|plan|keep it|last|maintain|maintenance/i,
-      say:'Honestly? Nothing really. I\'ve been meaning to look into a maintenance plan. I don\'t want to mess up the warranty.'},
+      say:'Honestly, I worry about the warranty. I\'ve been meaning to look into a maintenance plan, and I don\'t want to mess it up.'},
     script:{system:{s:'Great, actually.',f:'Great. We put it in about four years ago and it\'s been running perfectly.',e:'It does its job.',u:'Should be fine, it\'s new.'},
       comfort:{s:'Pretty much.',f:'The back bedroom, our office. By three it\'s stuffy, maybe four or five degrees warmer than the rest of the house.',e:'I\'m sweaty on Zoom calls, and I get less done after lunch. I turn it down to 72 and then the rest of the house freezes.',u:'Same thing. Me sweating through calls and a big power bill. I\'d love to fix that office.'},
       bills:{s:'Higher than I\'d like.',f:'Around $350 in July, and I know part of that is me cranking it down for the office.',e:'It\'s money I\'m spending on one room.',u:'More of the same.'},
@@ -733,9 +815,9 @@ const QE_SCENARIOS={
       say:'Well... my mom lives with us. She\'s 82, and the heat really gets to her. Last time it went out she ended up at urgent care.'},
     script:{system:{s:'It works.',f:'It\'s an old one, but it got us through. I figure I\'ll just run it till it dies.',e:'For me? I\'d manage. I can tough it out a few days.',u:'Call somebody, I guess. Get it fixed or get a new one.'},
       household:{s:'Three of us.',f:'Me, my wife, and my mom lives with us.',e:'It was awful. Took two days to get someone out. She got dizzy and confused and we took her to urgent care.',u:'Same thing, or worse. She\'s older now. Maybe I need to look at this before it breaks.'},
-      dust:{s:'Some.',f:'More than I\'d like. The vents have that grey fuzz around them.',e:'Mom coughs a lot more than she used to, especially in the mornings.',u:'More coughing, more dusting.'},
+      dust:{s:'Some.',f:'More than I\'d like. The vents have that grey fuzz around them.',e:'It\'s annoying. I\'m dusting all the time.',u:'More coughing, more dusting.'},
       bills:{s:'Not great.',f:'July was close to $450. It keeps creeping up.',e:'We cut back on eating out.',u:'Bills keep going up and I\'m still waiting for the thing to die.'},
-      comfort:{s:'It keeps up.',f:'It keeps up, mostly. Mom\'s room gets warm.',e:'Mom feels it more than we do.',u:'Same.'},
+      comfort:{s:'It keeps up.',f:'It keeps up, mostly. The back bedroom gets warm.',e:'We get by.',u:'Same.'},
       repairs:{s:'A few.',f:'A couple of small ones. Nothing big.',e:'It adds up.',u:'More of them, probably.'}}}
 };
 const QE_MOODS=['guarded','neutral','warming','open'];
@@ -790,4 +872,4 @@ function qePracticeScore(s){
 }
 /* @server-rules:end questions */
 
-if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore };
+if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore, brief: qeBrief };

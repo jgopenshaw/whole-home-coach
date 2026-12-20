@@ -448,7 +448,7 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
       waiting:F.typing==='lead',safety:!!F.flags.safety,signals:F.signals.length,discount:F.leadDiscount||0,
       // the visit's own record, so the console's Call insights and Coaching can work from it (photos stay on the phone)
       proc:{id:P.id||null,track:trackOf(P),name:P.name,version:P.version,publishedAt:P.publishedAt||null},role:role(),data:noPhotos(F.data),chosen:F.chosen,returnIdx:F.returnIdx,aiCaught:F.aiCaught,guided:F.guided,heard:F.heard,
-      hh:window.HH?HH.summary():null,
+      hh:window.HH?HH.summary():null,qe:window.QEUI?QEUI.snap():null,
       score:F.screen==='sync'||(F.screen==='step'&&F.idx>2)?scoreCard():null};
   },
   tick(force){

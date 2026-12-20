@@ -18,7 +18,7 @@ const SOURCES = [
 const EXPORTS = ['REP_SP', 'HO_SP', 'isDoneVal', 'evalTriggers', 'SCORECARD', 'SC_TIERS', 'scTier', 'salesScore', 'compliance',
   'SCORE_TOPICS', 'SCORE_TIERS', 'scoreTier', 'tagTopics', 'fmtAt', 'convLines', 'prioritiesFrom', 'talkTime', 'stepAt', 'techVisitScore', 'findObjections',
   'QE_LIBRARY', 'QE_MUSTASKS', 'QE_BUYERS', 'qeBuyerKey', 'qeTagAnswer', 'qeNewState', 'qeSetBuyer', 'qeUpdate', 'qeCheckQuestion', 'qeReviewRep', 'qeNext', 'qeSummary',
-  'QE_SCENARIOS', 'qeScriptAnswer', 'qeFindsHidden', 'qePracticeScore'];
+  'QE_SCENARIOS', 'qeScriptAnswer', 'qeFindsHidden', 'qePracticeScore', 'qeBrief'];
 const OUT = 'backend/supabase/functions/rescore/rules.gen.ts';
 
 function region(file, name) {

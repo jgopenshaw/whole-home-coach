@@ -37,6 +37,30 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Live Next question card, and presenting with their words (new in 0.28.0)
+
+- **One next question on the visit screen** (`js/qecard.js`, shared), on every step with the Question coach on. It has:
+  - the question in large type, its rung and a reason
+  - other wording (softer and deeper)
+  - **Asked it**, then "Pause. Count to three." until the homeowner answers
+  - the must-ask dots for the buyer type, and their own words
+  - one quiet habit chip at a time
+  - **Quiet** to hide it
+- **Built for the buyer type all visit.** It reads the Know your buyer pick again on every change.
+- **No audio?** Tap the topic and the kind of answer, and the engine still picks the next question. Nothing is quoted from a tap.
+- **Presenting with their words.** Every option check-in quotes a pain they named, and the #1 priority comes first. Example: "You said "like an oven by five o'clock". How would this be for your daughter?"
+  - **Upfront agreement:** set it in the opening ("right company, right solution, fair price"), and go back to it at the close, one part at a time, with their priority in their words.
+  - **#1 priority:** asked on the recap step and kept in their words.
+  - **Present with their words:** a panel on the recap, options and close steps shows the priority, each pain in their words, who it affects, and the agreement.
+- **Process builder:** a **Question coach** card on each step (on or off, and which questions it picks), published with the process. Built-in steps have defaults, so there is nothing to restore.
+- **Live monitor:** shows each phone's question, dots, #1 priority, agreement and habits.
+- **Practice cards:** card F no longer mentions the mother before the right question, card C no longer gives away the rattle, and card E's warranty answer fits any question that finds it.
+- **Tests:**
+  - `tests/questions-unit.mjs` (377 checks)
+  - `tests/browser/qecard-e2e.mjs`
+
+  See docs/QUESTION_ENGINE.md.
+
 ## Practice questions (new in 0.27.0)
 
 - **Practise discovery before the call.** Field app > Coaching > **Practise your questions**, on every Coaching page. Pick a scenario card and the buyer type to practise against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
@@ -374,7 +398,7 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
-- Shared files are identical in both apps (`js/practice.js` is field app only): `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`. Change one, copy to the other.
+- Shared files are identical in both apps (`js/practice.js` is field app only): `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`, `js/qecard.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
 - Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.
