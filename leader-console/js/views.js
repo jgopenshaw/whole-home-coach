@@ -272,7 +272,8 @@ function remoteCard(id){
 function recOf(s){return s.rec||(s.listen==='mic'&&s.micState==='listening'?'on':'off')}
 const RECL={on:['fail','Recording'],starting:['warn','Mic starting'],paused:['warn','Recording paused'],blocked:['warn','Mic blocked on phone'],error:['warn','Mic problem'],off:['plain','Recording off'],lost:['warn','Signal lost']};
 function recPill(r,big){const [cls,t]=RECL[r]||RECL.off;return `<span class="pill ${cls}" ${big?'style="font-size:14px;padding:5px 12px"':''}>${r==='on'?'<span class="rec" style="display:inline-block;margin-right:6px"></span>':''}${t}</span>`}
-function cards(){const rs=Object.keys(REMOTE).sort((a,b)=>REMOTE[b].seen-REMOTE[a].seen).map(remoteCard);return rs.concat(TEAM.filter(t=>!(t.live&&rs.length)).map(t=>t.live?dylanCard():mockCard(t)))}
+function cards(){const rs=Object.keys(REMOTE).sort((a,b)=>REMOTE[b].seen-REMOTE[a].seen).map(remoteCard);if(typeof signedIn==='function'&&signedIn())return rs;   // a real account sees only real phones, never the sample team
+  return rs.concat(TEAM.filter(t=>!(t.live&&rs.length)).map(t=>t.live?dylanCard():mockCard(t)))}
 function remotePriorities(s){const keep=F.tx;F.tx=(s.tx||[]).filter(l=>!l.cue);try{return priorities()}finally{F.tx=keep}}
 function remoteDetailHTML(c){
   const s=c.s,first=c.name.split(' ')[0];
@@ -372,9 +373,16 @@ Object.assign(ACT,{
 });
 function renderMonitor(){
   if(V.view!=='monitor')return;
-  const cs=cards();const sel=V.mon||(cs[0]&&cs[0].remote?cs[0].id:'dylan');const c=cs.find(x=>x.id===sel)||cs[0];V.monShown=c.id;
+  const cs=cards();
+  if(!cs.length){   // signed in and no phone on the live link yet
+    $('#app').innerHTML=`<div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${esc(LEAD)}'s pod · live</span><h2 style="font-size:28px">Live monitor</h2></div></div>
+    <div class="card" style="display:grid;gap:8px;max-width:720px"><h3>No visits live right now</h3><p class="muted" style="margin:0">Each visit shows here as soon as a tech starts it on an iPad linked to your pod code${window.Relay&&Relay.code&&Relay.code()?` (<span class="mono">${esc(Relay.code())}</span>)`:''}: the live conversation, the step they are on, missed-step alerts and questions waiting on you.</p><p class="muted" style="margin:0">Nothing showing during a visit? Check the iPad's pod code in Settings matches yours.</p></div>`;
+    return;
+  }const sel=V.mon||(cs[0]&&cs[0].remote?cs[0].id:'dylan');const c=cs.find(x=>x.id===sel)||cs[0];V.monShown=c.id;
   const need=cs.filter(x=>x.status==='need').length;const missN=cs.reduce((t,x)=>t+x.miss.length,0);
-  const aiN=23+F.coach.filter(m=>m.from==='ai').length+F.tx.filter(l=>l.cue).length,escN=2+F.coach.filter(m=>m.from==='sys').length;
+  const real=typeof signedIn==='function'&&signedIn();
+  const aiN=real?cs.reduce((t,x)=>t+((x.s&&x.s.coach)||[]).filter(m=>m.from==='ai').length,0):23+F.coach.filter(m=>m.from==='ai').length+F.tx.filter(l=>l.cue).length;
+  const escN=real?cs.reduce((t,x)=>t+((x.s&&x.s.coach)||[]).filter(m=>m.from==='me').length,0):2+F.coach.filter(m=>m.from==='sys').length;
   keepFocus(()=>{
   $('#app').innerHTML=`
   <div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${LEAD}'s pod · live</span><h2 style="font-size:28px">Live monitor</h2></div><span class="muted" style="font-size:13px">Every tech's conversation and process step, updating as they talk</span></div>
