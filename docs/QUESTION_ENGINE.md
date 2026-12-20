@@ -6,7 +6,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 The code is `js/questions.js`, shared and identical in both apps. The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
-Practice questions (below) is the first place reps use it. The live iPad card, the AI layer and the console come in later upgrades.
+Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). The AI layer comes in a later upgrade.
 
 ## The six rules
 
@@ -215,3 +215,69 @@ Field app > Coaching > **Practise your questions**. It is on every Coaching page
 
 - My calls: practice this week, the best score and the most common habit.
 - The console's visit page: the person's last 30 days of practice, for their pod leader.
+
+## The live Next question card
+
+The card shows on every process step where the Question coach is on, under the step's goal and the buyer card.
+
+**What it shows:**
+- One question in large type, its rung, and a few-word reason.
+- **Other wording:** the softer and deeper alternates.
+- **Asked it,** or the rep simply asking it, moves on. Then the card says "Pause. Count to three." and waits until the homeowner answers. It never changes the question while they are talking.
+- The must-ask dots for this buyer type.
+- The homeowner's own words.
+- At most one quiet habit chip, for 8 seconds, cleared on a new step.
+- **Quiet:** hides it with one tap. Recording and the transcript keep running.
+
+**It follows the buyer type all visit.** The Know your buyer pick (`f_bstyle`) is read again on every change, so the wording follows the buyer from the moment the type is set.
+
+**No audio** (consent declined, or the phone set to typing): the rep taps the topic and what kind of answer it was. The choices are Fine / short, Gave a number, Named someone, Strong words, Worried, Wants to wait, Ready to look. The engine still picks the next question. Nothing is quoted from a tap.
+
+**Which steps it is on.** Each step's process carries `qe: {on, stage}`, set in the console builder's **Question coach** card. Built-in steps have defaults, so no template change is needed:
+
+| Track | Step | Question coach |
+|---|---|---|
+| Sales | Warm-up | Opening, then the upfront agreement |
+| Sales | Know your buyer | Discovery |
+| Sales | Discovery | Discovery |
+| Sales | Audit | Show and ask |
+| Sales | Summary | Recap in their words |
+| Sales | Options | Options check-ins |
+| Sales | Objections | Options check-ins |
+| Sales | Close | Commitment |
+| Tech | Arrive | Discovery |
+| Tech | Review findings | Show and ask |
+| Tech | Present options | Repair or replace |
+| Tech | Close | Turnover to a comfort advisor |
+
+Steps without a default (CSR and outbound tracks, the inspection steps, Home Health sections) are off until a leader turns them on.
+
+**The live monitor.** The phone sends a small summary with its live snapshot: the question on screen, the rung, the must-ask dots, their words, the #1 priority, the upfront agreement and the habit counts. The console's live monitor shows it for each phone.
+
+## Presenting with their words
+
+The last part of the visit is built from what the homeowner said:
+
+- **The opening (sales).** Once they have said why they called, the card asks for the upfront agreement: "If it's the right company, the right solution and a fair price, is there any reason we wouldn't move forward?" The answer is recorded:
+  - **agreed:** a yes
+  - **open:** a concern. The card says to find out which part before presenting.
+- **The recap.** Their words back ("So you mentioned …. Did I get that right?"), then "Of those, which matters most to you?"
+  - The answer becomes their **#1 priority, in their words**, filed under the pain it belongs to. A person they named earlier points to that pain: "my daughter" points to her hot room.
+  - A bare "yes" is not a priority.
+- **Options (`present`).** The card leads with the #1 priority, then checks the option against each pain in their own words, phrased for the buyer:
+
+  | Buyer | Check-in |
+  |---|---|
+  | Driver, Ready | Does this fix "…"? |
+  | Analytical | You said "…". How does this option handle that? |
+  | Relater, Socializer, with a person named | You said "…". How would this be for your daughter? |
+  | Others | You said "…". How would this change that for you? |
+
+  The other pains are the alternates. Then: "Which of these takes care of "…" best?"
+- **The close (`commit`, sales).** Back to the upfront agreement, one part at a time:
+  1. "Do you feel we're the right company to take care of this for you?"
+  2. "Does this solution take care of "their #1 priority"?"
+  3. "Does the investment feel fair for what it solves?"
+- **Think it over.** "Is it the company, the solution, or the price you want to think through?"
+- **The card's panel.** On the recap, options, close and objection steps it adds **Present with their words**: the #1 priority, each pain in their words (best quote first: strong words and numbers), who it affects, and where the upfront agreement stands.
+- **Word limits.** Quoted words don't count toward the word limit: they are the homeowner's.

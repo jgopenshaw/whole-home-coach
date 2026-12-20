@@ -244,6 +244,43 @@ st = Q.newState({ month: 12, stage: 'outcome' }); nx = Q.next(st); ok('outcome s
 // card F keeps the mom hidden until the right question; card C keeps the rattle in the noise answers
 for (const t in S.F.script) if (t !== 'household') for (const r of ['s', 'f', 'e', 'u']) ok(`card F ${t}/${r} does not mention Mom`, !/\bmom\b|mother/i.test(S.F.script[t][r]), S.F.script[t][r]);
 for (const t in S.C.script) if (t !== 'noise') for (const r of ['s', 'f', 'e', 'u']) ok(`card C ${t}/${r} does not mention the rattle`, !/rattl/i.test(S.C.script[t][r]), S.C.script[t][r]);
+// ---- presenting with their words and the upfront agreement
+const visit = (buyer) => {
+  const v = Q.newState({ track: 'sales', month: 12, buyer });
+  v.stage = 'frame'; Q.update(v, R('Before I look at anything, what had you reach out to us?')); Q.update(v, H('The upstairs is miserable and the bills are crazy.'));
+  return v;
+};
+st = visit('Relater'); nx = Q.next(st);
+ok('opening: the upfront agreement once they have said why they called', /right company, the right solution and a fair price/.test(nx.question) && st.contract === null, nx);
+Q.update(st, R(nx.question)); ok('the agreement is marked asked', st.contract === 'asked');
+Q.update(st, H('No, that sounds fair.')); ok('a yes is recorded as agreed', st.contract === 'agreed');
+ok('a short yes to the agreement is not a surface answer to dig into', !st.lastAnswer.signals.includes('surface'), st.lastAnswer.signals);
+let st2 = visit(''); Q.update(st2, R(Q.next(st2).question)); Q.update(st2, H('Well, I would want to see the price first.'));
+ok('a concern leaves the agreement open', st2.contract === 'open', st2.contract);
+st.stage = 'uncover';
+for (const [r, h] of [['Where in the home is it uncomfortable?', "My daughter's room is like an oven by five o'clock."], ['How does that affect your daughter?', 'She sleeps on the couch half the summer.'], ['How do you feel about your summer power bills?', 'July was $420 and I hate it.']]) { Q.update(st, R(r)); Q.update(st, H(h)) }
+st.stage = 'summary'; nx = Q.next(st); ok('recap first', nx.id === 'summary.recap', nx); Q.update(st, R(nx.question)); Q.update(st, H('Yes.'));
+nx = Q.next(st); ok('then their #1 priority', /matters most/.test(nx.question), nx); Q.update(st, R(nx.question)); Q.update(st, H('Yes.'));
+ok('a bare "yes" is not a priority', st.priority === null && st.awaitPriority === true, st.priority);
+Q.update(st, H('My daughter being able to sleep in her own room.'));
+ok('the priority is kept in their words, on the pain it belongs to', st.priority && st.priority.text === 'My daughter being able to sleep in her own room' && st.priority.topic === 'comfort', st.priority);
+const br = Q.brief(st);
+ok('brief: the #1 priority first, then pains in their words, with who it affects', br.pains[0].top && br.pains[0].topic === 'comfort' && br.pains[0].person === 'your daughter' && br.pains.some(p => p.topic === 'bills' && /\$420/.test(p.quote)) && br.contract === 'agreed', br);
+const present = b => { const v = JSON.parse(JSON.stringify(st)); Q.setBuyer(v, b); v.stage = 'present'; return Q.next(v) };
+ok('present (Relater): their priority, about the person, in their words', /^You said "My daughter being able to sleep in her own room"\. How would this be for your daughter\?$/.test(present('Relater').question), present('Relater'));
+ok('present (Driver): short, in their words', /^Does this fix "My daughter being able to sleep in her own room"\?$/.test(present('Driver').question), present('Driver'));
+ok('present (Analytical): how the option handles it', /How does this option handle that\?$/.test(present('Analytical').question), present('Analytical'));
+ok('present: the other pains are the alternates, in their words', present('Relater').alternates.some(a => /\$420/.test(a.text)), present('Relater').alternates);
+st.stage = 'present'; const seenP = [];
+for (let i = 0; i < 4; i++) { const x = Q.next(st); if (!x) break; seenP.push(x.question); Q.update(st, R(x.question)); Q.update(st, H('That would help a lot.')) }
+ok('present: every pain checked once, then which option fits their priority', seenP.some(t => /\$420/.test(t)) && seenP.some(t => /^Which of these takes care of "My daughter being able to sleep in her own room" best\?$/.test(t)) && new Set(seenP).size === seenP.length, seenP);
+for (const t of seenP) ok('present question passes the rules: ' + t, Q.checkQuestion(t, st).ok, Q.checkQuestion(t, st).flags);
+st.stage = 'commit'; const seenC = [];
+for (let i = 0; i < 3; i++) { const x = Q.next(st); seenC.push([x.question, x.why]); Q.update(st, R(x.question)); Q.update(st, H('Yes.')) }
+ok('close: back to the agreement, one part at a time, with their priority', /right company/.test(seenC[0][0]) && seenC[1][0] === 'Does this solution take care of "My daughter being able to sleep in her own room"?' && /fair for what it solves/.test(seenC[2][0]), seenC);
+ok('close: says it is going back to what they agreed', seenC.every(([, w]) => /^Back to what you agreed up front: (right company|right solution|fair price)$/.test(w)), seenC);
+ok('think-it-over goes back to the three things', Q.QE_LIBRARY.some(q => q.stage === 'objection' && q.topic === 'think' && /company, the solution, or the price/.test(q.text)));
+st = Q.newState({ track: 'tech', month: 12 }); st.stage = 'commit'; ok('no sales close questions on the tech track', !Q.next(st) || !/right company/.test(Q.next(st).question));
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

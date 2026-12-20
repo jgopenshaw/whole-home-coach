@@ -28,10 +28,15 @@ const q = async p => (await p.textContent('#qeQ').catch(() => '')).trim();
   await p.evaluate(() => { F.consent = 'yes' }); await p.click('[data-act=start]'); await p.waitForTimeout(400);
   // the opening step: coach on, opening questions
   check('warm-up step: the card shows an opening question', /Next question/.test(await p.textContent('#qeCard')) && (await q(p)).length > 10, await p.textContent('#qeCard').catch(() => ''));
+  // the upfront agreement, once they have said why they called
+  await say(p, 'H', 'The upstairs is miserable and the bills are crazy.');
+  check('warm-up: sets the upfront agreement (right company, right solution, fair price)', /right company, the right solution and a fair price/.test(await q(p)), await q(p));
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'No, that sounds fair.');
+  check('the agreement is recorded', await p.evaluate(() => F.qe.st.contract === 'agreed'));
   // go to discovery with the buyer read as Driver
   await p.evaluate(() => { F.data.f_bstyle = 'Driver'; F.idx = visibleSteps().findIndex(s => s.key === 'discovery'); renderField() });
   await p.waitForSelector('#qeQ');
-  check('discovery: the Driver must-ask wording', /How did the system hold up this (past )?summer\?/.test(await q(p)), await q(p));
+  check('discovery: they said "the bills are crazy" in the opening, so it digs there first, short for a Driver', /bill/i.test(await q(p)) && (await q(p)).split(/\s+/).length <= 12, await q(p));
   check('discovery: says who it is for', /Driver/.test(await p.textContent('#qeCard .qe-h')));
   await p.click('[data-act=qeasked]'); await p.waitForTimeout(100);
   check('Asked it -> pause, no new question while they answer', /Pause\. Count to three\.|Let them answer\./.test(await p.textContent('#qeCard')) && !(await p.locator('#qeQ').count()));
@@ -62,7 +67,26 @@ const q = async p => (await p.textContent('#qeQ').catch(() => '')).trim();
   // summary step: the recap in their words
   await say(p, 'H', 'Honestly it is like an oven upstairs by five o\'clock.');
   await p.evaluate(() => { F.idx = visibleSteps().findIndex(s => s.key === 'summary'); renderField() });
-  check('summary step: the recap in their words', /So you mentioned .*Did I get that right\?/.test(await q(p)), await q(p));
+  check('summary step: the recap in their words', /So(: | you mentioned ).*(Did I get that right|Is that right)\?/.test(await q(p)), await q(p));
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'Yes, that is it.');
+  check('summary step: then their #1 priority', /matters most/.test(await q(p)), await q(p));
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'My mom being okay in the heat.');
+  check('their #1 priority is kept in their words', await p.evaluate(() => F.qe.st.priority && F.qe.st.priority.text === 'My mom being okay in the heat'), await p.evaluate(() => F.qe.st.priority));
+  // presenting options: their words, their priority, the agreement
+  await p.evaluate(() => { F.idx = visibleSteps().findIndex(s => s.key === 'options'); renderField() });
+  check('options step: checks the option against their #1 priority, in their words', /"My mom being okay in the heat"/.test(await q(p)), await q(p));
+  const brief = await p.textContent('#qeBrief').catch(() => '');
+  check('options step: "Present with their words" shows the priority, the pains and the agreement', /Present with their words/.test(brief) && /#1 priority\s*“My mom being okay in the heat”/.test(brief) && /oven/.test(brief) && /Upfront agreement:\s*Agreed/.test(brief), brief);
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'That would make a big difference for her.');
+  check('options step: the next check-in uses another pain in their words', /"[^"]+"/.test(await q(p)) && !/My mom being okay/.test(await q(p)), await q(p));
+  await p.screenshot({ path: '/tmp/shots/u28-present.png' });
+  // the close: back to the upfront agreement, one part at a time
+  await p.evaluate(() => { F.idx = visibleSteps().findIndex(s => s.key === 'salesclose'); renderField() });
+  check('close: back to the agreement, the right company first', /right company to take care of this/.test(await q(p)) && /Back to what you agreed up front: right company/.test(await p.textContent('#qeCard')), await p.textContent('#qeCard'));
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'Yes, I think so.');
+  check('close: then the right solution, with their #1 priority', /Does this solution take care of "My mom being okay in the heat"\?/.test(await q(p)), await q(p));
+  await p.click('[data-act=qeasked]'); await say(p, 'H', 'It does.');
+  check('close: then a fair price', /Does the investment feel fair for what it solves\?/.test(await q(p)), await q(p));
   // a step without the coach shows no card
   await p.evaluate(() => { const s = visibleSteps().find(x => x.key === 'audit'); s.qe = { on: false }; F.idx = visibleSteps().indexOf(s); renderField() });
   check('a step with the coach off shows no card', (await p.locator('#qeCard').count()) === 0);
@@ -124,12 +148,12 @@ for (const role of ['tech', 'sales']) {
   // the live monitor shows a phone's card from its snapshot
   await p.evaluate(() => {
     REMOTE['t9'] = { seen: Date.now(), s: { v: 1, tech: 'Jordan P.', job: { home: 'Job 12' }, screen: 'step', t0: Date.now() - 600000, idx: 2, of: 9, stepLabel: 'Deep discovery', steps: [], tx: [], coach: [], miss: [],
-      qe: { q: 'How does that affect your mom?', rung: 'effect', why: 'They named someone', wait: false, buyer: 'driver', quiet: false, must: [{ k: 'system', asked: true, rung: 'effect' }, { k: 'comfort', asked: false }], flag: null, flags: { closed: 2, trailing_or: 1 }, quotes: ['my mom lives with us'] } } };
+      qe: { q: 'How does that affect your mom?', rung: 'effect', why: 'They named someone', wait: false, buyer: 'driver', quiet: false, must: [{ k: 'system', asked: true, rung: 'effect' }, { k: 'comfort', asked: false }], flag: null, flags: { closed: 2, trailing_or: 1 }, quotes: ['my mom lives with us'], priority: 'my mom', contract: 'agreed' } } };
     V.view = 'monitor'; V.mon = 'r:t9'; renderMonitor();
   });
   await p.waitForSelector('#qeMon', { timeout: 5000 }).catch(() => { });
   const mon = await p.textContent('#qeMon').catch(() => '');
-  check("monitor: the phone's current question, buyer, dots, quotes and habits", /How does that affect your mom\?/.test(mon) && /Driver/.test(mon) && /System · Effect/.test(mon) && /my mom lives with us/.test(mon) && /Closed ×2/.test(mon), mon);
+  check("monitor: the phone's current question, buyer, dots, quotes and habits", /#1 priority: “my mom”/.test(mon) && /Upfront agreement: agreed/.test(mon) && /How does that affect your mom\?/.test(mon) && /Driver/.test(mon) && /System · Effect/.test(mon) && /my mom lives with us/.test(mon) && /Closed ×2/.test(mon), mon);
   await p.locator('#qeMon').screenshot({ path: '/tmp/shots/u28-monitor.png' }).catch(() => { });
   check('console: no page errors', errors.length === 0, errors);
   await ctx.close();

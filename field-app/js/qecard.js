@@ -53,7 +53,7 @@ const QEUI = (() => {
     let due = !q.sug && !q.wait;
     const buyer = Questions.buyerKey(F.data && F.data.f_bstyle);
     if (buyer !== q.buyer) { Questions.setBuyer(st, buyer); q.buyer = buyer; due = due || !q.wait }
-    if (c.on && c.stage !== q.stage) { st.stage = c.stage; q.stage = c.stage; due = true; q.wait = false }
+    if (c.on && c.stage !== q.stage) { st.stage = c.stage; q.stage = c.stage; due = true; q.wait = false; q.flag = null }   // a new step: last step's habit chip goes
     const lines = F.tx.slice(q.n); q.n = F.tx.length;
     for (const l of lines) {
       if (!l || l.cue || !l.text) continue;
@@ -78,6 +78,18 @@ const QEUI = (() => {
     const q = state(); const topic = q.tapTopic || (q.sug && ['system', 'comfort', 'dust', 'bills', 'household'].includes(q.sug.topic) ? q.sug.topic : null) || (q.st.lastRep && q.st.lastRep.topic) || 'system';
     Questions.update(q.st, { tag: { topic, signals: [kind] } });
     q.wait = false; q.tapTopic = null; q.sug = Questions.next(q.st); q.alt = false;
+  }
+  /** Present with their words: the #1 priority, each pain in their words, who it affects, and the upfront agreement. */
+  function briefHTML(st, stage) {
+    if (!['summary', 'present', 'commit', 'objection'].includes(stage) && !st.objection) return '';
+    const br = Questions.brief(st); if (!br.pains.length && !br.priority && !br.contract) return '';
+    const ag = br.contract === 'agreed' ? '<span class="pill pass">Agreed</span> Right company, right solution, fair price: go back to it at the close.'
+      : br.contract === 'open' ? '<span class="pill warn">Not settled</span> They had a concern when you set it. Find out which part before you present.'
+      : br.contract === 'asked' ? '<span class="pill plain">Asked</span> Waiting for their answer.' : '<span class="pill plain">Not set</span> Set it before you present: right company, right solution, fair price.';
+    return `<div class="qe-brief" id="qeBrief"><div class="eyebrow">Present with their words</div>
+      ${br.priority ? `<div class="qe-pain top"><b>#1 priority</b> ${br.priority.text ? `“${esc(br.priority.text)}”` : esc(QE_MUST_LABEL[br.priority.topic] || br.priority.topic)}</div>` : ''}
+      ${br.pains.filter(p => !p.top || !(br.priority && br.priority.text)).slice(0, 4).map(p => `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.label)}</b> ${p.quote ? `“${esc(p.quote)}”` : '<span class="muted">(tapped, no words)</span>'}${p.person ? ` <span class="muted">· ${esc(p.person)}</span>` : ''}${p.rung ? ` <span class="muted">· ${esc(QE_RUNG_LABEL[p.rung])}</span>` : ''}</div>`).join('')}
+      <div class="tip">Upfront agreement: ${ag}</div></div>`;
   }
   const hearing = () => F.consent === 'yes' && !(typeof listenMode === 'function' && listenMode() === 'type');
 
@@ -104,7 +116,8 @@ const QEUI = (() => {
     return `<div class="qe-card" id="qeCard">${head}${body}
       ${flag ? `<div class="qe-flag" id="qeFlag"><b>${esc(QE_FLAG_LABEL[flag.type] || flag.type)}.</b> ${esc(flag.fix || '')}</div>` : ''}
       <div class="qp-dots" aria-label="Must-asks">${must}</div>
-      ${quotes.length ? `<div class="qe-quotes">${quotes.map(x => `<span>“${esc(x.text)}”</span>`).join('')}</div>` : ''}
+      ${['summary', 'present', 'commit'].includes(q.stage) ? '' : quotes.length ? `<div class="qe-quotes">${quotes.map(x => `<span>“${esc(x.text)}”</span>`).join('')}</div>` : ''}
+      ${briefHTML(st, q.stage)}
       ${taps}</div>`;
   }
 
@@ -116,7 +129,7 @@ const QEUI = (() => {
       must: B.must.map(k => ({ k, asked: !!(st.topics[k] && st.topics[k].asked), rung: st.topics[k] && st.topics[k].rung || null })),
       flag: q.flag && Date.now() - q.flag.at < 60000 ? q.flag.type : null,
       flags: st.log.filter(l => l.who === 'rep').reduce((t, l) => { for (const f of l.flags) t[f] = (t[f] || 0) + 1; return t }, {}),
-      quotes: st.quotes.slice(-3).map(x => x.text) };
+      quotes: st.quotes.slice(-3).map(x => x.text), priority: st.priority && st.priority.text || null, contract: st.contract || null };
   }
   /** The live monitor's card, from a phone's snapshot (or the console's own demo visit). */
   function monHTML(d, who) {
@@ -128,6 +141,7 @@ const QEUI = (() => {
       ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:16px">${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
       <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
       ${(d.quotes || []).length ? `<div class="qe-quotes">${d.quotes.map(x => `<span>“${esc(x)}”</span>`).join('')}</div>` : ''}
+      ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
   }
   return { conf, sync, cardHTML, snap, monHTML, asked, tap, state };
