@@ -1,5 +1,5 @@
--- Whole-Home Coach: practice mode (upgrade 27). A rep or tech practises discovery questions against a scenario card
--- (the AI or the scripted homeowner plays it). One row per finished practice run: the card, the buyer type practised,
+-- Whole-Home Coach: practice mode (upgrade 27). A rep or tech practices discovery questions against a scenario card
+-- (the AI or the scripted homeowner plays it). One row per finished practice run: the card, the buyer type practiced,
 -- the score and its six lines, the habit counts, and whether the hidden fact was found.
 -- Numbers and fixed labels only: nothing anyone typed or said in practice is stored, and every text column takes only
 -- its fixed list of values. Not part of the learning store (learning.*).

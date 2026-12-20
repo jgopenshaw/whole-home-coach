@@ -110,12 +110,12 @@ function renderCoaching(){
      <div class="ins-item"><span>Showed the meter next to the label on the capacitor instead of just saying "it's bad".</span><span class="src">Indoor</span></div>
      <div class="ins-item"><span>Caught "could you come Thursday?" and closed on it.</span><span class="src">Close</span></div></div></div>
     <div class="card"><h3>Opportunities</h3><div class="ins-list">
-     <div class="ins-item"><span>Asked for a discount before tying price back to the upstairs. Practise it below.</span><span class="src">Options</span></div>
+     <div class="ins-item"><span>Asked for a discount before tying price back to the upstairs. Practice it below.</span><span class="src">Options</span></div>
      ${sc.miss.map(m=>`<div class="ins-item"><span>${esc(m.what)} on "${esc(m.step)}". Without it the airflow option is a guess.</span><span class="src">Process</span></div>`).join('')}
      <div class="ins-item"><span>Didn't mention the CO alarms when presenting, even though Karen raised it twice.</span><span class="src">Voice</span></div></div></div>`}
    </div>
    <div class="card"><h3>Coaching tips for your next call</h3><div class="ins-list">
-     <div class="ins-item"><span><b>Value before discount.</b> When they push on price, ask which issue matters most and point to the option that fixes it.</span><span class="pill ai">Practise now ↓</span></div>
+     <div class="ins-item"><span><b>Value before discount.</b> When they push on price, ask which issue matters most and point to the option that fixes it.</span><span class="pill ai">Practice now ↓</span></div>
      <div class="ins-item"><span><b>Name their words back.</b> "You said the upstairs is miserable. This is the part that fixes that."</span><span class="src">Marcus's style</span></div>
      <div class="ins-item"><span><b>Record every reading before you leave the step.</b> Coach will remind you, but Marcus sees each skip.</span><span class="src">Process</span></div></div></div>
 ${typeof qpHTML==='function'?qpHTML():''}

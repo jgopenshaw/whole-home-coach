@@ -6,7 +6,7 @@
    allows outside AI, else the scripted homeowner from the shared
    Question Engine (js/questions.js), which also plays the demo and
    steps in when the AI is slow or fails.
-   The rep picks a card and the buyer type to practise against,
+   The rep picks a card and the buyer type to practice against,
    then asks questions (typed, or the keyboard's own dictation).
    After each question Coach shows the habit flags with a fix and
    a better question; "Coach, what next?" shows the next question
@@ -145,7 +145,7 @@ function qpDoneHTML() {
     ${r.habits.length ? `<div><div class="eyebrow">Work on</div>${r.habits.map(h => `<div class="ins-item"><span><b>${esc(QP_HABIT[h.type] || h.type)}</b> ×${h.count}. ${esc(h.fix)}</span></div>`).join('')}</div>` : '<div class="banner pass">No habits flagged. Clean run.</div>'}
     ${r.hidden ? '' : `<div class="cue warn"><b>The hidden fact:</b> ${esc(c.hidden.fact)}. It comes out with ${esc(c.hidden.find)}.</div>`}
     ${QP.err ? `<div class="cue warn">${esc(QP.err)}</div>` : QP.saved ? `<div class="tip">Score saved${qpLive() ? `. ${esc(LEAD)} can see it too` : ' on this phone'}.</div>` : ''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="qpstart">Practise this card again</button><button class="btn" data-act="qpquit">Another card</button></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="qpstart">Practice this card again</button><button class="btn" data-act="qpquit">Another card</button></div>`;
 }
 
 const QP_HABIT = { closed: 'Closed questions', leading: 'Leading questions', stacked: 'Stacked questions', trailing_or: 'Trailing "or"', move_on: 'Moving on too soon', telling: 'Telling, not asking', skipped_rung: 'Skipping a rung' };
@@ -164,7 +164,7 @@ function qpCallsHTML() {
   return `<div class="card" id="mcPractice" style="display:grid;gap:6px"><span class="eyebrow">Practice${qpLive() ? '' : ' (this phone)'}</span>
     ${week.length ? `<div><b>${week.length}</b> practice run${week.length > 1 ? 's' : ''} this week · best <b>${best}</b>/100</div>` : '<div class="tip">No practice yet this week. Ten minutes with a practice homeowner before your first call makes the questions come easier.</div>'}
     ${h ? `<div class="tip">Most common habit in your practice: ${esc(h.label)} (×${h.count}).</div>` : ''}
-    <div><button class="btn" data-act="qpgo">Practise now</button></div></div>`;
+    <div><button class="btn" data-act="qpgo">Practice now</button></div></div>`;
 }
 
 /** The practice card on every Coaching page (field app only). */
@@ -172,7 +172,7 @@ function qpHTML() {
   if (!window.Questions) return '';
   if (QP.recent === null) qpLoadRecent();
   const body = QP.screen === 'run' ? qpRunHTML() : QP.screen === 'done' ? qpDoneHTML() : qpPickHTML();
-  return `<div class="card full qp" id="qpCard" style="display:grid;gap:10px"><div class="rec-top"><h3>Practise your questions</h3><span class="pill ai">${qpLive() ? 'AI plays the homeowner' : 'Practice homeowner'}</span></div>${body}</div>`;
+  return `<div class="card full qp" id="qpCard" style="display:grid;gap:10px"><div class="rec-top"><h3>Practice your questions</h3><span class="pill ai">${qpLive() ? 'AI plays the homeowner' : 'Practice homeowner'}</span></div>${body}</div>`;
 }
 
 Object.assign(ACT, {

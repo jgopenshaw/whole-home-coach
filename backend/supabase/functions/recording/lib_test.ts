@@ -51,7 +51,7 @@ Deno.test("TV across the room is marked background, customer kept", () => {
   const roles = Object.fromEntries(r.speakers.map((s) => [s.label, s.role]));
   if (roles["0"] !== "employee" || roles["1"] !== "conversation" || roles["2"] !== "background") throw new Error(JSON.stringify(r.speakers));
   if (r.segments.filter((s) => s.relevance === "background").length !== 3) throw new Error("3 TV lines expected");
-  if (r.segments.find((s) => s.speaker_label === "2")!.speaker !== "other") throw new Error("TV speaker not relabelled");
+  if (r.segments.find((s) => s.speaker_label === "2")!.speaker !== "other") throw new Error("TV speaker not relabeled");
 });
 
 Deno.test("a quiet customer who answers the tech is kept", () => {

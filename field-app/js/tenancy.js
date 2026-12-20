@@ -22,7 +22,7 @@
    4. Compliance: every process scores 0-100% from its required items
       and its compliance-critical triggers, the same way for every
       role, so "100% process compliance" means one thing everywhere.
-   5. DATA_CLASSES: how each kind of data is labelled for tenant
+   5. DATA_CLASSES: how each kind of data is labeled for tenant
       silos and for AI learning across tenants.
    ========================================================= */
 

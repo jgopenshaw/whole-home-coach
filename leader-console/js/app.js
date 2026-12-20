@@ -34,6 +34,7 @@ function renderSettings(){
    ${accountHTML()}
    ${typeof vocabHTML==='function'?vocabHTML():''}
    ${typeof principlesHTML==='function'?principlesHTML():''}
+   ${typeof qlibHTML==='function'?qlibHTML():''}
    ${window.HH?HH.adminHTML():''}
    ${orgHTML()}
    <div class="card" style="display:grid;gap:12px;align-content:start"><h3>Connections</h3>

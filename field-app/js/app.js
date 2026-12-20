@@ -385,7 +385,7 @@ function recPanelInner(){
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary small" data-act="recyes">Yes, they agreed. Start recording</button><button class="btn small" data-act="recno">Cancel</button></div></div>`;
   if(F.recHelp&&(recState()==='blocked'||recState()==='error'))return `<div class="cue warn"><div class="cue-h"><span>Let Whole-Home Coach use the microphone</span><button data-act="rechide" aria-label="Close">✕</button></div>
     ${isIOS()?`<ol class="steps" style="margin:6px 0 0">
-      <li>Open the iPhone <b>Settings</b> app (the grey gear).</li>
+      <li>Open the iPhone <b>Settings</b> app (the gray gear).</li>
       <li>Tap <b>Apps</b>, then <b>Safari</b>. On older iPhones, scroll down and tap <b>Safari</b>.</li>
       <li>Tap <b>Microphone</b> and choose <b>Allow</b>.</li>
       <li>Come back to Whole-Home Coach, swipe it closed, open it again, and tap the switch.</li>
@@ -422,6 +422,8 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
       if(m.discount){F.leadDiscount=m.discount;toast(`Discount approved by ${LEAD}. Option 2 updated.`)}else toast(`${LEAD}: ${m.text}`)}
     else if(m.type==='cue'){if(m._at&&Date.now()-m._at>5*60e3)return;   // a live prompt that arrived after a long dead spot is no longer useful
       F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
+    else if(m.type==='qe_ask'){if(m._at&&Date.now()-m._at>5*60e3)return;   // Ask this next, from the live monitor (upgrade 31)
+      if(window.QEUI&&QEUI.leaderAsk(m.text,LEAD))toast(`${LEAD}: ask this next`);else coachPush({from:'lead',text:'Ask: '+m.text})}
     else if(m.type==='commit'){Services.store.set('whcoach_commit',m);toast(`${LEAD} set your focus for the week`);if(V.view==='coaching'||V.view==='today')render();return}
     else if(m.type==='guide'){F.guide={sid:m.sid,text:m.text};F.guided[m.sid]='sent';coachPush({from:'lead',text:m.text});toast(`${LEAD} sent you guidance`)}
     persistVisit();refresh()},

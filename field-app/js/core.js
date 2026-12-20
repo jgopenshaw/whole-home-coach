@@ -297,7 +297,7 @@ function keepFocus(fn){const a=document.activeElement;const id=a&&a.id;let ss=nu
   fn();if(id){const n=document.getElementById(id);if(n&&n!==a){n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,se)}catch(e){}}}}
 /* =========================================================
    Live conversation (simulated voice transcription).
-   Each line: [speaker, text, {fill, cue, tp (topic), tone, hl (emphasised words), signal, ask}]
+   Each line: [speaker, text, {fill, cue, tp (topic), tone, hl (emphasized words), signal, ask}]
    ========================================================= */
 const SPK={T:'Dylan (tech)',R:'Dylan (rep)',H:'Karen',H2:'Tom',M:'Live mic',L:'Lead'};
 // customer priority topics: the generic set the server also scores with (scoring.js SCORE_TOPICS)

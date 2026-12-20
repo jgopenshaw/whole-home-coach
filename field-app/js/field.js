@@ -207,7 +207,7 @@ function jobNotesHTML(){
       ${s&&s.copied?`<div class="banner pass" role="status">Visit saved. Notes copied: paste them into the job.</div><button class="btn" data-act="copynotes">Copy the notes again</button>`
         :`<button class="btn primary" data-act="finishcopy">Finish visit and copy notes</button>`}</div>
     ${window.FU?FU.cardHTML():''}
-    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;
 }
@@ -229,7 +229,7 @@ function syncHTML(){
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
       <div style="font-size:14px">${esc(summaryText(pr,tested,tier,outcome))}</div></div>
     ${window.FU&&s&&s.done>=items.length?FU.cardHTML():''}
-    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;
 }
@@ -245,7 +245,7 @@ function salesSyncHTML(){
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
       <div style="font-size:14px">${esc(sales?salesSummary():convSummary())}</div></div>
     ${window.FU&&s&&s.done>=items.length?FU.cardHTML():''}
-    <button class="btn primary" data-act="coachview">See my call score and practise</button>
+    <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
   </div>`;
 }
