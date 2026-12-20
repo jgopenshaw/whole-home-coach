@@ -15,6 +15,7 @@
 // A company with tenants.outside_ai = false gets status 'blocked': nothing goes to Claude.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { mergeAI, platformAI } from "../_shared/platform.ts";
 import { PRACTICE_MODEL, practiceAnswer, turnsOf, validBuyer, validCard } from "./practice.ts";
 import { buyerOfData } from "../_shared/buyer.ts";
 import { NEXT_MODEL, nextQuestion, type Line, type NextInput } from "./next.ts";
@@ -128,7 +129,7 @@ async function next(req: Request, b: Record<string, unknown>) {
       quotes: (Array.isArray(st.quotes) ? st.quotes : []).map((x) => cut(x, 160)).filter(Boolean).slice(-8),
     },
     rules: rules && rules.question ? { question: cut(rules.question, 300), rung: rules.rung ? cut(rules.rung, 10) : null, topic: rules.topic ? cut(rules.topic, 20) : null, why: rules.why ? cut(rules.why, 120) : null } : null,
-    principles: ten.ai_principles, facts: ten.ai_company_facts, avoid: ten.ai_avoid_phrases,
+    ...mergeAI(ten, await platformAI(admin)),
   };
   const t0 = Date.now();
   try {

@@ -2,7 +2,7 @@
    Leader console shell: routing, settings, events.
    Views: monitor | builder | dash | insights | coaching | settings
    ========================================================= */
-const VIEWS=['monitor','visits','scoreboard','team','builder','dash','insights','coaching','settings'];
+const VIEWS=['monitor','visits','scoreboard','team','builder','dash','insights','coaching','settings','admin'];
 function hashView(){const h=location.hash.slice(1);if(/^visit\/[0-9a-f-]{36}$/i.test(h)){window.__openVisit=h.slice(6);return 'visits'}return VIEWS.includes(h)?h:'monitor'}   // #visit/<id>: a link from the daily review email
 libInit();V.demoTrack=Services.store.get('whcoach_demo_track','tech')==='sales'?'sales':'tech';P=tplActive(V.demoTrack);V.view=hashView();V.sel=B.steps[0].id;
 function setTrig(tg,key,el){
@@ -19,10 +19,12 @@ function render(){
   VIEWS.forEach(v=>{const t=document.getElementById('tab-'+v);if(t)t.setAttribute('aria-pressed',V.view===v)});
   if(gated()){renderSignIn();return}
   if(V.view==='visits')return renderVisits();if(V.view==='scoreboard')return renderScoreboard();if(V.view==='team')return renderTeam();
-  if(V.view==='builder')renderBuilder();else if(V.view==='dash')renderDash();else if(V.view==='insights')renderInsights();else if(V.view==='coaching')renderCoaching();else if(V.view==='settings')renderSettings();else{$('#app').innerHTML='';renderMonitor()}
+  if(V.view==='builder')renderBuilder();else if(V.view==='dash')renderDash();else if(V.view==='insights')renderInsights();else if(V.view==='coaching')renderCoaching();else if(V.view==='settings')renderSettings();else if(V.view==='admin')renderAdmin();else{$('#app').innerHTML='';renderMonitor()}
 }
 
 function renderSettings(){
+  // the company values, question library and pricing moved to Admin: their own redraws land there
+  if(V.view==='admin'&&typeof renderAdmin==='function'){const y=window.scrollY;renderAdmin();window.scrollTo(0,y);return}
   const conn=[
     ['ServiceTitan','Reads appointments and price book; writes test results, equipment, estimates, photos, tags and follow-up tasks.'],
     ['Live transcription','Free and real today: each tech\'s phone turns speech to text on the phone itself and flags emphasis (louder or higher phrases) for priority ranking. Speaker labels come later from the AI coach.'],
@@ -33,9 +35,9 @@ function renderSettings(){
   <div class="ins">
    ${accountHTML()}
    ${typeof vocabHTML==='function'?vocabHTML():''}
-   ${typeof principlesHTML==='function'?principlesHTML():''}
-   ${typeof qlibHTML==='function'?qlibHTML():''}
-   ${window.HH?HH.adminHTML():''}
+   <div class="card" style="display:grid;gap:10px;align-content:start"><h3>Moved to Admin</h3>
+    <div class="tip">Company values, approved facts, phrases never used, the question library, the Home Health checks and Home Health pricing are now set up in one place.</div>
+    <div><button class="btn" data-act="view" data-v="admin">Open Admin</button></div></div>
    ${orgHTML()}
    <div class="card" style="display:grid;gap:12px;align-content:start"><h3>Connections</h3>
     <div class="tip">${Services.mode==='mock'?'Everything below is mocked until the backend is built. Screens already call these through one service layer (js/services.js), so connecting them does not change the screens.':'Connected to '+esc(CONFIG.API_BASE)}</div>

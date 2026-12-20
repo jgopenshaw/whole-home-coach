@@ -489,7 +489,7 @@ async function loadPrinciples() {
 }
 function principlesHTML() {
   if (!signedIn()) return '';
-  if (PRIN.text === null) { PRIN.text = ''; loadPrinciples().then(() => { if (V.view === 'settings') renderSettings() }) }
+  if (PRIN.text === null) { PRIN.text = ''; loadPrinciples().then(() => { if (V.view === 'settings' || V.view === 'admin') renderSettings() }) }
   const can = ['manager', 'admin'].includes((Backend.me() || {}).role);
   const own = !!PRIN.text;
   return `<div class="card" id="prinCard" style="display:grid;gap:10px;grid-column:1/-1"><h3>AI guiding principles <span class="pill ${own ? 'pass' : 'plain'}">${own ? 'Your own' : 'Built-in'}</span></h3>

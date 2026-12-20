@@ -79,7 +79,7 @@ function qlLearnHTML(lib, can) {
   return `<div class="ql-learn" id="qlLearn"><label><input type="checkbox" id="qlLearnOn" ${lib.learn !== false ? 'checked' : ''} ${can ? '' : 'disabled'}> <b>Learn from our calls</b></label>
     <div class="tip">${esc(what)} Questions that open more than your average are suggested more, ones that rarely do are suggested less. The six rules and the must-asks never change.</div></div>`;
 }
-function qlRender() { if (V.view === 'settings') { const y = window.scrollY; renderSettings(); window.scrollTo(0, y) } }
+function qlRender() { if (V.view === 'settings' || V.view === 'admin') { const y = window.scrollY; renderSettings(); window.scrollTo(0, y) } }
 function qlRefreshCheck() {
   const c = qlCheckDraft(), el = $('#qlCheck'), b = $('#qlAddBtn');
   if (el) { el.textContent = c.ok ? 'Passes the six rules.' : c.reason; el.style.color = c.ok ? 'var(--pass)' : 'var(--muted)' }

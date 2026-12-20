@@ -25,7 +25,7 @@ const signedIn = async (page, fake) => {
 {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 1000 } }); const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(String(e))); await block(p);
   await p.goto(CON); await p.waitForTimeout(800);
-  await p.evaluate(() => { V.view = 'settings'; renderSettings() });
+  await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'questions'; ADM.scope = 'company'; renderAdmin() });
   await p.waitForSelector('#qlCard');
   check('library: the card lists the frame questions, all in use', /Question library/.test(await p.textContent('#qlCard')) && (await p.locator('#qlList .ql-row').count()) >= 8 && /0 hidden · 0 yours/.test(await p.textContent('#qlCount')));
   const first = await p.evaluate(() => Questions.QE_LIBRARY.find(q => q.stage === 'frame').id);
@@ -88,7 +88,7 @@ for (const role of ['manager', 'lead']) {
     window.__rpc = { set_question_library: async a => ({ data: Object.assign({}, a.p_lib, { updated_at: 'now' }), error: null }), interaction_bundle: async () => ({ data: b, error: null }) } }, [lib, bundle, role]);
   await p.goto(CON); await p.waitForFunction(() => window.Backend && Backend.status().signedIn); await p.waitForTimeout(500);
   check(role + ': the company library is in use from sign-in', await p.evaluate(() => Questions.library().some(q => q.id === 'co.1') && !Questions.library().some(q => q.id === 'frame.general.-.s1')));
-  await p.evaluate(() => { V.view = 'settings'; renderSettings() }); await p.waitForSelector('#qlCard');
+  await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'questions'; ADM.scope = 'company'; renderAdmin() }); await p.waitForSelector('#qlCard');
   if (role === 'manager') {
     await p.click('#qlList [data-act=qldel][data-id="co.1"]'); await p.click('[data-act=qlsave]'); await p.waitForTimeout(200);
     const call = await p.evaluate(() => window.__sb.calls.filter(c => c[0] === 'set_question_library').pop());
