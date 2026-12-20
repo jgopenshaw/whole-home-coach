@@ -2,7 +2,7 @@
 // Pure: rescore_input() rows in, the rows to save out. The rules come from rules.gen.ts, generated from the
 // apps' shared files, so the server scores exactly as the phone and the console do. Tested in score_test.ts.
 import {
-  compliance, evalTriggers, fmtAt, isDoneVal, prioritiesFrom, salesScore, scoreTier, stepAt, talkTime, techVisitScore,
+  compliance, evalTriggers, fmtAt, isDoneVal, prioritiesFrom, qeDiscoveryScore, salesScore, scoreTier, stepAt, talkTime, techVisitScore,
 } from "./rules.gen.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -105,6 +105,11 @@ export function scoreVisit(inp: Any): Scored {
       items: { req: c.req, done: c.done, critical: c.critItems, alerts: c.critTrig.map((f: Any) => f.label),
         missed: c.per.filter((x: Any) => x.req > x.done).map((x: Any) => ({ sid: x.s.id, step: x.s.title, items: x.s.fields.filter((f: Any) => f.required && !isDoneVal(data[f.id])).map((f: Any) => f.label) })) } });
   }
+  // discovery (upgrade 32): the questions asked, replayed through the Question Engine. No customer words are kept.
+  if (track === "tech" || track === "sales") {
+    const d: Any = discovery(inp, conv, track, data);
+    if (d) scores.push(d);
+  }
   if (talk.labeled) scores.push({ scorecard: "talk_time", total: talk.employee_pct, max: 100, tier: null, items: talk });
 
   const priorities = prio.slice(0, 8).map((p: Any, i: number) => ({
@@ -114,5 +119,27 @@ export function scoreVisit(inp: Any): Scored {
   const main = scores.find((s) => s.scorecard === "tech_visit" || s.scorecard === "sales_100") || scores.find((s) => s.scorecard === "compliance");
   return { scores, priorities, summary: { track, lines: conv.length, all_lines: lines.length, total: main ? main.total : null, tier: main ? main.tier : null,
     has_process: !!proc, fired: fireList.length } };
+}
+/** The discovery score for a visit, or null when the employee asked no questions. */
+export function discovery(inp: Any, conv: Line[], track: string, data: Record<string, Any>): Any {
+  const lines = conv.filter((l) => l.sp === "R" || l.sp === "T" || l.sp === "H").map((l) => ({ sp: l.sp, text: l.text, at: l.at, ms: l.ms }));
+  if (!lines.some((l) => l.sp !== "H" && /\?/.test(l.text))) return null;
+  const started = Date.parse(inp.interaction?.started_at || "");
+  const buyer = data.f_bstyle || inp.field_data?.qe?.buyer || null;
+  const d: Any = qeDiscoveryScore(lines, { track, buyer, month: started ? new Date(started).getUTCMonth() + 1 : null });
+  const pt = (x: Any) => x ? { ms: x.ms, at: x.at, rid: conv.find((l) => l.ms === x.ms)?.rid ?? null } : null;
+  return {
+    scorecard: "discovery", total: d.total, max: 100, tier: d.tier,
+    strengths: d.parts.filter((p: Any) => p.pts === p.max).map((p: Any) => p.label + "."),
+    improvements: d.parts.filter((p: Any) => p.pts < p.max).sort((a: Any, b: Any) => a.pts / a.max - b.pts / b.max).slice(0, 3).map((p: Any) => p.label + ": " + p.why),
+    items: {
+      parts: d.parts, questions: d.questions, open: d.open, buyer: d.buyer, habits: d.habits, must: d.must, doors: d.doors, followed: d.followed,
+      priority: d.priority, summarized: d.summarized,
+      // the employee's own question (their words, not the customer's) and when they asked it
+      best: d.best ? { text: d.best.text, rung: d.best.rung, topic: d.best.topic, moment: pt(d.best) } : null,
+      // a moment and a topic only: the question the engine would have asked has any quote replaced
+      missed: d.missed.map((m: Any) => ({ topic: m.topic, signals: m.signals, ask: m.ask, moment: pt(m) })),
+    },
+  };
 }
 export { scoreTier };

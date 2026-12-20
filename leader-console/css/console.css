@@ -498,3 +498,13 @@ html,body{margin:0}
 .qe-ask .row .input{flex:1}
 .qe-ask .picks{display:flex;gap:6px;flex-wrap:wrap}
 .qe-ask .picks button{font:inherit;font-size:13px;text-align:left;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+
+/* Discovery on the visit page (upgrade 32) */
+.dq-parts{display:grid;gap:5px}
+.dq-part{display:grid;grid-template-columns:150px 1fr 46px;gap:8px;align-items:center;font-size:13px}
+.dq-part small{grid-column:1/-1;margin-top:-3px}
+.dq-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.dq-bar i{display:block;height:100%;background:var(--ink)}
+.dq-best,.dq-miss{border-left:3px solid var(--line);padding:4px 10px;display:grid;gap:3px}
+.dq-best{border-color:var(--pass)}
+.dq-miss{border-color:var(--warn);margin-top:4px}

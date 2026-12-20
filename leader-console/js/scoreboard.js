@@ -20,6 +20,7 @@ const SB_METRICS = [
   { k: 'close_rate', b: 'close_rate', name: 'Close rate on opportunity calls', fmt: v => v + '%', unit: ' pts', help: 'Sold ÷ opportunity calls: sales consultations, and technician visits where heating and cooling or the water heater is 10+ years old, the panel 25+, or a replacement was shown' },
   { k: 'avg_ticket', b: 'avg_ticket', name: 'Average ticket', fmt: v => '$' + Math.round(v).toLocaleString(), money: true, help: 'Average sold amount of sold visits' },
   { k: 'checklist_pct', b: 'checklist_pct', name: 'Checklist completion', fmt: v => v + '%', unit: ' pts', help: 'Required items done ÷ required' },
+  { k: 'discovery_avg', b: null, name: 'Discovery score', fmt: v => v + '/100', unit: ' pts', noBase: true, help: 'Average discovery score of visits where questions were asked: open questions, must-asks, depth on the ladder, openings followed, recap and #1 priority, habits' },
   { k: 'calls_coached', b: 'calls_coached_per_week', name: 'Calls coached', fmt: v => String(v), perWeek: true, help: 'Visits with a live leader message or guide-back, a leader score, or a leader note' }];
 function renderScoreboard() {
   if (!signedIn()) { $('#app').innerHTML = notLive('Pilot scoreboard'); return }
@@ -32,13 +33,13 @@ function renderScoreboard() {
   const done = weeks.filter(w => !w.current && w.visits);
   const perWeek = done.length ? Math.round(done.reduce((t, w) => t + w.calls_coached, 0) / done.length * 10) / 10 : null;
   const tile = m => {
-    const bv = base[m.b], pv = m.perWeek ? perWeek : tot[m.k];
+    const bv = m.b ? base[m.b] : null, pv = m.perWeek ? perWeek : tot[m.k];
     const diff = bv != null && pv != null ? pv - bv : null;
     const dtxt = diff == null ? '' : `${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${m.money ? '$' + Math.abs(Math.round(diff)).toLocaleString() : Math.abs(Math.round(diff * 10) / 10) + (m.unit || '')} vs. baseline`;
     return `<div class="card sb-tile"><div class="sb-name">${m.name}</div>
       <div class="sb-hero">${pv == null ? '–' : m.fmt(pv)}${m.perWeek ? '<small> / week</small>' : ''}</div>
       <div class="sb-sub">Pilot to date${m.perWeek ? ' (full weeks)' : ''}</div>
-      <div class="sb-base">${bv == null ? '<span class="muted">Baseline: not entered yet</span>' : `Baseline: <b>${m.fmt(bv)}${m.perWeek ? ' / week' : ''}</b>`}</div>
+      <div class="sb-base">${m.noBase ? `<span class="muted">New with the Question Engine${tot.discovery_calls ? ` · ${tot.discovery_calls} calls` : ''}</span>` : bv == null ? '<span class="muted">Baseline: not entered yet</span>' : `Baseline: <b>${m.fmt(bv)}${m.perWeek ? ' / week' : ''}</b>`}</div>
       ${dtxt ? `<div class="sb-diff">${dtxt}</div>` : ''}<div class="tip">${m.help}</div></div>` };
   const cell = (v, f) => v == null ? '<span class="muted">–</span>' : f(v);
   const teams = (RECS.team && RECS.team.teams) || [];
@@ -51,11 +52,11 @@ function renderScoreboard() {
     ${!d ? '<div class="card"><div class="muted">Loading…</div></div>' : `
     ${Object.keys(base).filter(k => SB_METRICS.some(m => m.b === k)).length ? '' : `<div class="cue">No baseline yet. ${boss ? 'Enter the company\'s numbers from before the pilot (for example the same months last year, from your field service system\'s sales report) with <b>Enter baseline</b>.' : 'A manager or admin enters the company\'s pre-pilot numbers.'} Until then the pilot numbers show alone, with nothing assumed.</div>`}
     <div class="sb-tiles">${SB_METRICS.map(tile).join('')}</div>
-    <div class="card" style="padding:0;overflow:auto;margin-top:14px"><table class="rtable"><thead><tr><th>Week of</th><th>Visits</th><th>Opportunity calls</th><th>Close rate</th><th>Average ticket</th><th>Checklist completion</th><th>Calls coached</th></tr></thead><tbody>
-      ${base && Object.keys(base).length ? `<tr class="sb-baserow"><td><b>Baseline</b>${base.period ? ` <span class="muted">${esc(base.period)}</span>` : ''}</td><td></td><td></td><td>${cell(base.close_rate, v => v + '%')}</td><td>${cell(base.avg_ticket, v => '$' + Math.round(v).toLocaleString())}</td><td>${cell(base.checklist_pct, v => v + '%')}</td><td>${cell(base.calls_coached_per_week, v => v + ' / week')}</td></tr>` : ''}
+    <div class="card" style="padding:0;overflow:auto;margin-top:14px"><table class="rtable"><thead><tr><th>Week of</th><th>Visits</th><th>Opportunity calls</th><th>Close rate</th><th>Average ticket</th><th>Checklist completion</th><th>Discovery</th><th>Calls coached</th></tr></thead><tbody>
+      ${base && Object.keys(base).length ? `<tr class="sb-baserow"><td><b>Baseline</b>${base.period ? ` <span class="muted">${esc(base.period)}</span>` : ''}</td><td></td><td></td><td>${cell(base.close_rate, v => v + '%')}</td><td>${cell(base.avg_ticket, v => '$' + Math.round(v).toLocaleString())}</td><td>${cell(base.checklist_pct, v => v + '%')}</td><td></td><td>${cell(base.calls_coached_per_week, v => v + ' / week')}</td></tr>` : ''}
       ${weeks.slice().reverse().map(w => `<tr><td>${esc(new Date(w.week_of + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' }))}${w.current ? ' <span class="pill plain">so far</span>' : ''}</td><td>${w.visits}</td><td>${w.opportunity_calls}</td>
         <td>${cell(w.close_rate, v => `${v}% <span class="muted">(${w.sold}/${w.opportunity_calls})</span>`)}</td><td>${cell(w.avg_ticket, v => '$' + Math.round(v).toLocaleString() + ` <span class="muted">(${w.tickets})</span>`)}</td>
-        <td>${cell(w.checklist_pct, v => v + '%')}</td><td>${w.calls_coached}</td></tr>`).join('')}
+        <td>${cell(w.checklist_pct, v => v + '%')}</td><td>${cell(w.discovery_avg, v => `${v} <span class="muted">(${w.discovery_calls})</span>`)}</td><td>${w.calls_coached}</td></tr>`).join('')}
     </tbody></table></div>
     ${base.source ? `<div class="tip" style="margin-top:8px">Baseline source: ${esc(base.source)}${base.updated_by ? ' · entered by ' + esc(base.updated_by) : ''}</div>` : ''}
     ${typeof buyerLearningHTML === 'function' ? buyerLearningHTML() : ''}`}`;

@@ -344,3 +344,20 @@ Stored in `tenants.question_library`, changed only through `set_question_library
 ## Ask this next (live monitor)
 
 The leader's question reaches the phone as `{type:'qe_ask', text}` over the live link. `QEUI.leaderAsk(text, from)` makes it the next question (`source: 'leader'`), un-hides the card, and cancels any AI answer still on its way. The snapshot sends `lead: true` back so the monitor shows "Sent by you". Quick picks on the monitor: a dig into the homeowner's last words (10 words or fewer), then the must-asks not asked yet, worded for the buyer; all pass the six rules.
+
+## The discovery score
+
+`Questions.discoveryScore(lines, {track, buyer, month})` replays a whole conversation (`lines`: `{sp: 'R'|'T'|'H', text, at, ms}`) and returns `{total, tier, parts, questions, open, must, habits, best, missed, doors, followed}`. The server runs the same function (`rescore`, scorecard `discovery`); the console runs it on the visit page so each moment can be played.
+
+| Part | Sales | Tech | How |
+|---|---|---|---|
+| Open questions | 20 | 25 | share of questions that pass the six rules |
+| Must-asks covered | 25 | 25 | for the buyer type read on the visit |
+| Depth (the ladder) | 20 | 20 | per pain: effect 2, future 3, tie-back 4, out of 12 |
+| Doors followed | 15 | 15 | an answer with a vivid word, number, person, past event, workaround or worry, followed by a question about it |
+| Recap and #1 priority | 10 | – | recapped; asked what matters most |
+| Habits | 10 | 15 | 3 points off for each stacked, trailing "or", leading, closed, too long, telling, move-on, skipped rung, early budget |
+
+Tiers: 85+ Strong discovery, 70+ Solid discovery, 50+ Developing, below 50 Surface only.
+
+Best question: the open question whose answer opened the most (doors in the answer, plus its rung when the answer was a real one). Missed doors: up to three; each is a moment, a topic and the engine's next question at that moment with any quote replaced by "that". The answer to the recap or the #1 priority question is never a door, and neither are their last words.

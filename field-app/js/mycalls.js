@@ -23,6 +23,43 @@ async function loadCalls() {
   MC.loading = false;
 }
 
+/* ---- Your questions (upgrade 32): the discovery score after each call, habits across calls, Practice this ---- */
+const MD = { data: null, loading: false };
+async function loadDiscovery() {
+  MD.loading = true;
+  try { const { data, error } = await Backend.db().rpc('my_discovery', { p_days: 30 }); MD.data = error ? { calls: 0, visits: [] } : (data || { calls: 0, visits: [] }) }
+  catch (e) { MD.data = { calls: 0, visits: [] } }
+  MD.loading = false;
+}
+function demoDiscovery() {
+  return { sample: true, days: 30, calls: 6, avg: 68, avg_before: 61, questions: 52, open: 39, habits: { closed: 7, move_on: 3, stacked: 2 }, missed_must: { bills: 4, household: 2 },
+    visits: [
+      { id: 'demo1', total: 64, tier: 'Developing', best: { text: 'What does a hot afternoon look like up there?' }, missed: [{ topic: 'comfort', ask: 'How does that affect your daughter?' }] },
+      { id: 'demo2', total: 86, tier: 'Strong discovery', best: { text: 'If nothing changes, what happens next summer?' }, missed: [] },
+      { id: 'demo3', total: 55, tier: 'Developing', best: null, missed: [{ topic: 'bills', ask: 'When you say that, what does it look like on the bill?' }] }] };
+}
+const MD_MUST = { system: 'System', comfort: 'Comfort', dust: 'Dust', bills: 'Power bills', household: 'Household' };
+function mdHTML(M) {
+  if (!M || !window.Questions) return '';
+  if (!M.calls) return `<div class="card" id="mcQuestions" style="display:grid;gap:6px"><span class="eyebrow">Your questions</span><div class="tip">After each recorded call, your discovery score shows here: open questions, must-asks, how deep you went, and the openings you followed.</div></div>`;
+  const trend = M.avg_before != null ? M.avg - M.avg_before : null;
+  const habits = Object.entries(M.habits || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const must = Object.entries(M.missed_must || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
+  const name = k => (typeof QP_HABIT !== 'undefined' && QP_HABIT[k]) || (Questions.HABIT_NAME[k] || k).replace(/^./, c => c.toUpperCase());
+  const btn = (kind, k) => `<button class="btn small" data-act="qpfocus" data-kind="${kind}" data-k="${esc(k)}">Practice this</button>`;
+  return `<div class="card" id="mcQuestions" style="display:grid;gap:8px"><div class="rec-top"><span class="eyebrow">Your questions${M.sample ? ' · Sample' : ''}</span><span class="pill ${M.avg >= 85 ? 'pass' : M.avg >= 70 ? 'warn' : 'fail'}" id="mdAvg">${M.avg}/100</span></div>
+    <div class="tip">Discovery score, average of ${M.calls} call${M.calls > 1 ? 's' : ''}${trend != null ? ` · <b>${trend > 0 ? '▲ ' + trend : trend < 0 ? '▼ ' + -trend : 'same'}</b> vs. the ${M.days} days before` : ''}. ${M.questions ? `${Math.round(100 * M.open / M.questions)}% of your ${M.questions} questions were open.` : ''}</div>
+    ${habits.map(([k, n]) => `<div class="md-row"><div><b>${esc(name(k))}</b> ×${n}<div class="tip">${esc((Questions.HABIT_FIX || {})[k] || '')}</div></div>${btn('habit', k)}</div>`).join('')}
+    ${must ? `<div class="md-row"><div><b>${esc(MD_MUST[must[0]] || must[0])} not asked</b> on ${must[1]} of ${M.calls} call${M.calls > 1 ? 's' : ''}</div>${btn('must', must[0])}</div>` : ''}
+    ${!habits.length && !must ? '<div class="banner pass">No habits flagged and every must-ask covered. Keep going.</div>' : ''}</div>`;
+}
+/** The discovery line under a visit: its score, the best question, one missed door. */
+function mdVisitHTML(M, id) {
+  const v = M && (M.visits || []).find(x => x.id === id); if (!v) return '';
+  const miss = (v.missed || [])[0];
+  return `<div class="mc-line"><span>?</span><div><small>Discovery ${v.total}/100${v.tier ? ' · ' + esc(v.tier) : ''}</small>${v.best && v.best.text ? `Best question: “${esc(v.best.text)}”` : ''}${miss && miss.ask ? `<div class="tip">Missed opening (${esc(MD_MUST[miss.topic] || miss.topic)}). Next time: ${esc(miss.ask)}</div>` : ''}</div></div>`;
+}
+
 /** The one thing done well and the one thing to work on, from whatever the visit's score holds. */
 function oneEach(v) {
   const pick = a => Array.isArray(a) && a.length ? String(a[0]) : '';
@@ -64,6 +101,8 @@ function currentCommitment(D) {
 function renderCalls() {
   const live = mcLive();
   if (live && MC.data === null && !MC.loading) loadCalls().then(() => { if (V.view === 'calls') renderCalls() });
+  if (live && MD.data === null && !MD.loading) loadDiscovery().then(() => { if (V.view === 'calls') renderCalls() });
+  const M = live ? MD.data : demoDiscovery();
   const D = live ? MC.data : demoCalls();
   const c = currentCommitment(D);
   const w = D && D.week;
@@ -78,6 +117,7 @@ function renderCalls() {
       ${v.headline ? `<div style="font-size:14px;margin-top:6px">${esc(v.headline)}</div>` : ''}
       ${o.good ? `<div class="mc-line good"><span>✓</span><div><small>Done well</small>${esc(o.good)}</div></div>` : ''}
       ${o.work ? `<div class="mc-line work"><span>→</span><div><small>To work on</small>${esc(o.work)}</div></div>` : ''}
+      ${mdVisitHTML(M, v.id)}
       ${(v.leader_notes || []).map(n => `<div class="mc-line note"><span>✎</span><div><small>${esc(n.by || LEAD)}</small>${esc(n.text)}</div></div>`).join('')}
       <div class="mc-foot">${v.reviewed ? '<span class="pill ai">Reviewed</span>' : ''}${sent ? '<span class="pill pass">Follow-up sent</span>' : v.followup === 'draft' ? '<span class="pill warn">Follow-up not sent</span>' : ''}</div>
       ${open ? `<div class="mc-more">${live ? (fu.summary || fu.comm ? (window.FU ? FU.summaryHTML(fu.summary) + FU.draftHTML(v.id) : '') : fu.tries ? '<div class="tip">No summary for this visit yet.</div>' : '<div class="tip">Loading…</div>')
@@ -89,6 +129,7 @@ function renderCalls() {
     ${c && c.text ? `<div class="card mc-commit" id="mcCommit"><span class="eyebrow">This week's commitment${c.by ? ' · with ' + esc(String(c.by).split(' ')[0]) : ''}</span><h3 style="margin-top:4px">${esc(c.text)}</h3>${c.focus ? `<div class="tip">Focus: ${esc(c.focus)}</div>` : ''}${(c.support || []).length ? `<div class="tip">${esc(lead)} will help: ${c.support.map(esc).join('; ')}</div>` : ''}</div>`
       : `<div class="card mc-commit" id="mcCommit"><span class="eyebrow">This week's commitment</span><div class="tip">None yet. You set one with ${esc(lead)} in your next 1-on-1.</div></div>`}
     ${w && w.visits ? `<div class="mc-week" id="mcWeek"><div><b>${w.visits}</b><small>visits this week</small></div><div><b>${w.avg_score != null ? w.avg_score : '–'}</b><small>average score</small></div><div><b>${w.required ? Math.round(w.done / w.required * 100) + '%' : '–'}</b><small>required items done</small></div></div>` : ''}
+    ${mdHTML(M)}
     ${typeof qpCallsHTML === 'function' ? qpCallsHTML() : ''}
     ${MC.err ? `<div class="cue warn">${esc(MC.err)}</div>` : ''}
     ${!D ? '<div class="card"><div class="muted">Loading your calls…</div></div>' : (D.visits || []).length ? D.visits.map(row).join('') : '<div class="card"><div class="muted">No visits in the last 30 days yet. They show here as soon as you finish one.</div></div>'}
@@ -97,5 +138,5 @@ function renderCalls() {
 }
 Object.assign(ACT, {
   mcopen: a => { const id = a.dataset.id; MC.open = MC.open === id ? null : id; if (MC.open && mcLive() && window.FU) FU.load(id).then(() => { if (V.view === 'calls') renderCalls() }); renderCalls() },
-  mcreload: () => { MC.data = null; renderCalls() },
+  mcreload: () => { MC.data = null; MD.data = null; renderCalls() },
 });

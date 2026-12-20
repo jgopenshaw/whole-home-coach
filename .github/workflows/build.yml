@@ -67,6 +67,8 @@ jobs:
           grep -q "ALL EARLIER WORDS TESTS PASSED" earlier.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/question_library_test.sql | tee qlib.out
           grep -q "ALL QUESTION LIBRARY TESTS PASSED" qlib.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/discovery_test.sql | tee discovery.out
+          grep -q "ALL DISCOVERY TESTS PASSED" discovery.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check

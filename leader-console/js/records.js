@@ -171,29 +171,34 @@ function renderVisit() {
    and the habits to work on. The full discovery score comes with the call review. */
 function visitQuestionsHTML(b) {
   if (!window.Questions) return '';
-  const w = (b.field_data || {}).qe || null, i = b.interaction || {};
-  const tx = (b.transcript || []).filter(l => !l.relevance || l.relevance === 'conversation');
-  const st = Questions.newState({ track: i.track === 'tech' ? 'tech' : 'sales', month: i.started_at ? new Date(i.started_at).getMonth() + 1 : null, buyer: w && w.buyer });
-  if (w && w.buyer) Questions.setBuyer(st, w.buyer);
-  for (const l of tx) if (l.speaker === 'employee' || l.speaker === 'customer') Questions.update(st, { sp: l.speaker === 'employee' ? 'R' : 'H', text: l.text });
-  const reps = st.log.filter(l => l.who === 'rep'), qs = reps.filter(l => /\?/.test(l.text));
-  if (!w && !qs.length) return '';
-  const flags = reps.reduce((t, l) => { for (const f of l.flags || []) t[f] = (t[f] || 0) + 1; return t }, {});
-  const openN = qs.filter(l => Questions.checkQuestion(l.text, st).ok).length;
-  const B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
-  const must = B.must.map(k => { const T = st.topics[k]; return `<span class="qp-dot${T && T.asked ? ' on' : ''}${T && (T.rung === 'future' || T.rung === 'tie') ? ' deep' : ''}">${esc(QE_MUST_LABEL[k] || k)}${T && T.rung ? ' · ' + esc(QE_RUNG_LABEL[T.rung]) : ''}</span>` }).join('');
-  const fl = Object.entries(flags).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const w = (b.field_data || {}).qe || null, i = b.interaction || {}, data = (b.field_data || {}).data || {};
+  const tx = (b.transcript || []).filter(l => (!l.relevance || l.relevance === 'conversation') && (l.speaker === 'employee' || l.speaker === 'customer'));
+  // the same replay the server scores with (rescore, scorecard 'discovery'), here with the lines so a moment can be played
+  const d = tx.length ? Questions.discoveryScore(tx.map(l => ({ sp: l.speaker === 'employee' ? 'R' : 'H', text: l.text, at: fmtMs(l.start_ms), ms: l.start_ms, rid: l.recording_id })),
+    { track: i.track, buyer: data.f_bstyle || (w && w.buyer), month: i.started_at ? new Date(i.started_at).getMonth() + 1 : null }) : null;
+  if (!w && !(d && d.questions)) return '';
+  const lineAt = ms => tx.find(l => l.start_ms === ms);
+  const seek = (ms, label) => { const l = lineAt(ms); return `<button class="btn small" data-act="recseek" data-ms="${ms}" data-rid="${esc(l && l.recording_id || '')}">▶ ${esc(label)}</button>` };
   const top = w && (w.priority || (w.pains || [])[0] && w.pains[0].quote);
   const words = w ? `<span class="eyebrow">In their words</span>
       ${w.priority ? `<div class="qe-pain top"><b>#1 priority</b> “${esc(w.priority)}”</div>` : ''}
       ${(w.pains || []).filter(p => p.quote !== w.priority).map(p => `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.topic)}</b> “${esc(p.quote)}”${p.person ? ` <span class="muted">· ${esc(String(p.person).replace(/^your /, 'their '))}</span>` : ''}</div>`).join('')}
       <div class="tip">Upfront agreement: ${w.contract === 'agreed' ? 'agreed' : w.contract === 'open' ? 'they raised a concern' : w.contract === 'asked' ? 'asked, no clear answer' : 'not set'}${w.buyer && w.buyer !== 'neutral' ? ` · Buyer: ${esc((Questions.QE_BUYERS[w.buyer] || {}).name || w.buyer)}` : ''}</div>
       ${top ? `<div class="tip"><b>Rehash opener:</b> “When we met, you said "${esc(top)}". Is that still going on?”</div>` : ''}` : '';
-  const asked = qs.length ? `<span class="eyebrow" style="margin-top:6px">Questions asked</span>
-      <div class="tip">${qs.length} question${qs.length > 1 ? 's' : ''} · ${openN} open (${Math.round(100 * openN / qs.length)}%)</div>
+  let disc = '';
+  if (d && d.questions) {
+    const cls = d.total >= 85 ? 'pass' : d.total >= 70 ? 'warn' : 'fail';
+    const bar = p => `<div class="dq-part"><span>${esc(p.label)}</span><span class="dq-bar"><i style="width:${Math.round(100 * p.pts / p.max)}%"></i></span><b>${p.pts}/${p.max}</b><small class="muted">${esc(p.why)}</small></div>`;
+    const must = d.must.map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('');
+    disc = `<div class="rec-top" style="margin-top:6px"><span class="eyebrow">Discovery</span><span class="pill ${cls}" id="dqTotal">${d.total}/100 · ${esc(d.tier)}</span></div>
+      <div class="dq-parts">${d.parts.map(bar).join('')}</div>
       <div class="qp-dots">${must}</div>
-      ${fl.length ? `<div class="tip">Habits to work on: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : '<div class="tip">No habit flags on this visit.</div>'}` : '';
-  return `<div class="card" id="visitQe" style="display:grid;gap:6px"><h3>Questions</h3>${words}${asked}</div>`;
+      ${d.best ? `<div class="dq-best" id="dqBest"><span class="eyebrow">Best question</span><div>“${esc(d.best.text)}”</div><div class="tip">It opened the most: ${d.best.rung ? esc(QE_RUNG_LABEL[d.best.rung]) + ' rung · ' : ''}${seek(d.best.ms, d.best.at)}</div></div>` : ''}
+      ${d.missed.length ? `<div id="dqMissed"><span class="eyebrow">Missed doors</span>${d.missed.map(m => { const l = lineAt(m.ms);
+        return `<div class="dq-miss"><div>${l ? `They said: “${esc(l.text)}”` : ''} ${seek(m.ms, m.at)}</div>${m.ask ? `<div class="tip"><b>Ask next time:</b> ${esc(m.ask)}</div>` : ''}</div>` }).join('')}</div>`
+        : d.doors ? '<div class="tip">Every opening they gave was followed with a question.</div>' : ''}`;
+  }
+  return `<div class="card" id="visitQe" style="display:grid;gap:6px"><h3>Questions</h3>${words}${disc}</div>`;
 }
 
 /* ---------- Team ---------- */
