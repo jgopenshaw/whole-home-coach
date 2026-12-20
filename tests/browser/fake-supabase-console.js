@@ -20,7 +20,7 @@ window.supabase = { createClient: () => {
     scores: [{ scorecard: 'sales_100', total: 84, max: 100, scored_by: 'rule' }], notes: [] };
   const q = (table) => {
     let filt = null;
-    const o = { select() { return o }, eq(k, v) { filt = [k, v]; return o }, in() { return o }, order() { return o }, limit() { return o },
+    const o = { select() { return o }, eq(k, v) { filt = [k, v]; return o }, in() { return o }, gte() { return o }, order() { return o }, limit() { return o },
       maybeSingle: async () => ({ data: (((window.__rows && window.__rows[table]) || data[table]) || [])[0] || null }),
       then(res) { let rows = (window.__rows && window.__rows[table]) || data[table] || []; if (filt && table === 'interaction_list') rows = rows.filter(r => r[filt[0]] === filt[1]); res({ data: rows, error: null }) },
       insert: async (row) => { window.__sb.writes.push({ table, op: 'insert', row }); if (table === 'members') data.members.push(Object.assign({ id: 'new' + data.members.length, active: true }, row)); return { error: null } },

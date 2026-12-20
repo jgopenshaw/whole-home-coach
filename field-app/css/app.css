@@ -539,3 +539,16 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:13px;margin-t
 .brow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;font-size:13.5px;padding:4px 0;border-top:1px solid var(--line)}
 .brow:first-of-type{border-top:0}
 .bopen{margin-top:8px;font-size:14px}
+/* practice questions (upgrade 27) */
+.qp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.qp-cardbtn{text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);display:grid;gap:2px;font:inherit;color:inherit;cursor:pointer}
+.qp-cardbtn.on{border-color:var(--ai);background:var(--ai-soft)}
+.qp-cardbtn small{color:var(--muted);font-size:12.5px}
+.qp-dots{display:flex;gap:6px;flex-wrap:wrap}
+.qp-dot{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.qp-dot.on{background:var(--pass-soft);border-color:var(--pass);color:var(--ink)}
+.txcue.qp-flag{color:var(--ink);border-left-color:var(--warn)}
+.txcue.qp-good{color:var(--pass);border-left-color:var(--pass)}
+.txcue.qp-better{color:var(--ai)}
+.qp-recent{display:grid;gap:4px}
+.qp-rrow{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}

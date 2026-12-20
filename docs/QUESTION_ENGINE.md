@@ -6,7 +6,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 The code is `js/questions.js`, shared and identical in both apps. The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
-This first part is the rules engine only. The iPad card, the AI layer and the console come in later upgrades.
+Practice questions (below) is the first place reps use it. The live iPad card, the AI layer and the console come in later upgrades.
 
 ## The six rules
 
@@ -158,3 +158,60 @@ Slots are filled only from what the homeowner actually said:
 A question whose slot can't be filled is never offered.
 
 Ids look like `ladder.any.effect.2` (with `s` or `t` before the number on sales-only or tech-only groups). They are kept for learning later. **Add new questions at the end of a group; never reorder.** The tests check that every library question passes the six rules.
+
+## Practice questions
+
+Field app > Coaching > **Practise your questions**. It is on every Coaching page: technician, sales and call center.
+
+1. The rep picks a scenario card and the buyer type to practise against: the card's own type or any other.
+2. A homeowner answers the rep's questions. The rep types, or speaks with the keyboard's microphone.
+3. After each question Coach shows any habit flag with its fix, and a better question to try. A climbed rung gets a "nice, one level deeper".
+4. **Coach, what next?** shows the engine's next question for this buyer, with the softer and deeper alternates.
+5. **Finish and score** scores the run out of 100 and names the two habits to work on.
+
+**Who plays the homeowner:**
+
+- **The AI** (function `questions`, `action=practice`, Claude Haiku 5.5, `QUESTIONS_MODEL_PRACTICE`), when signed in and the company allows outside AI.
+- **The scripted homeowner** in `js/questions.js` (`qeScriptAnswer()`) everywhere else: in the demo, with outside AI off, and when the AI is slow (9 seconds) or fails.
+
+**The homeowner follows the same rules either way:**
+
+- It answers only what was asked.
+- A closed or leading question gets a short answer.
+- A stacked question gets an answer to its last part.
+- A statement gets "Okay."
+- The hidden fact comes out only when a question finds it. The server also checks the AI's claim against the card's rule.
+- It warms up when the rep is curious and cools down when they push.
+
+### The cards
+
+| Card | Situation | Buyer type | The hidden fact comes out with |
+|---|---|---|---|
+| A "It's fine" | 14 years old, still runs | Analytical | A question about repairs, service or what was spent ($900 in two years) |
+| B The hot bedroom | 11 years old, the daughter's room 5–6 degrees warmer | Socializer | A question about how it affects her (couch half the summer, exams next year) |
+| C The tune-up skeptic | 16 years old, cheap tune-up, expects an upsell | Disengaged | A curious question about what it does or sounds like (a new rattle) |
+| D The dust | 9 years old, dust back in days | Relater | A question about who in the house is affected (husband sneezing, youngest stuffy) |
+| E The newer system | 4 years old, runs great, no plan; the office runs warm | Ready | A question about protecting it or the future (the warranty worry) |
+| F Run it till it dies | 18 years old, run it into the ground | Driver | A question about who lives there or who would struggle (82-year-old mother, urgent care) |
+
+### The practice score
+
+`qePracticeScore()` scores a run out of 100:
+
+| Line | Points | What it checks |
+|---|---|---|
+| Must-asks for this buyer | 25 | Share of this buyer's must-asks that were asked |
+| Dug three deep | 25 | The top pain's ladder (future = 15, effect = 10, facts = 5), plus 5 for each other ladder past facts (10 at most) |
+| Open, neutral questions | 20 | Share of questions that were not closed or leading |
+| One question, then stop | 10 | Minus 5 for each stacked question or trailing "or" |
+| Stayed curious | 10 | Minus 5 for each move-on, telling line or skipped rung |
+| Found the hidden fact | 10 | Whether the hidden fact came out |
+
+**Saved:** the score, its six lines, the habit counts, the card, the buyer type and whether the AI played. Signed in, this goes to `practice_runs`. In the demo it stays on the phone.
+
+**Never saved:** what was said. The table has no column that can hold words.
+
+**Where it shows:**
+
+- My calls: practice this week, the best score and the most common habit.
+- The console's visit page: the person's last 30 days of practice, for their pod leader.

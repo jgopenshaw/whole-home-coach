@@ -72,6 +72,10 @@ jobs:
         if: env.skip != '1'
         working-directory: backend
         run: supabase functions deploy copilot --remote="$PROJECT_REF" --yes
+      - name: Deploy the Question Engine function (practice homeowner)
+        if: env.skip != '1'
+        working-directory: backend
+        run: supabase functions deploy questions --remote="$PROJECT_REF" --yes
       - name: Deploy the daily review email function
         if: env.skip != '1'
         working-directory: backend

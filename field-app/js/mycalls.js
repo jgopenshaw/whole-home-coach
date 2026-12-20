@@ -89,6 +89,7 @@ function renderCalls() {
     ${c && c.text ? `<div class="card mc-commit" id="mcCommit"><span class="eyebrow">This week's commitment${c.by ? ' · with ' + esc(String(c.by).split(' ')[0]) : ''}</span><h3 style="margin-top:4px">${esc(c.text)}</h3>${c.focus ? `<div class="tip">Focus: ${esc(c.focus)}</div>` : ''}${(c.support || []).length ? `<div class="tip">${esc(lead)} will help: ${c.support.map(esc).join('; ')}</div>` : ''}</div>`
       : `<div class="card mc-commit" id="mcCommit"><span class="eyebrow">This week's commitment</span><div class="tip">None yet. You set one with ${esc(lead)} in your next 1-on-1.</div></div>`}
     ${w && w.visits ? `<div class="mc-week" id="mcWeek"><div><b>${w.visits}</b><small>visits this week</small></div><div><b>${w.avg_score != null ? w.avg_score : '–'}</b><small>average score</small></div><div><b>${w.required ? Math.round(w.done / w.required * 100) + '%' : '–'}</b><small>required items done</small></div></div>` : ''}
+    ${typeof qpCallsHTML === 'function' ? qpCallsHTML() : ''}
     ${MC.err ? `<div class="cue warn">${esc(MC.err)}</div>` : ''}
     ${!D ? '<div class="card"><div class="muted">Loading your calls…</div></div>' : (D.visits || []).length ? D.visits.map(row).join('') : '<div class="card"><div class="muted">No visits in the last 30 days yet. They show here as soon as you finish one.</div></div>'}
     ${live ? '<button class="btn" data-act="mcreload" style="margin-top:8px">Refresh</button>' : ''}

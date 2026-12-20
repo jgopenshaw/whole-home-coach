@@ -7,7 +7,8 @@ window.supabase = { createClient: () => {
     // reads: members gives the pod leader; interactions gives this tech's saved visits (from what the app wrote)
     const read = () => table === 'members' ? [{ id: '00000000-0000-0000-0000-0000000000b1', full_name: (window.__fakeLeader || 'Rosa Diaz') }]
       : table === 'interactions' ? window.__sb.writes.filter(w => w.table === 'interactions').flatMap(w => w.rows).filter(r => r.member_id === undefined || r.member_id === me.id).map(r => ({ id: r.id, external_job_id: r.external_job_id, track: r.track, kind: r.kind, status: r.status, started_at: r.started_at, outcome: r.outcome, location_state: r.location_state, job: (r.field_data || {}).job || null })) : [];
-    const o = { _t: table, select() { return o }, eq() { return o }, in() { return o }, order() { return o }, limit() { return o },
+    const o = { _t: table, select() { return o }, eq() { return o }, in() { return o }, gte() { return o }, order() { return o }, limit() { return o },
+      insert: async (rows) => { window.__sb.writes.push({ table, rows: Array.isArray(rows) ? rows : [rows], insert: true }); return { data: null, error: null, status: 201 } },
       // a test can put rows in window.__rows[table] (e.g. the server's post-call summary)
       then(res) { res({ data: (window.__rows && window.__rows[table]) || read(), error: null }) },
       maybeSingle: async () => ({ data: table === 'tenants' ? { id: me.tenant_id, name: 'Pilot Co', states: ['AZ'] } : table === 'teams' ? { id: me.team_id, name: 'Pod A', pod_code: 'TEST-CODE-1234', tracks: ['tech', 'sales'] } : null }),
