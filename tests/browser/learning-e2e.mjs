@@ -28,7 +28,7 @@ const signedIn = async (page, fake) => {
       set_question_library: async a => ({ data: Object.assign({}, a.p_lib, { updated_at: 'now' }), error: null }) } });
   await p.goto(CON); await p.waitForFunction(() => window.Backend && Backend.status().signedIn); await p.waitForFunction(() => window.QYIELD, null, { timeout: 5000 }).catch(() => { });
   check('sign-in: the yield is read and the engine uses it', await p.evaluate(() => Questions.yieldBonus('frame.general.-.s1') > 0 && Questions.yieldBonus('frame.general.-.s2') < 0 && Questions.yieldBonus('frame.general.-.s3') === 0));
-  await p.evaluate(() => { V.view = 'settings'; renderSettings() }); await p.waitForSelector('#qlLearn');
+  await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'questions'; ADM.scope = 'company'; renderAdmin() }); await p.waitForSelector('#qlLearn');
   check('library: learning totals', /Learning from 31 calls: 64 answers to library questions, 44% opened something/.test(await p.textContent('#qlLearn')), await p.textContent('#qlLearn'));
   const row = id => p.textContent(`#qlList .ql-row[data-id="${id}"]`);
   check('library: each question shows what it opened, working or rarely opens', /opened 24 of 30 answers \(80%\) · working, asked more/.test(await row('frame.general.-.s1'))
@@ -42,7 +42,7 @@ const signedIn = async (page, fake) => {
 }
 {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 1000 } }); const p = await ctx.newPage(); const errors = []; p.on('pageerror', e => errors.push(String(e))); await block(p);
-  await p.goto(CON); await p.waitForTimeout(800); await p.evaluate(() => { V.view = 'settings'; renderSettings() }); await p.waitForSelector('#qlLearn');
+  await p.goto(CON); await p.waitForTimeout(800); await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'questions'; ADM.scope = 'company'; renderAdmin() }); await p.waitForSelector('#qlLearn');
   check('demo: learning starts once calls are recorded', /Once calls are recorded/.test(await p.textContent('#qlLearn')) && !errors.length, errors);
   await ctx.close();
 }

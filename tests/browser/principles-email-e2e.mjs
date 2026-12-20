@@ -75,7 +75,7 @@ async function consolePage(role, own) {
   await p.evaluate(() => { V.view = 'visits'; openVisit('i1') }); await p.waitForSelector('#sumEmail', { timeout: 6000 });
   const t = await p.textContent('#sumEmail');
   check('console: the email with its notes on the visit page', /Email: Your capacitor and the upstairs heat/.test(t) && /Check before sending:\s*Confirm the Thursday time/.test(t) && /Upstairs too hot: Explains the weak capacitor/.test(t) && /Right company:\s*Showed the readings/.test(t) && /Price · ask: What were you hoping to invest\?/.test(t));
-  await p.evaluate(() => { V.view = 'settings'; render() }); await p.waitForSelector('#prinCard', { timeout: 6000 }); await p.waitForTimeout(400);
+  await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'values'; ADM.scope = 'company'; renderAdmin() }); await p.waitForSelector('#prinCard', { timeout: 6000 }); await p.waitForTimeout(400);
   check('console: principles card says "Built-in" when the company has none', /Built-in/.test(await p.textContent('#prinCard h3')));
   await p.click('[data-act=prinopen]'); await p.waitForSelector('#prinText');
   check('console: shows the built-in text to start from', /BUILT-IN/.test(await p.inputValue('#prinText')));
@@ -97,7 +97,7 @@ async function consolePage(role, own) {
 }
 {
   const p = await consolePage('lead', 'We fix it right the first time.');
-  await p.evaluate(() => { V.view = 'settings'; render() }); await p.waitForSelector('#prinCard', { timeout: 6000 }); await p.waitForTimeout(400);
+  await p.evaluate(() => { V.view = 'admin'; ADM.tab = 'values'; ADM.scope = 'company'; renderAdmin() }); await p.waitForSelector('#prinCard', { timeout: 6000 }); await p.waitForTimeout(400);
   check('console: a pod leader reads the principles but cannot change them', (await p.locator('#prinText[disabled]').count()) === 1 && !(await p.locator('[data-act=prinsave]').count()));
   check('console: a pod leader cannot change the facts or phrases', (await p.locator('#factsText[disabled]').count()) === 1 && (await p.locator('#avoidText[disabled]').count()) === 1 && !(await p.locator('[data-act=factsave]').count()));
 }

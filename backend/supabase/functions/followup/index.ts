@@ -32,6 +32,7 @@ import { firstName, summarize, SUMMARY_MODEL, wordsOf, type Line, type VisitInpu
 import { analyze, ANALYSIS_MODEL, SALES_SCORECARD, stepsOf, tierOf } from "./analyze.ts";
 import { composeEmail, EMAIL_MODEL, type ReviewPart, type SummaryPart } from "./email.ts";
 import { DEFAULT_PRINCIPLES } from "../_shared/principles.ts";
+import { mergeAI, platformAI } from "../_shared/platform.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
     if (action === "sweep" && req.method === "POST") return await sweep(req);
     if (action === "health") return json(await health(req));
     // the built-in guiding principles, for the console's editor (company configuration, no customer data)
-    if (action === "principles") return json({ ok: true, default: DEFAULT_PRINCIPLES });
+    if (action === "principles") { const p = await platformAI(admin); return json({ ok: true, default: p.principles || DEFAULT_PRINCIPLES, builtin: DEFAULT_PRINCIPLES, platform: p.principles, platform_avoid: p.avoid }); }
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     console.error(action, e);
@@ -137,7 +138,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
     outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
     checklist: chk.data || [], options: opts.data || [], priorities: pr.filter((p) => p.source === prSrc), transcript: lines, words: wordsOf(i.field_data),
     transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
-    principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
+    ...mergeAI(ten.data, await platformAI(admin)),
   };
   const t0 = Date.now();
   try {
@@ -223,7 +224,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
       checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines, words: wordsOf(i.field_data),
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src, steps,
-      principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
+      ...mergeAI(ten.data, await platformAI(admin)),
     }, AI_KEY);
     const run = await admin.from("model_runs").insert({
       tenant_id: i.tenant_id, interaction_id: iid, task: "post_call_review", model: r.model,
@@ -321,7 +322,7 @@ export async function writeEmail(iid: string): Promise<{ ok: boolean; status: st
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
       checklist: chk.data || [], options: opts.data || [], priorities: prio.map((p) => ({ topic: p.topic, rank: p.rank })), transcript: lines, words: wordsOf(i.field_data),
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
-      summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
+      summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, ...mergeAI(ten.data, await platformAI(admin)),
     }, AI_KEY);
     await admin.from("model_runs").insert({
       tenant_id: i.tenant_id, interaction_id: iid, task: "followup_email", model: r.model,

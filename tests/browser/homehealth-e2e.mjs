@@ -43,7 +43,7 @@ for (const track of ['tech', 'sales']) {
   if (out.consoleLibrary.length) { await page.click('[data-hh=badd]'); await page.waitForTimeout(200); out.consoleAdded = await page.evaluate(() => bStep(V.sel).title) }
   await page.screenshot({ path: '/tmp/shots/hh-console-builder.png', fullPage: true });
   out.consoleItems = before;
-  await page.click('#tab-settings'); await page.waitForTimeout(400);
+  await page.click('#tab-admin'); await page.waitForTimeout(400); await page.click('[data-act=admtab][data-v=pricing]'); await page.waitForTimeout(300);   // pricing moved to Admin (0.34.0)
   await page.fill('[data-hhp="wh"]', '3999'); await page.waitForTimeout(800);
   out.consolePricing = await page.evaluate(() => HH.pricing().wh);
   await page.screenshot({ path: '/tmp/shots/hh-console-settings.png', fullPage: true });

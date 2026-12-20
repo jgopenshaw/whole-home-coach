@@ -34,8 +34,14 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
 | `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
 | `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
-| `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
+| `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
+
+## Admin console (new in 0.34.0)
+
+- A new **Admin** tab in the leader console. Managers and admins change what is checked on each whole-home screen: show, hide and reorder checks, reword checks and findings, choose who sees each one (technicians, comfort consultants or everyone), change scoring and add new checks. The iPads pick up the changes at sign-in.
+- Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
+- Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
 ## The learning loop (new in 0.33.0)
 

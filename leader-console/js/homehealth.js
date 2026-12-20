@@ -70,6 +70,64 @@
       { k: 'surge', l: 'Whole-home surge protector?', t: 'seg', o: [O('yes', 'Yes'), O('no', 'No', 10, 'No whole-home surge protection for HVAC electronics')], x: 'no' },
       { k: 'elFlags', l: 'Condition', t: 'flags', o: FL([['scorch', 'Scorch or burn marks', 40], ['hot', 'Breakers hot', 30], ['doubleTap', 'Double-tapped breakers', 10], ['trips', 'Breakers trip often', 10], ['flicker', 'Lights dim when AC starts', 8], ['ev', 'Planning an EV charger', 0]]), x: ['flicker'] }] }
   };
+  /* ---------------- the company's checks (admin console, 0.34.0) ----------------
+     MODS above are the built-in checks. An admin can hide, reword, rescore, reorder and change who sees
+     each one, and add new checks; the document comes from the company (or the platform default) and is
+     applied on top of the built-in copy kept in BASE. Built-in checks can be hidden but never deleted,
+     because the Home Score, heat load and bundle read some of them by key. */
+  const BASE = JSON.parse(JSON.stringify(MODS));
+  const CKEY = 'whcoach_hh_catalog';
+  let CAT = null, CATSRC = '';
+  const clean = (x, max) => typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : null;
+  const pts = x => typeof x === 'number' && isFinite(x) ? Math.max(0, Math.min(100, x)) : null;
+  function roleOf(f) { return f.m === 'tech' ? 'tech' : f.m === 'sales' ? 'sales' : 'both' }
+  function setRole(f, r) { if (r === 'tech' || r === 'sales') f.m = r; else delete f.m }
+  function okRules(r) { return Array.isArray(r) ? r.filter(q => Array.isArray(q) && ['>', '>=', '<', '<='].includes(q[0]) && isFinite(+q[1]) && pts(+q[2]) != null).slice(0, 6).map(q => [q[0], +q[1], pts(+q[2]), String(q[3] || '').slice(0, 200)]) : null }
+  function customField(x) {
+    if (!x || !/^c_[a-z0-9]{2,20}$/.test(x.k || '') || !clean(x.l, 120) || !['num', 'seg', 'sel', 'flags', 'pf'].includes(x.t)) return null;
+    const f = { k: x.k, l: clean(x.l, 120), t: x.t === 'pf' ? 'seg' : x.t, custom: true, kind: x.t };
+    if (clean(x.u, 30)) f.u = clean(x.u, 30);
+    setRole(f, x.roles);
+    const opts = (Array.isArray(x.o) ? x.o : []).filter(o => o && /^[a-z0-9_]{1,30}$/.test(o.v || '') && clean(o.l, 80)).slice(0, 20).map(o => O(o.v, clean(o.l, 80), pts(o.d) || 0, clean(o.t, 200) || ''));
+    if (x.t === 'pf') { const fail = opts.find(o => o.v === 'fail') || O('fail', 'Fail', 10, ''); f.o = [O('pass', 'Pass'), O('fail', 'Fail', fail.d, fail.t || f.l + ': failed')] }
+    else if (x.t === 'num') { const r = okRules(x.rules); if (r && r.length) f.rules = r }
+    else { if (!opts.length) return null; f.o = opts }
+    return f;
+  }
+  function applyCatalog(doc, src) {
+    CAT = doc && typeof doc === 'object' && doc.sections && typeof doc.sections === 'object' ? doc : null; CATSRC = CAT ? (src || 'local') : '';
+    Object.keys(BASE).forEach(m => {
+      const b = JSON.parse(JSON.stringify(BASE[m])), c = (CAT && CAT.sections[m]) || {}, fo = c.fields || {};
+      ['name', 'goal', 'coach'].forEach(k => { const v = clean(c[k], k === 'name' ? 60 : 400); if (v) b[k] = v });
+      if (pts(c.w) != null) b.w = pts(c.w);
+      let fields = b.fields.map(f => {
+        const o = fo[f.k] || {}; if (o.hide === true) return null;
+        if (clean(o.l, 120)) f.l = clean(o.l, 120); if (clean(o.u, 30)) f.u = clean(o.u, 30); if (o.roles) setRole(f, o.roles);
+        if (o.o && f.o) f.o.forEach(op => { const x = o.o[op.v]; if (!x) return; if (clean(x.l, 80)) op.l = clean(x.l, 80); if (pts(x.d) != null) op.d = pts(x.d); if (typeof x.t === 'string') op.t = x.t.slice(0, 200) });
+        const r = okRules(o.rules); if (r && f.rules) f.rules = r;
+        return f;
+      }).filter(Boolean);
+      (Array.isArray(c.custom) ? c.custom : []).forEach(x => { const f = customField(x); if (f && !fields.some(y => y.k === f.k)) fields.push(f) });
+      if (Array.isArray(c.order)) { const at = k => { const i = c.order.indexOf(k); return i < 0 ? 1e3 : i }; fields = fields.map((f, i) => [f, i]).sort((a, z) => (at(a[0].k) - at(z[0].k)) || (a[1] - z[1])).map(x => x[0]) }
+      Object.assign(MODS[m], { name: b.name, goal: b.goal, coach: b.coach, w: b.w, fields });
+    });
+  }
+  /* What the database returns (hh_catalog()): the company's own checks, else the platform default. */
+  function useCatalog(r) {
+    const doc = r && (r.company || r.platform) || null, src = r && r.company ? 'company' : r && r.platform ? 'platform' : 'builtin';
+    applyCatalog(doc, src); CATSRC = src; store.set(CKEY, { doc, src }); try { rerender() } catch (e) { }
+  }
+  /* Calculations that read built-in checks by key: hiding one of these switches that calculation off. */
+  const CALC = {
+    hvac: { keys: ['sysType', 'age', 'refrig', 'tons', 'rla', 'amps', 'spS', 'spR', 'capR', 'capM'], notes: ['Compressor amps against the nameplate RLA', 'Total static pressure (supply + return)', 'Capacitor reading against its rating', 'System size and age feed the bundle and the heat load'] },
+    air: { keys: [], notes: [] },
+    wh: { keys: ['type', 'age'], notes: ['Water heater age against its expected life (tank or tankless)', 'Very hard water with no working softener'] },
+    water: { keys: ['hard', 'soft'], notes: ['Hardness: moderately hard, hard and very hard'] },
+    ins: { keys: ['type', 'd1', 'd2', 'd3'], notes: ['Attic R-value from type and depth, against the R-38 target'] },
+    load: { keys: ['ht', 'win', 'glass', 'west', 'tight', 'ducts', 'occ', 'wallR', 'atticR'], notes: ['The heat load sizes each system from these'] },
+    elec: { keys: [], notes: [] }
+  };
+
   const SPECIAL = {
     score: { name: 'Home Score review', goal: 'Walk the homeowner through every score, worst first, with the reading or photo behind it.', coach: 'Ask: "Which of these worries you most?" Then stop talking.' },
     bundle: { name: 'Home Health bundle', goal: 'Build the bundle that fixes what you found, and show the monthly payment.', coach: 'Only include items backed by a finding. Show the monthly option next to the total.' }
@@ -91,6 +149,7 @@
   function norm(x) { const d = defaults(); x = x && typeof x === 'object' ? x : {}; return Object.assign({}, d, x, { sys: Object.assign({}, d.sys, x.sys || {}), stage: Object.assign({}, d.stage, x.stage || {}), design: Object.assign({}, DEF_DESIGN, x.design || {}), bonuses: Array.isArray(x.bonuses) ? x.bonuses : d.bonuses }) }
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } } };
   let PR = norm(store.get(PKEY, null));
+  { const c = store.get(CKEY, null); if (c && c.doc) { applyCatalog(c.doc, c.src); CATSRC = c.src || 'local' } }
   const pricing = () => PR;
   let sendT = null;
   function savePricing(send) {
@@ -99,6 +158,8 @@
   }
   function receivePricing(p) { if (!p || typeof p !== 'object' || (PR.at && p.at && p.at <= PR.at && PR.custom)) return; PR = norm(p); store.set(PKEY, PR); rerender() }
   if (window.Relay && Relay.on) try { Relay.on('hh/pricing', m => receivePricing(m)) } catch (e) { }
+  // demo mode: the console's admin edits reach the phones on the pod code (signed in, the database is the source)
+  if (window.Relay && Relay.on) try { Relay.on('hh/catalog', m => { if (CATSRC === 'company' || CATSRC === 'platform' || CATSRC === 'builtin') return; if (m && typeof m === 'object') { applyCatalog(m.doc || null, 'local'); store.set(CKEY, { doc: m.doc || null, src: 'local' }); rerender() } }) } catch (e) { }
 
   /* ---------------- visit state ---------------- */
   const hasF = () => typeof F !== 'undefined' && F && F.data;
@@ -112,18 +173,18 @@
   const isOn = m => procSteps().some(s => s.special === 'hh' && s.hh === m && s.on !== false);
   const stepOf = m => procSteps().find(s => s.special === 'hh' && s.hh === m);
   const techMode = () => typeof trackOf === 'function' && typeof P !== 'undefined' ? trackOf(P) === 'tech' : true;
-  function fieldsOf(m, s) { s = s || stepOf(m); const off = (s && s.off) || []; return (MODS[m] ? MODS[m].fields : []).filter(f => !off.includes(f.k) && (!f.m || techMode())) }
+  function fieldsOf(m, s) { s = s || stepOf(m); const off = (s && s.off) || []; return (MODS[m] ? MODS[m].fields : []).filter(f => !off.includes(f.k) && (!f.m || (f.m === 'sales' ? !techMode() : techMode()))) }
 
   /* ---------------- scoring ---------------- */
   const cmp = (v, op, x) => op === '>' ? v > x : op === '>=' ? v >= x : op === '<' ? v < x : op === '<=' ? v <= x : v === x;
-  function insR() { const d = md('ins'); const o = MODS.ins.fields[0].o.find(o => o.v === d.type); if (!o) return null; if (o.rpi === 0) return 0; const ds = [d.d1, d.d2, d.d3].map(n).filter(x => x != null); return ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length * o.rpi : null }
+  function insR() { const d = md('ins'); const tf = MODS.ins.fields.find(f => f.k === 'type'); const o = tf && tf.o.find(o => o.v === d.type); if (!o) return null; if (o.rpi === 0) return 0; const ds = [d.d1, d.d2, d.d3].map(n).filter(x => x != null); return ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length * o.rpi : null }
   function scoreMod(m, u) {
     if (!isOn(m)) return null; const d = md(m, u); if (!Object.keys(d).length) return null;
     const r = { s: 100, f: [], cap: null }, ded = (x, t) => { r.s -= x; r.f.push({ d: x, t }) };
     fieldsOf(m).forEach(f => { const v = d[f.k]; if (!filled(v)) return;
       if (f.t === 'num' && f.rules) { const h = f.rules.find(q => cmp(+v, q[0], q[1])); if (h) ded(h[2], h[3].replace('{v}', v)) }
       if (f.t === 'seg' || f.t === 'sel') { const o = f.o.find(o => o.v === v); if (o) { if (o.cap != null) { r.cap = o.cap; r.f.push({ d: 99, t: o.t }) } else if (o.d) ded(o.d, o.t || f.l + ': ' + o.l) } }
-      if (f.t === 'flags' && Array.isArray(v)) f.o.forEach(o => { if (v.includes(o.v) && o.d) ded(o.d, o.l) }) });
+      if (f.t === 'flags' && Array.isArray(v)) f.o.forEach(o => { if (v.includes(o.v) && o.d) ded(o.d, o.t || o.l) }) });
     if (m === 'hvac') { const rla = n(d.rla), a = n(d.amps); if (rla && a != null) { const p = a / rla * 100; if (p >= 110) ded(25, `Compressor at ${p.toFixed(0)}% of RLA: overloaded`); else if (p > 100) ded(12, `Compressor at ${p.toFixed(0)}% of RLA`) }
       const ss = n(d.spS), sr = n(d.spR); if (ss != null && sr != null) { const t = Math.abs(ss) + Math.abs(sr); if (t > 0.8) ded(20, `Total static ${t.toFixed(2)} in.: serious airflow restriction`); else if (t > 0.5) ded(10, `Total static ${t.toFixed(2)} in., above the 0.5 rating`) }
       const cr = n(d.capR), cm = n(d.capM); if (cr && cm != null) { const dv = Math.abs(cm - cr) / cr * 100; if (dv > 20) ded(18, `Compressor capacitor ${dv.toFixed(0)}% off rating: failed`); else if (dv > 6) ded(10, `Compressor capacitor ${dv.toFixed(0)}% off rating: weakening`) } }
@@ -314,8 +375,8 @@
     const m = s.hh;
     if (!MODS[m]) return `<div class="card" style="display:grid;gap:8px"><h3>${E((SPECIAL[m] || {}).name || 'Home Health')}</h3><div class="tip">${m === 'score' ? 'Builds the Home Score from every Home Health section switched on in this process, worst first.' : 'Builds the bundle from the findings: one system replacement per HVAC system, sized by the heat load, plus insulation, water heater and water treatment when the findings back them. Prices come from Settings > Home Health pricing.'}</div></div>`;
     const off = s.off || [];
-    return `<div class="card" style="display:grid;gap:6px"><div class="edhead"><div><h3>Home Health items</h3><div class="tip">Switch off any item you do not want in this process. "Technician" items show only on the technician track. ${PER.has(m) ? 'Recorded separately for each HVAC system in the home.' : ''}</div></div></div>
-      ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m ? '<span class="pill warn">Technician</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: f.o.length + ' tap-to-flag findings' }[f.t]}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
+    return `<div class="card" style="display:grid;gap:6px"><div class="edhead"><div><h3>Home Health items</h3><div class="tip">Switch off any item you do not want in this process. "Technician" items show only on the technician track, "Comfort consultant" items only on the sales track. To add or reword checks, use the Admin tab. ${PER.has(m) ? 'Recorded separately for each HVAC system in the home.' : ''}</div></div></div>
+      ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: f.o.length + ' tap-to-flag findings' }[f.t]}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
   }
   function libraryHTML(steps) {
     const have = new Set((steps || []).filter(x => x.special === 'hh').map(x => x.hh)), miss = ALL.filter(m => !have.has(m));
@@ -370,7 +431,7 @@
     else return;
     save(); rerender();
   });
-  function renderSettingsSafe() { if (typeof renderSettings === 'function' && typeof V !== 'undefined' && V.view === 'settings') renderSettings() }
+  function renderSettingsSafe() { if (typeof renderSettings === 'function' && typeof V !== 'undefined' && (V.view === 'settings' || V.view === 'admin')) renderSettings() }
   function onInput(e, commit) {
     const t = e.target, D = t.dataset;
     if (D.hhf) { const f = (MODS[D.hhf].fields || []).find(x => x.k === D.k); const d = bag(D.hhf); const v = f && f.t === 'num' ? n(t.value) : t.value; if (v == null || v === '') delete d[D.k]; else d[D.k] = v; save(); if (commit) rerender(); return true }
@@ -383,6 +444,7 @@
   document.addEventListener('input', e => { if (e.target.tagName !== 'SELECT') onInput(e, false) });
   document.addEventListener('change', e => { onInput(e, true) });
 
-  window.HH = { fieldsOf, bag, ukey, home: () => st().home, MODS, SPECIAL, ALL, ORDER, step, stepHTML, done, demoFill, TX, builderHTML, libraryHTML, adminHTML, pricing, receivePricing, scores, overall, catName, bundle, units, delAsk: false, sent: 0,
+  window.HH = { applyCatalog, useCatalog, catalog: () => CAT, catalogSource: () => CATSRC, base: () => JSON.parse(JSON.stringify(BASE)), CALC, roleOf, customField, CKEY, rerender,
+    fieldsOf, bag, ukey, home: () => st().home, MODS, SPECIAL, ALL, ORDER, step, stepHTML, done, demoFill, TX, builderHTML, libraryHTML, adminHTML, pricing, receivePricing, scores, overall, catName, bundle, units, delAsk: false, sent: 0,
     summary() { if (!hasF() || !F.data.__hh) return null; const sc = scores(), ov = overall(sc); return { score: ov, systems: units().length, cats: Object.keys(sc).map(k => ({ n: catName(k), s: sc[k].s, top: sc[k].f[0] ? sc[k].f[0].t : '' })) } } };
 })();

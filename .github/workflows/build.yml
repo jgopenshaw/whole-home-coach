@@ -71,6 +71,8 @@ jobs:
           grep -q "ALL DISCOVERY TESTS PASSED" discovery.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/question_learning_test.sql | tee qlearn.out
           grep -q "ALL QUESTION LEARNING TESTS PASSED" qlearn.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/admin_console_test.sql | tee admin.out
+          grep -q "ALL ADMIN CONSOLE TESTS PASSED" admin.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
@@ -90,7 +92,7 @@ jobs:
       - name: Post-call summary function tests and type check
         working-directory: backend/supabase/functions/followup
         run: |
-          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts buyer_test.ts
+          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts buyer_test.ts platform_test.ts
           deno check index.ts
       - name: Coach draft function tests and type check
         working-directory: backend/supabase/functions/copilot
