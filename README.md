@@ -34,8 +34,24 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
 | `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
 | `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
-| `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
+| `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
+
+## Question Engine core (new in 0.26.0)
+
+- **One next question at a time, from the homeowner's own words.** `js/questions.js` (shared, identical in both apps) is the rules engine behind the coming live question card. It tags each homeowner answer: a surface answer ("it's fine"), a vivid word, a number, a person, a past breakdown, a workaround, a plan to wait, a self-link, a skeptic, a worry, a buying signal, an objection. It keeps their exact words as quotes, tracks the ladder (facts, effect, future) on each topic, and picks the next question. Pushback comes first, then the door they just opened, then an open ladder on a pain they named, then the must-asks (system, comfort, dust, bills, household), then outcome and a recap in their words.
+- **Built for the buyer type, all visit long.** The Know your buyer read (`f_bstyle`) changes which wording wins, the word limit, whether permission comes first, and how far ladders climb. For example:
+  - Driver: short and results-first.
+  - Analytical: numbers and history.
+  - Relater: gentle, permission first, each person.
+  - Ready buyer: fewer must-asks.
+  - Disengaged buyer: no future-cost push unless they raise a worry.
+
+  It follows the read when it changes mid-visit. The rules never change.
+- **The six rules on every question:** open, one at a time, neutral, three deep, their words, permission. Also: 20 words at most, no telling, no budget outside a sales visit's qualify step, nothing sensitive.
+- **The rep's habits are flagged with a one-line fix:** stacked, trailing "or", closed, leading ("are you happy with"), move-on ("got it" after an open door), telling, skipped rung.
+- **The same rules on the server:** copied into `rules.gen.ts` by `scripts/gen-server-rules.mjs`, for later live AI checks and discovery scores.
+- **Nothing on screen yet.** The live card, practice mode, the AI layer and the console come in the next upgrades. Tests: `node tests/questions-unit.mjs` (in CI) replays real role-play lines. See docs/QUESTION_ENGINE.md.
 
 ## Know your buyer (new in 0.25.0)
 
@@ -330,7 +346,7 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
-- Shared files are identical in both apps: `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`. Change one, copy to the other.
+- Shared files are identical in both apps: `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
 - Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.

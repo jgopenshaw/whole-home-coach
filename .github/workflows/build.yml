@@ -70,6 +70,8 @@ jobs:
           deno check index.ts
       - name: Server scoring rules are generated from the apps (fails if out of date)
         run: node scripts/gen-server-rules.mjs --check
+      - name: Question Engine tests (role plays, the six rules, buyer types)
+        run: node tests/questions-unit.mjs
       - name: Re-scoring function tests and type check
         working-directory: backend/supabase/functions/rescore
         run: |
