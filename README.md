@@ -37,6 +37,18 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Their words through the job (new in 0.30.0)
+
+What the homeowner said stays with the job after the visit, in their words, never reworded into ours.
+
+- **Saved with the visit:** their #1 priority, up to five pains in their own words (and who each affects), the upfront agreement (right company, right solution, fair price) and the buyer type, in `interactions.field_data.qe`.
+- **Job notes:** an "In their words" block on every track.
+- **Inspection tips (Home Health):** "You said “like an oven by five.” Can I show you something past the filter?" in place of generic lines.
+- **Summary and follow-up email:** the AI gets their words; the email opens with their #1 priority as they said it, and when they agreed up front it shows with facts how the option meets the right company, the right solution and a fair price. Never pressure.
+- **Rehash and follow-up calls:** the phone asks `earlier_words(job)` (latest earlier visit on the job, same company only, nothing else from it) and the Question coach opens with "When we met, you said “…”. Is that still going on?", then the other pains, then what changed, then which of the three held them back. The card shows what they said at the visit.
+- **Defaults by track:** call center discovery qualifies a new lead, or becomes a follow-up when there are earlier words; inbound (CSR) calls have no Question coach unless a leader turns it on.
+- **Tests:** `backend/tests/earlier_words_test.sql` (same company reads only the words; other companies, strangers: nothing; never in the learning store), followup `summary_test.ts`/`email_test.ts`, `tests/browser/their-words-e2e.mjs`.
+
 ## The AI words the next question (new in 0.29.0)
 
 - **When it runs:** signed in, with recording consent and the company allowing outside AI. After each homeowner answer the card asks Claude Haiku (function `questions`, `action=next`, `QUESTIONS_MODEL`) for a better-worded question.

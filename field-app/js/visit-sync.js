@@ -50,7 +50,8 @@ const VS = (() => {
   function jobNoPII() { const j = F.job || {}; return { id: j.id, track: j.track || 'tech', time: j.time, booked: j.booked, heat: j.heat, city: j.city || undefined, state: j.state || undefined } }
   function fieldData() {
     return { job: jobNoPII(), data: noPhotos(F.data), chosen: F.chosen, fired: F.fired, aiCaught: F.aiCaught, guided: F.guided, heard: F.heard,
-      listen: F.listen, process: { id: P.id || null, name: P.name, version: P.version, publishedAt: P.publishedAt || null } };
+      listen: F.listen, process: { id: P.id || null, name: P.name, version: P.version, publishedAt: P.publishedAt || null },
+      qe: window.QEUI ? QEUI.record() : undefined };   // their #1 priority and pains in their own words, and the upfront agreement
   }
   function interactionRow(extra) {
     const tr = trackOf(P);

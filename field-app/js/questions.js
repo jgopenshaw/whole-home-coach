@@ -678,6 +678,23 @@ function qeCommitNext(s){
   for(const [id,text,part] of parts){const r=qeMk(s,id,text,lead+part,'commit');if(r)return r}
   return null;
 }
+/** A rehash or follow-up call: what they said at the earlier visit (priority, pains in their words, the agreement). */
+function qeSetEarlier(s,earlier){
+  const e=earlier&&typeof earlier==='object'?earlier:null;
+  s.earlier=e?{priority:e.priority?String(e.priority).slice(0,200):null,contract:['agreed','open','asked'].includes(e.contract)?e.contract:null,
+    pains:(Array.isArray(e.pains)?e.pains:[]).filter(p=>p&&p.quote).slice(0,5).map(p=>({topic:String(p.topic||'general'),quote:String(p.quote).slice(0,200),person:p.person?String(p.person).slice(0,40):null})),at:e.at||null}:null;
+  return s;
+}
+/** Follow-up and rehash calls: open with their own words from the visit, then what changed, then what held them back. */
+function qeFollowupNext(s){
+  const e=s.earlier;if(!e)return null;
+  const top=e.priority||(e.pains[0]&&e.pains[0].quote);
+  if(top){const r=qeMk(s,'followup.priority',`When we met, you said "${top}". Is that still going on?`,'Open with their own words from the visit','followup');if(r)return r}
+  for(const p of e.pains.filter(p=>p.quote!==top).slice(0,2)){const r=qeMk(s,'followup.pain.'+p.topic,`Last time you mentioned "${p.quote}". How has that been since?`,'Another pain they named at the visit','followup');if(r)return r}
+  { const r=qeMk(s,'followup.changed','What\'s changed with the system since we last talked?','What changed since the visit','followup');if(r)return r }
+  if(e.contract==='agreed'){const r=qeMk(s,'followup.contract','Of the right company, the right solution and a fair price, which one held you back?','They agreed to the three up front: find the one that stopped them','followup');if(r)return r}
+  return null;
+}
 const QE_WHY={vivid_word:'They used a vivid word',number:'They gave a number',person:'They named someone',past_event:'They told you what happened',
   workaround:'They told you a workaround',self_link:'They just connected it themselves',future_worry:'They named a worry',surface:'"Fine" is a surface answer: dig'};
 /** The next best question for this moment and this buyer. Returns {question, alternates[], rung, topic, stage, why, buyer, how, source} or null. */
@@ -707,6 +724,7 @@ function qeNext(s){
   }
   if(s.stage==='present'){const r=qePresentNext(s);if(r)return r}
   if(s.stage==='commit'&&s.track==='sales'){const r=qeCommitNext(s);if(r)return r}
+  if(s.stage==='followup'){const r=qeFollowupNext(s);if(r)return r}
   // stages that are not discovery use their own pool
   if(['frame','inspect','reframe','present','commit','turnover','followup','qualify'].includes(s.stage)){
     if(s.stage==='qualify'&&s.track==='tech')return null;
@@ -872,4 +890,4 @@ function qePracticeScore(s){
 }
 /* @server-rules:end questions */
 
-if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore, brief: qeBrief };
+if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore, brief: qeBrief, setEarlier: qeSetEarlier, bestQuote: qeBestQuote };

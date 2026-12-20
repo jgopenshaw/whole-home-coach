@@ -133,3 +133,14 @@ Deno.test("every AI gets the facts (or 'no claims') and the don't-say list; ethi
   assertEquals(factsText("x".repeat(9000)).length, 8000);
   assertStringIncludes(systemPrompt(null), "never diagnose the equipment");
 });
+
+// Upgrade 30: lead with their #1 priority in their words; tie back to the upfront agreement without pressure
+Deno.test("email: their #1 priority and the upfront agreement", () => {
+  const words = { priority: "My mom being okay in the heat", contract: "agreed" as const, pains: [] };
+  const p = buildEmailPrompt({ ...visit, words });
+  if (!p.includes(`Open the playback with their #1 priority in their own words: "My mom being okay in the heat"`)) throw new Error("priority lead");
+  if (!p.includes("right company, the right solution and a fair price") || !p.includes("Never pressure")) throw new Error("agreement tie-back");
+  const q = buildEmailPrompt({ ...visit, words: { ...words, contract: "open" as const } });
+  if (q.includes("Show, with facts")) throw new Error("no tie-back unless they agreed");
+  if (buildEmailPrompt(visit).includes("Open the playback")) throw new Error("nothing without words");
+});

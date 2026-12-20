@@ -28,7 +28,7 @@
 // A company with tenants.outside_ai = false never has its data sent to Claude: status 'blocked'.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { firstName, summarize, SUMMARY_MODEL, type Line, type VisitInput } from "./summary.ts";
+import { firstName, summarize, SUMMARY_MODEL, wordsOf, type Line, type VisitInput } from "./summary.ts";
 import { analyze, ANALYSIS_MODEL, SALES_SCORECARD, stepsOf, tierOf } from "./analyze.ts";
 import { composeEmail, EMAIL_MODEL, type ReviewPart, type SummaryPart } from "./email.ts";
 import { DEFAULT_PRINCIPLES } from "../_shared/principles.ts";
@@ -135,7 +135,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
     company: ten.data?.name || "the company", employee: mem.data?.full_name || "the technician", track: i.track,
     visitType: (i.field_data?.job?.booked as string) || null,
     outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
-    checklist: chk.data || [], options: opts.data || [], priorities: pr.filter((p) => p.source === prSrc), transcript: lines,
+    checklist: chk.data || [], options: opts.data || [], priorities: pr.filter((p) => p.source === prSrc), transcript: lines, words: wordsOf(i.field_data),
     transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
     principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
   };
@@ -221,7 +221,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
       company: ten.data?.name || "the company", employee: mem.data?.full_name || "the technician", track: i.track,
       visitType: ((i.field_data as { job?: { booked?: string } } | null)?.job?.booked) || null,
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
-      checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines,
+      checklist: chk.data || [], options: opts.data || [], priorities: pri.data || [], transcript: lines, words: wordsOf(i.field_data),
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src, steps,
       principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
     }, AI_KEY);
@@ -288,7 +288,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
 // 'communication' insight (email_subject, email_body, email_notes); the text message the summary wrote stays.
 // If this fails, the summary's own shorter email stays as the draft.
 export async function writeEmail(iid: string): Promise<{ ok: boolean; status: string; error?: string }> {
-  const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at").eq("id", iid).maybeSingle();
+  const { data: i } = await admin.from("interactions").select("id, tenant_id, member_id, customer_id, track, outcome, sold_amount, started_at, field_data").eq("id", iid).maybeSingle();
   if (!i) return { ok: false, status: "missing" };
   const [ten, mem, cust, chk, opts, pri, tx, ins] = await Promise.all([
     admin.from("tenants").select("name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases").eq("id", i.tenant_id).maybeSingle(),
@@ -319,7 +319,7 @@ export async function writeEmail(iid: string): Promise<{ ok: boolean; status: st
     const r = await composeEmail({
       company: ten.data?.name || "the company", employee: mem.data?.full_name || "the technician", track: i.track, visitType: null,
       outcome: i.outcome, soldAmount: i.sold_amount, customerFirst: firstName(cust.data?.name), startedAt: i.started_at,
-      checklist: chk.data || [], options: opts.data || [], priorities: prio.map((p) => ({ topic: p.topic, rank: p.rank })), transcript: lines,
+      checklist: chk.data || [], options: opts.data || [], priorities: prio.map((p) => ({ topic: p.topic, rank: p.rank })), transcript: lines, words: wordsOf(i.field_data),
       transcriptSource: src === "server_final" ? "full recording" : src === "device_live" ? "phone's live text, may have gaps" : src,
       summary: (rows.filter((r) => r.kind === "summary").pop()?.payload || null) as SummaryPart | null, review, principles: ten.data?.ai_principles, facts: ten.data?.ai_company_facts, avoid: ten.data?.ai_avoid_phrases,
     }, AI_KEY);

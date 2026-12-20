@@ -110,6 +110,9 @@ export function buildEmailPrompt(v: EmailInput): string {
   if (r.priorities.length) out.push("", "Customer priorities, most important first (from what they repeated and stressed):", fmtList(r.priorities, (p) => `${p.topic}${p.why ? ` (${p.why})` : ""}`));
   if (r.objections.length) out.push("", "Concerns the customer raised:", fmtList(r.objections, (o) => `${o.objection} · ${o.resolved ? "resolved" : "still open"}${o.response ? ` · answered with: ${o.response}` : ""}`));
   if (r.followup_actions.length) out.push("", "Agreed follow-up actions:", fmtList(r.followup_actions, (a) => `${a.what} · ${a.who} · ${a.when}`));
+  // their own words: lead with their #1 priority as they said it; tie the options back to the upfront agreement, without pressure
+  if (v.words?.priority) out.push("", `Open the playback with their #1 priority in their own words: "${v.words.priority}". Quote it; do not paraphrase it.`);
+  if (v.words?.contract === "agreed") out.push("They agreed up front that the right company, the right solution and a fair price would earn the work. Show, with facts from the record, how the option they chose (or the options shown) meets each of the three. Never pressure, never invent urgency.");
   const fit = buyerWriting(buyerOf(v.checklist), "email");   // know your buyer: write it the way this customer decides
   if (fit) out.push("", fit, "Keep the email inside the usual length either way.");
   return out.join("\n");
