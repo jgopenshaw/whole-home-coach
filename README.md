@@ -37,6 +37,30 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## The AI words the next question (new in 0.29.0)
+
+- **When it runs:** signed in, with recording consent and the company allowing outside AI. After each homeowner answer the card asks Claude Haiku (function `questions`, `action=next`, `QUESTIONS_MODEL`) for a better-worded question.
+- **What it sends:** the step, the buyer type, the last 8 lines, the call state (must-asks, ladder, #1 priority, upfront agreement, their words) and the rules engine's pick.
+- **Your rules come along:** your guiding principles, approved facts and don't-say list.
+- **The guard,** on the server and again on the phone:
+  - the same six rules
+  - every quote must be the homeowner's own words
+  - nothing on the don't-say list
+
+  A question that fails is never shown.
+- **On the iPad:** the rules question shows at once, and the AI's replaces it, marked **AI**, only if:
+  - it arrives within 2.5 seconds
+  - the rep hasn't asked anything yet
+  - the homeowner hasn't said more
+
+  At most one call every 6 seconds. Outside AI off, no consent, slow or failed: the rules question stays, with nothing shown. The demo is always rules only.
+- **Nothing said is stored.** Each call leaves a `model_runs` row with no text.
+- **Tests:**
+  - `backend/supabase/functions/questions/next_test.ts`: the prompt, the guard, invented quotes, the don't-say list
+  - `tests/browser/ai-question-e2e.mjs`: the swap, a leading answer kept out, slow, stale, the 6-second limit, blocked, no consent, demo
+
+  See docs/QUESTION_ENGINE.md.
+
 ## Live Next question card, and presenting with their words (new in 0.28.0)
 
 - **One next question on the visit screen** (`js/qecard.js`, shared), on every step with the Question coach on. It has:

@@ -16,7 +16,11 @@
    - Each step's Question coach switch and stage come from the process (step.qe = {on, stage});
      built-in steps have defaults (QE_STEP_STAGE) so no template change is needed.
    - The phone sends a small summary with its live snapshot; the console's live monitor shows it.
-   Rules only in this upgrade: no AI call.
+   The AI (upgrade 29): signed in, recording consent given and the company allowing outside AI, each homeowner answer
+   also asks the function "questions" (action=next) for a better-worded question. The rules question shows at once;
+   the AI's replaces it only if it arrives within 2.5 s, before the rep speaks or the homeowner says more, and passes
+   the six rules again here (the server already checked them and that every quote is the homeowner's own words).
+   At most one call every 6 seconds. Off, blocked, slow or failed: the rules question stays and nothing is shown.
    ========================================================= */
 const QE_STEP_STAGE = {
   // sales consultation
@@ -33,6 +37,35 @@ const QE_TAPS = [['surface', 'Fine / short'], ['number', 'Gave a number'], ['per
 
 const QEUI = (() => {
   const on = () => !!window.Questions;
+  let aiOff = false;   // the server said off or blocked: stop asking for this session
+  const aiOn = () => !aiOff && typeof REAL === 'function' && REAL() && !!window.Backend && Backend.status().on && !!Backend.me() && F.consent === 'yes';
+  const whoOf = sp => ['T', 'R'].includes(sp) ? 'rep' : ['H', 'H2'].includes(sp) ? 'homeowner' : 'unknown';
+  /** Ask the AI for a better-worded question; swap it in only if it is still the moment. */
+  function aiAsk(q, step) {
+    if (!aiOn() || !q.sug || q.wait) return;
+    if (q.aiAt && Date.now() - q.aiAt < 6000) return;
+    const tok = q.aiTok = (q.aiTok || 0) + 1; q.aiAt = Date.now();
+    const st = q.st, rules = q.sug, B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral, d = F.data || {};
+    const body = { action: 'next', stage: q.stage, step: step && step.title || null, track: st.track, buyer: st.buyer, consent: true, interaction_id: F.iid || null,
+      buyer_data: { f_bstyle: d.f_bstyle, f_bbackup: d.f_bbackup, f_border: d.f_border, f_bdetail: d.f_bdetail },
+      lines: F.tx.filter(l => l && !l.cue && l.text && !(l.relevance && l.relevance !== 'conversation')).slice(-8).map(l => ({ who: whoOf(l.sp), text: String(l.text).slice(0, 400) })),
+      state: { must: B.must, asked: B.must.filter(k => st.topics[k] && st.topics[k].asked), topics: Object.fromEntries(Object.entries(st.topics).map(([k, t]) => [k, { rung: t.rung, pain: t.pain }])),
+        priority: st.priority && st.priority.text || null, contract: st.contract, quotes: st.quotes.slice(-8).map(x => x.text) },
+      rules: { question: rules.question, rung: rules.rung, topic: rules.topic, why: rules.why } };
+    let call; try { call = Backend.db().functions.invoke('questions', { body }) } catch (e) { return }
+    Promise.race([call, new Promise(r => setTimeout(() => r({ timeout: true }), 2500))]).then(r => {
+      const x = r && r.data; if (!x) return;
+      if (x.status === 'off' || x.status === 'blocked') { aiOff = true; return }
+      if (x.status !== 'answered' || !x.question) return;
+      if (tok !== q.aiTok || q.wait || q.sug !== rules) return;            // too late: the rep asked, or the homeowner said more
+      if (!Questions.checkQuestion(x.question, st).ok) return;              // the same six rules, checked again on the phone
+      const alts = (x.alternates || []).filter(a => a && a.text && Questions.checkQuestion(a.text, st).ok).slice(0, 2);
+      q.sug = Object.assign({}, rules, { question: x.question, rung: x.rung && x.rung !== 'none' ? x.rung : rules.rung, topic: x.topic || rules.topic, why: x.why || rules.why,
+        alternates: alts.length ? alts : rules.alternates, source: 'ai', id: 'ai.' + tok });
+      st.lastSuggestion = { id: q.sug.id, text: q.sug.question };
+      if (typeof refresh === 'function') refresh();
+    }).catch(() => { });
+  }
   /** This step's Question coach: the process setting, else the built-in default for its key. */
   function conf(s) {
     if (!s) return { on: false, stage: null };
@@ -54,7 +87,7 @@ const QEUI = (() => {
     const buyer = Questions.buyerKey(F.data && F.data.f_bstyle);
     if (buyer !== q.buyer) { Questions.setBuyer(st, buyer); q.buyer = buyer; due = due || !q.wait }
     if (c.on && c.stage !== q.stage) { st.stage = c.stage; q.stage = c.stage; due = true; q.wait = false; q.flag = null }   // a new step: last step's habit chip goes
-    const lines = F.tx.slice(q.n); q.n = F.tx.length;
+    const lines = F.tx.slice(q.n); q.n = F.tx.length; let heard = false;
     for (const l of lines) {
       if (!l || l.cue || !l.text) continue;
       const sp = spOf(l.sp), before = st.log.length;
@@ -64,9 +97,9 @@ const QEUI = (() => {
         const f = (st.lastRep.flags || []).find(x => x.type !== 'long_for_buyer');
         if (f) { q.flag = { type: f.type, fix: f.fix, at: Date.now() }; setTimeout(() => { if (typeof refresh === 'function') refresh() }, 8100) }
         if (/\?/.test(l.text)) { q.wait = true; q.pauseAt = Date.now(); setTimeout(() => { if (typeof refresh === 'function') refresh() }, 3100) }
-      } else if (st.log.length > before && last.who === 'homeowner') { q.wait = false; due = true }
+      } else if (st.log.length > before && last.who === 'homeowner') { q.wait = false; due = true; heard = true }
     }
-    if (due && c.on) { q.sug = Questions.next(st); q.alt = false }
+    if (due && c.on) { q.sug = Questions.next(st); q.alt = false; if (heard && q.sug) aiAsk(q, step) }
     return q;
   }
   function asked(text) {
@@ -103,7 +136,7 @@ const QEUI = (() => {
     const quotes = st.quotes.slice(-3).reverse();
     const flag = q.flag && Date.now() - q.flag.at < 8000 ? q.flag : null;
     const pausing = q.wait && q.pauseAt && Date.now() - q.pauseAt < 3000;
-    const head = `<div class="qe-h"><span class="eyebrow">Next question${s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span><span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span><button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
+    const head = `<div class="qe-h"><span class="eyebrow">Next question${s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span>${s && s.source === 'ai' && !q.wait ? '<span class="pill ai" id="qeAi">AI</span>' : ''}<span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span><button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
     let body;
     if (q.wait) body = `<div class="qe-wait" id="qeWait">${pausing ? 'Pause. Count to three.' : 'Let them answer.'}</div><div><button class="btn small" data-act="qeskip">Next question anyway</button></div>`;
     else if (!s) body = `<div class="tip">Nothing to ask right now. Keep listening.</div>`;
@@ -125,7 +158,7 @@ const QEUI = (() => {
   function snap() {
     if (!on() || !F.qe || !F.qe.st) return null;
     const q = F.qe, st = q.st, B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
-    return { q: q.sug && !q.wait ? q.sug.question : null, rung: q.sug && q.sug.rung || null, why: q.sug && q.sug.why || null, wait: !!q.wait, buyer: st.buyer, quiet: !!q.quiet,
+    return { q: q.sug && !q.wait ? q.sug.question : null, ai: !!(q.sug && q.sug.source === 'ai'), rung: q.sug && q.sug.rung || null, why: q.sug && q.sug.why || null, wait: !!q.wait, buyer: st.buyer, quiet: !!q.quiet,
       must: B.must.map(k => ({ k, asked: !!(st.topics[k] && st.topics[k].asked), rung: st.topics[k] && st.topics[k].rung || null })),
       flag: q.flag && Date.now() - q.flag.at < 60000 ? q.flag.type : null,
       flags: st.log.filter(l => l.who === 'rep').reduce((t, l) => { for (const f of l.flags) t[f] = (t[f] || 0) + 1; return t }, {}),

@@ -26,6 +26,7 @@ const q = async p => (await p.textContent('#qeQ').catch(() => '')).trim();
   await p.goto(FIELD); await p.evaluate(() => localStorage.setItem('whcoach_role', '"sales"')); await p.reload(); await p.waitForTimeout(800);
   await p.click('[data-act=openjob] >> nth=0'); await p.waitForTimeout(300);
   await p.evaluate(() => { F.consent = 'yes' }); await p.click('[data-act=start]'); await p.waitForTimeout(400);
+  await p.evaluate(() => { window.playStep = () => { }; F.tx = []; F.qe = null; renderField() });   // the test drives the conversation, not the demo script
   // the opening step: coach on, opening questions
   check('warm-up step: the card shows an opening question', /Next question/.test(await p.textContent('#qeCard')) && (await q(p)).length > 10, await p.textContent('#qeCard').catch(() => ''));
   // the upfront agreement, once they have said why they called

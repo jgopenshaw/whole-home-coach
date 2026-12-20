@@ -74,6 +74,7 @@ Planning numbers from list prices, not quotes. Usage at your volume can be lower
 | Transcript clean-up (TV, radio, side talk) | Claude Haiku 5.5 | `AI_CLEANUP_MODEL` |
 | Post-call review (priorities, objections, scorecard...) | Claude Haiku 5.5 | `ANALYSIS_MODEL` |
 | The practice homeowner (practice questions) | Claude Haiku 5.5 | `QUESTIONS_MODEL_PRACTICE` |
+| The live next question on the iPad | Claude Haiku 5.5 | `QUESTIONS_MODEL` |
 
 The refusal fallback setting is only sent to Sonnet or Opus.
 
