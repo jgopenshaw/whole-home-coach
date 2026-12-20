@@ -53,7 +53,7 @@ function stepHTML(){
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety?`<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>`:''}
-    <div class="goal"><b>Goal of this step${s.time?` · ${esc(s.time)}`:''}</b>${esc(s.goal)}</div>${window.BUYERUI?BUYERUI.cardHTML(s):''}${F.consent==='yes'&&(s.fields.some(f=>f.type!=='photo'&&f.type!=='task')||s.special==='hh')?AF('strip'):''}
+    <div class="goal"><b>Goal of this step${s.time?` · ${esc(s.time)}`:''}</b>${esc(s.goal)}</div>${window.BUYERUI?BUYERUI.cardHTML(s):''}${window.QEUI?QEUI.cardHTML(s):''}${F.consent==='yes'&&(s.fields.some(f=>f.type!=='photo'&&f.type!=='task')||s.special==='hh')?AF('strip'):''}
     ${s.coach?`<div class="coachtip"><b>Coach tip.</b> ${esc(s.coach)}</div>`:''}
     ${s.id==='s_equip'&&F.data.f_systype?`<div class="banner pass">${hidden.length?`Skipping ${hidden.map(x=>esc(x.title)).join(', ')} for this system type.`:'All conditional steps apply to this system.'}</div>`:''}
     ${special}

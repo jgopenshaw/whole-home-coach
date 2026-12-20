@@ -41,6 +41,17 @@ function templatesHTML(){
     ${B.builtin&&(B.rev||1)<(seedFor(B.track).rev||1)?`<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>`:''}
   </div>`;
 }
+/* Question coach on this step (upgrade 28): on or off, and which kind of questions it picks. Saved on the step as qe {on, stage}
+   and published with the process; built-in steps have defaults until a leader changes them. */
+function qeBuilderHTML(s,who){
+  if(!window.QEUI)return '';
+  const c=QEUI.conf(s),stages=['frame','uncover','outcome','qualify','summary','inspect','reframe','present','commit','turnover','followup'];
+  return `<div class="card" id="qeBuild" style="display:grid;gap:10px"><div class="edhead"><div><h3>Question coach <span class="pill ai">Shown in app</span></h3>
+    <div class="tip">One next question at a time on this step, built from what the homeowner just said and shaped to the buyer type. The ${esc(who)} can hide it with one tap.</div></div>
+    <button class="btn small ${c.on?'':'primary'}" data-act="qebon">${c.on?'Turn off':'Turn on'}</button></div>
+    ${c.on?`<div class="lbl"><span>Questions it picks on this step</span><div class="chips" role="radiogroup" aria-label="Question coach stage">${stages.map(k=>`<button type="button" role="radio" aria-checked="${c.stage===k}" class="${c.stage===k?'on':''}" data-act="qebstage" data-k="${k}">${esc(QE_STAGE_LABEL[k])}</button>`).join('')}</div></div>`:'<div class="tip">Off on this step.</div>'}
+  </div>`;
+}
 function renderBuilder(){
   const s=bStep(V.sel)||B.steps[0];V.sel=s.id;const sales=isConv(B.track);const who=TRACKS[B.track].person,whos=TRACKS[B.track].people;
   const list=B.steps.map((x,i)=>`<li><button data-act="sel" data-sid="${x.id}" aria-current="${x.id===s.id}">
@@ -86,6 +97,7 @@ function renderBuilder(){
       ${s.on===false?'<div class="banner fail">This step is off. The field app skips it until you turn it on and publish.</div>':''}
       ${s.special&&s.special!=='hh'?`<div class="banner ai">${s.special==='proposal'?'The app builds three options on this step from every failed check, using each item\'s "if failed, recommend" line and price.':'The app shows every failed check with its photo and reading on this step, ordered safety first.'}</div>`:''}
     </div>
+    ${qeBuilderHTML(s,who)}
     ${s.special==='hh'&&window.HH?HH.builderHTML(s):''}
     ${s.special==='proposal'?pricebookHTML(B):''}
     <div class="card" style="display:${s.special==='hh'?'none':'grid'};gap:12px">
@@ -185,6 +197,8 @@ function useTemplate(t,label){
 function tplCopy(t,name){const c=JSON.parse(JSON.stringify(t));c.id=nid('tpl');c.name=name;c.version=1;c.builtin=false;delete c.publishedAt;delete c.editedAt;delete c.via;return c}
 Object.assign(ACT,{
   /* templates */
+  qebon:()=>{const s=bStep(V.sel);if(!s)return;const c=QEUI.conf(s);s.qe={on:!c.on,stage:c.stage};bsave();renderBuilder()},
+  qebstage:a=>{const s=bStep(V.sel);if(!s)return;s.qe={on:true,stage:a.dataset.k};bsave();renderBuilder()},
   tedit:a=>{B=tplById(a.dataset.id);LIB.editing=B.id;libSave();V.sel=B.steps[0].id;V.open=null;V.topen=null;renderBuilder()},
   tuse:a=>{const t=tplById(a.dataset.id);if(!t)return;if(t.publishedAt&&t.editedAt&&t.editedAt>Date.parse(t.publishedAt))t.version++;useTemplate(t,'Switched')},
   tnew:a=>{const tr=a.dataset.tr;const t={id:nid('tpl'),track:tr,name:'New '+TRACKS[tr].person+' template',version:1,steps:[{id:nid('s'),key:'custom',title:'First step',goal:'Describe what must be accomplished here.',coach:'',fields:[],triggers:[]}]};
@@ -283,6 +297,7 @@ function remoteDetailHTML(c){
     <div style="display:grid;gap:14px;align-content:start">
       <div class="card" style="display:grid;gap:8px"><h3>Missed-step alerts</h3>${al}</div>
       ${s.proc&&(isConv(s.proc.track)||firedList(c.techId).length)?trigCard(c.techId,first):''}
+      ${qeMonCard(c)}
       <div class="card"><h3>What matters to the homeowner</h3><div class="tip" style="margin-bottom:8px">From repetition and tone of voice in the conversation.</div>${pr.length?`<div class="prio">${prioRows(pr)}</div>`:'<div class="empty">Builds as they talk.</div>'}</div>
       <div class="card"><h3>${esc(first)}'s questions and Coach</h3><div class="txbox" style="margin-top:8px;max-height:260px">${thread}</div></div>
     </div></div>
@@ -309,6 +324,12 @@ Object.assign(ACT,{
   rapprove:a=>{const r=REMOTE[a.dataset.t];const d=+a.dataset.d;rsend(a.dataset.t,{type:'msg',text:`Approved. ${Math.round(d*100)}% off option 2 only, signed today. Say: "I asked my manager and he approved ${Math.round(d*100)}% if we get you on the schedule today."`,discount:d},'Approval sent to '+(r?r.s.tech:'tech'))},
   rquick:a=>{const r=REMOTE[a.dataset.t];rsend(a.dataset.t,{type:'msg',text:a.dataset.m},'Sent to '+(r?r.s.tech:'tech'))}
 });
+/* The Question coach on a live visit: the console's own demo visit, or a phone's snapshot (upgrade 28). */
+function qeMonCard(c){
+  if(!window.QEUI)return '';
+  if(c.live){if(F.screen!=='step')return '';QEUI.sync(curStep());return QEUI.monHTML(QEUI.snap(),'Dylan')}
+  return c.s&&c.s.qe?QEUI.monHTML(c.s.qe,String(c.name||'').split(' ')[0]):'';
+}
 function renderMonitor(){
   if(V.view!=='monitor')return;
   const cs=cards();const sel=V.mon||(cs[0]&&cs[0].remote?cs[0].id:'dylan');const c=cs.find(x=>x.id===sel)||cs[0];V.monShown=c.id;
@@ -359,6 +380,7 @@ function detailHTML(c){
     <div style="display:grid;gap:14px;align-content:start">
       <div class="card" style="display:grid;gap:8px"><h3>Missed-step alerts</h3>${al}</div>
       ${c.live&&(isConv(trackOf(P))||firedList('demo').length)?trigCard('demo','Dylan'):''}
+      ${qeMonCard(c)}
       ${c.live?`<div class="card"><h3>What matters to the homeowner</h3><div class="tip" style="margin-bottom:8px">From repetition and tone of voice in the conversation.</div>${pr.length?`<div class="prio">${prioRows(pr)}</div>`:'<div class="empty">Builds as they talk.</div>'}</div>`:''}
     </div></div>
    <div class="card"><div class="rec-top"><h3>Live conversation</h3>${c.live&&F.consent==='yes'&&F.screen==='step'?'<span class="pill fail"><span class="rec"></span>&nbsp;Live</span>':''}</div>

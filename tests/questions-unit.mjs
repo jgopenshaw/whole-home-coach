@@ -227,6 +227,23 @@ for (const q of ['How has the system been treating you this past summer?', 'How 
   'If nothing changes, what does next summer look like?', 'Where in the home is it uncomfortable?', 'How do you feel about your summer power bills?', "How does everyone in the house handle the heat?"]) say(st, q);
 sc = Q.practiceScore(st);
 ok('a clean run on card D scores 85 or more', sc.total >= 85, sc);
+// ---- upgrade 28: tapped answers (no audio), the recap stage, cards that keep their hidden fact
+st = Q.newState({ track: 'sales', month: 12 }); Q.update(st, R('Where in the home is it uncomfortable?'));
+Q.update(st, { tag: { topic: 'comfort', signals: ['vivid_word'] } });
+ok('a tapped answer counts as an answer on its topic', st.lastAnswer && st.lastAnswer.topic === 'comfort' && st.topics.comfort.pain >= 1, st.lastAnswer);
+ok('nothing is quoted from a tap', st.quotes.length === 0);
+nx = Q.next(st); ok('after a tapped strong answer the engine climbs', nx && ['facts', 'effect'].includes(nx.rung), nx);
+st = Q.newState({ track: 'sales', month: 12 }); Q.update(st, { tag: { topic: 'system', signals: ['wait_plan'] } });
+nx = Q.next(st); ok('a tapped "wants to wait" -> the plan question', nx && nx.topic === 'wait', nx);
+st = run([R('Where in the home is it uncomfortable?'), H("My daughter's room is like an oven by five o'clock."), R('How do you feel about your summer power bills?'), H('July was $400 and I hate it.')]);
+st.stage = 'summary'; nx = Q.next(st);
+ok('summary stage: the recap in their words first', nx && nx.id === 'summary.recap' && /oven/.test(nx.question), nx);
+Q.update(st, R(nx.question)); Q.update(st, H('Yes, that is right.')); nx = Q.next(st);
+ok('summary stage: then what matters most', nx && /matters most/.test(nx.question), nx);
+st = Q.newState({ month: 12, stage: 'outcome' }); nx = Q.next(st); ok('outcome stage: an outcome question', nx && nx.stage === 'outcome', nx);
+// card F keeps the mom hidden until the right question; card C keeps the rattle in the noise answers
+for (const t in S.F.script) if (t !== 'household') for (const r of ['s', 'f', 'e', 'u']) ok(`card F ${t}/${r} does not mention Mom`, !/\bmom\b|mother/i.test(S.F.script[t][r]), S.F.script[t][r]);
+for (const t in S.C.script) if (t !== 'noise') for (const r of ['s', 'f', 'e', 'u']) ok(`card C ${t}/${r} does not mention the rattle`, !/rattl/i.test(S.C.script[t][r]), S.C.script[t][r]);
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

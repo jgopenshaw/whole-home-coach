@@ -1,0 +1,145 @@
+/* =========================================================
+   Whole-Home Coach: the live Next question card (shared: identical in both apps; upgrade 28)
+   ---------------------------------------------------------
+   On every process step with the Question coach on, the visit screen shows ONE next question,
+   built by the Question Engine (js/questions.js) from what the homeowner just said and shaped to
+   the buyer type from Know your buyer (f_bstyle), read again on every change.
+   - Large question, rung (Facts / Effect / Future / Tie-back) and a few-word reason; "Other wording"
+     shows the softer and deeper alternates; "Asked it" (or the rep saying it) moves on.
+   - After the rep asks: "Pause. Let them answer." until the homeowner speaks; no new question while
+     they are talking.
+   - Must-ask dots for this buyer, their own words (quotes), and at most one quiet habit chip
+     (stacked, trailing "or", closed, leading, move-on, telling, skipped rung) for 8 seconds.
+   - Quiet mode hides it all with one tap; recording and transcript keep running.
+   - No audio (consent declined or typing mode): tap the topic and what kind of answer it was,
+     and the engine still picks the next question. Nothing is quoted from a tap.
+   - Each step's Question coach switch and stage come from the process (step.qe = {on, stage});
+     built-in steps have defaults (QE_STEP_STAGE) so no template change is needed.
+   - The phone sends a small summary with its live snapshot; the console's live monitor shows it.
+   Rules only in this upgrade: no AI call.
+   ========================================================= */
+const QE_STEP_STAGE = {
+  // sales consultation
+  warmup: 'frame', buyer: 'uncover', discovery: 'uncover', audit: 'inspect', summary: 'summary', options: 'present', objections: 'present', salesclose: 'commit',
+  // technician visit
+  arrive: 'uncover', review: 'inspect', present: 'reframe', close: 'turnover',
+};
+const QE_STAGE_LABEL = { frame: 'Opening', uncover: 'Discovery: must-asks and ladders', situation: 'Home facts', outcome: 'What they want', qualify: 'Qualify (sales only)', summary: 'Recap in their words',
+  inspect: 'Show and ask', reframe: 'Repair or replace', present: 'Options check-ins', commit: 'Commitment', turnover: 'Turnover to a comfort advisor', followup: 'Follow-up call' };
+const QE_RUNG_LABEL = { facts: 'Facts', effect: 'Effect', future: 'Future', tie: 'Tie-back' };
+const QE_MUST_LABEL = { system: 'System', comfort: 'Comfort', dust: 'Dust', bills: 'Bills', household: 'Household' };
+const QE_FLAG_LABEL = { stacked: 'Stacked', trailing_or: 'Trailing "or"', closed: 'Closed', leading: 'Leading', long: 'Too long', telling: 'Telling', move_on: 'Move-on', skipped_rung: 'Skipped a rung', budget_early: 'Budget too early', sensitive: 'Too personal', not_question: 'Not a question' };
+const QE_TAPS = [['surface', 'Fine / short'], ['number', 'Gave a number'], ['person', 'Named someone'], ['vivid_word', 'Strong words'], ['future_worry', 'Worried'], ['wait_plan', 'Wants to wait'], ['buying_signal', 'Ready to look']];
+
+const QEUI = (() => {
+  const on = () => !!window.Questions;
+  /** This step's Question coach: the process setting, else the built-in default for its key. */
+  function conf(s) {
+    if (!s) return { on: false, stage: null };
+    if (s.qe && typeof s.qe === 'object') return { on: s.qe.on !== false, stage: s.qe.stage || QE_STEP_STAGE[s.key] || 'uncover' };
+    const st = QE_STEP_STAGE[s.key];
+    return { on: !!st && s.special !== 'hh', stage: st || 'uncover' };
+  }
+  const trackKind = () => (typeof trackOf === 'function' && P && trackOf(P) === 'tech') ? 'tech' : 'sales';
+  const spOf = sp => ['T', 'R'].includes(sp) ? 'R' : ['H', 'H2'].includes(sp) ? 'H' : null;
+  function state() {
+    if (!F.qe || !F.qe.st) F.qe = { st: Questions.newState({ track: trackKind(), month: new Date().getMonth() + 1, buyer: F.data && F.data.f_bstyle }), n: 0, sug: null, wait: false, flag: null, quiet: !!(F.qe && F.qe.quiet), alt: false, stage: null, buyer: null, tapTopic: null };
+    return F.qe;
+  }
+  /** Feed every new transcript line to the engine; keep the stage and buyer current; pick the next question when it is due. */
+  function sync(step) {
+    if (!on() || !F || !F.tx) return null;
+    const q = state(), st = q.st, c = conf(step || (typeof curStep === 'function' ? curStep() : null));
+    let due = !q.sug && !q.wait;
+    const buyer = Questions.buyerKey(F.data && F.data.f_bstyle);
+    if (buyer !== q.buyer) { Questions.setBuyer(st, buyer); q.buyer = buyer; due = due || !q.wait }
+    if (c.on && c.stage !== q.stage) { st.stage = c.stage; q.stage = c.stage; due = true; q.wait = false }
+    const lines = F.tx.slice(q.n); q.n = F.tx.length;
+    for (const l of lines) {
+      if (!l || l.cue || !l.text) continue;
+      const sp = spOf(l.sp), before = st.log.length;
+      Questions.update(st, sp ? { sp, text: l.text, at: l.at } : { text: l.text, at: l.at });
+      const last = st.log[st.log.length - 1];
+      if (st.log.length > before && last.who === 'rep') {
+        const f = (st.lastRep.flags || []).find(x => x.type !== 'long_for_buyer');
+        if (f) { q.flag = { type: f.type, fix: f.fix, at: Date.now() }; setTimeout(() => { if (typeof refresh === 'function') refresh() }, 8100) }
+        if (/\?/.test(l.text)) { q.wait = true; q.pauseAt = Date.now(); setTimeout(() => { if (typeof refresh === 'function') refresh() }, 3100) }
+      } else if (st.log.length > before && last.who === 'homeowner') { q.wait = false; due = true }
+    }
+    if (due && c.on) { q.sug = Questions.next(st); q.alt = false }
+    return q;
+  }
+  function asked(text) {
+    const q = state(); Questions.update(q.st, { sp: 'R', text });
+    q.wait = true; q.pauseAt = Date.now(); q.alt = false;
+    setTimeout(() => { if (typeof refresh === 'function') refresh() }, 3100);
+  }
+  function tap(kind) {
+    const q = state(); const topic = q.tapTopic || (q.sug && ['system', 'comfort', 'dust', 'bills', 'household'].includes(q.sug.topic) ? q.sug.topic : null) || (q.st.lastRep && q.st.lastRep.topic) || 'system';
+    Questions.update(q.st, { tag: { topic, signals: [kind] } });
+    q.wait = false; q.tapTopic = null; q.sug = Questions.next(q.st); q.alt = false;
+  }
+  const hearing = () => F.consent === 'yes' && !(typeof listenMode === 'function' && listenMode() === 'type');
+
+  /** The card on the visit step screen. */
+  function cardHTML(step) {
+    const c = conf(step); if (!c.on || !on()) return '';
+    const q = sync(step); if (!q) return '';
+    if (q.quiet) return `<div class="qe-card qe-quiet" id="qeCard"><button class="btn small" data-act="qequiet">Show the question coach</button></div>`;
+    const st = q.st, s = q.sug, B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
+    const must = B.must.map(k => { const T = st.topics[k]; const r = T && T.rung; return `<span class="qp-dot${T && T.asked ? ' on' : ''}${r === 'future' || r === 'tie' ? ' deep' : ''}" title="${esc(QE_MUST_LABEL[k])}${r ? ': ' + esc(QE_RUNG_LABEL[r]) : ''}">${esc(QE_MUST_LABEL[k])}</span>` }).join('');
+    const quotes = st.quotes.slice(-3).reverse();
+    const flag = q.flag && Date.now() - q.flag.at < 8000 ? q.flag : null;
+    const pausing = q.wait && q.pauseAt && Date.now() - q.pauseAt < 3000;
+    const head = `<div class="qe-h"><span class="eyebrow">Next question${s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span><span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span><button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
+    let body;
+    if (q.wait) body = `<div class="qe-wait" id="qeWait">${pausing ? 'Pause. Count to three.' : 'Let them answer.'}</div><div><button class="btn small" data-act="qeskip">Next question anyway</button></div>`;
+    else if (!s) body = `<div class="tip">Nothing to ask right now. Keep listening.</div>`;
+    else body = `<div class="qe-q" id="qeQ">${esc(s.question)}</div><div class="tip">${esc(s.why || '')}${s.stage && s.stage !== 'ladder' && s.stage !== 'uncover' ? ' · ' + esc(QE_STAGE_LABEL[s.stage] || s.stage) : ''}</div>
+      <div class="qe-acts"><button class="btn small primary" data-act="qeasked">Asked it</button>${(s.alternates || []).length ? `<button class="btn small" data-act="qealt" aria-expanded="${q.alt}">Other wording</button>` : ''}</div>
+      ${q.alt ? `<div class="qe-alts">${s.alternates.map((a, i) => `<button class="qe-altbtn" data-act="qeuse" data-i="${i}"><small>${a.style === 'softer' ? 'Softer' : 'Deeper'}</small>${esc(a.text)}</button>`).join('')}</div>` : ''}`;
+    const taps = hearing() ? '' : `<div class="qe-taps"><div class="eyebrow">No audio: tap what they said</div>
+      <div class="chips" role="radiogroup" aria-label="Topic">${B.must.map(k => `<button type="button" class="${(q.tapTopic || (s && s.topic)) === k ? 'on' : ''}" data-act="qetopic" data-k="${k}">${esc(QE_MUST_LABEL[k])}</button>`).join('')}</div>
+      <div class="chips">${QE_TAPS.map(([k, l]) => `<button type="button" data-act="qetap" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    return `<div class="qe-card" id="qeCard">${head}${body}
+      ${flag ? `<div class="qe-flag" id="qeFlag"><b>${esc(QE_FLAG_LABEL[flag.type] || flag.type)}.</b> ${esc(flag.fix || '')}</div>` : ''}
+      <div class="qp-dots" aria-label="Must-asks">${must}</div>
+      ${quotes.length ? `<div class="qe-quotes">${quotes.map(x => `<span>“${esc(x.text)}”</span>`).join('')}</div>` : ''}
+      ${taps}</div>`;
+  }
+
+  /** What the phone sends with its live snapshot (small: one question, the dots, the last habit). */
+  function snap() {
+    if (!on() || !F.qe || !F.qe.st) return null;
+    const q = F.qe, st = q.st, B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
+    return { q: q.sug && !q.wait ? q.sug.question : null, rung: q.sug && q.sug.rung || null, why: q.sug && q.sug.why || null, wait: !!q.wait, buyer: st.buyer, quiet: !!q.quiet,
+      must: B.must.map(k => ({ k, asked: !!(st.topics[k] && st.topics[k].asked), rung: st.topics[k] && st.topics[k].rung || null })),
+      flag: q.flag && Date.now() - q.flag.at < 60000 ? q.flag.type : null,
+      flags: st.log.filter(l => l.who === 'rep').reduce((t, l) => { for (const f of l.flags) t[f] = (t[f] || 0) + 1; return t }, {}),
+      quotes: st.quotes.slice(-3).map(x => x.text) };
+  }
+  /** The live monitor's card, from a phone's snapshot (or the console's own demo visit). */
+  function monHTML(d, who) {
+    if (!d) return '';
+    const B = window.Questions && Questions.QE_BUYERS[d.buyer] || { name: d.buyer || 'Not read yet' };
+    const fl = Object.entries(d.flags || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return `<div class="card" id="qeMon" style="display:grid;gap:8px"><div class="rec-top"><h3>Question coach</h3><span class="pill plain">${esc(B.name)}</span></div>
+      <div class="tip">${d.quiet ? `${esc(who)} has the question coach hidden.` : d.wait ? `${esc(who)} just asked. Waiting for the homeowner.` : d.q ? `On ${esc(who)}'s screen now${d.rung ? ' · ' + esc(QE_RUNG_LABEL[d.rung] || d.rung) : ''}:` : 'No question on screen.'}</div>
+      ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:16px">${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
+      <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
+      ${(d.quotes || []).length ? `<div class="qe-quotes">${d.quotes.map(x => `<span>“${esc(x)}”</span>`).join('')}</div>` : ''}
+      ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
+  }
+  return { conf, sync, cardHTML, snap, monHTML, asked, tap, state };
+})();
+window.QEUI = QEUI;
+
+Object.assign(ACT, {
+  qequiet: () => { const q = QEUI.state(); q.quiet = !q.quiet; refresh() },
+  qeasked: () => { const q = QEUI.state(); if (q.sug) QEUI.asked(q.sug.question); refresh() },
+  qealt: () => { const q = QEUI.state(); q.alt = !q.alt; refresh() },
+  qeuse: a => { const q = QEUI.state(); const x = q.sug && q.sug.alternates[+a.dataset.i]; if (x) QEUI.asked(x.text); refresh() },
+  qeskip: () => { const q = QEUI.state(); q.wait = false; q.sug = Questions.next(q.st); refresh() },
+  qetopic: a => { const q = QEUI.state(); q.tapTopic = a.dataset.k; refresh() },
+  qetap: a => { QEUI.tap(a.dataset.k); refresh() },
+});
