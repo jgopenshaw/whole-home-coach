@@ -37,6 +37,34 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Practice questions (new in 0.27.0)
+
+- **Practise discovery before the call.** Field app > Coaching > **Practise your questions**, on every Coaching page. Pick a scenario card and the buyer type to practise against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
+  - "It's fine"
+  - The hot bedroom
+  - The tune-up skeptic
+  - The dust
+  - The newer system
+  - Run it till it dies
+
+  Then ask your questions. The homeowner answers only what you ask, and the hidden fact on each card comes out only when a question finds it.
+- **Coach after every question:**
+  - the habit flag with a fix (closed, leading, stacked, trailing "or", move-on, telling, skipped rung)
+  - a better question to try
+  - **Coach, what next?** for the next question for this buyer
+- **Score out of 100** (must-asks, three deep, open questions, one at a time, stayed curious, hidden fact), with the two habits to work on.
+- **The AI plays the homeowner:** function `questions`, Claude Haiku 5.5, `QUESTIONS_MODEL_PRACTICE`. In the demo, with outside AI off, or when the AI is slow or fails, the scripted homeowner from the shared Question Engine plays it by the same rules.
+- **Only the score is kept,** never what was said. Signed in, it goes to `practice_runs` (numbers and fixed labels only, RLS like commitments, never in the learning store). In the demo it stays on the phone.
+- **Where it shows:** My calls shows this week's practice and the most common habit. The console's visit page shows the person's last 30 days of practice.
+- **Setup:** deploy the new function `questions` (the deploy workflow does it) and the migration `20261220000020_practice_runs.sql`. It uses the same `ANTHROPIC_API_KEY`.
+- **Tests:**
+  - `tests/questions-unit.mjs`: the cards, the scripted homeowner and the score
+  - `backend/supabase/functions/questions/practice_test.ts`
+  - `backend/tests/practice_test.sql`
+  - `tests/browser/practice-e2e.mjs`
+
+  See docs/QUESTION_ENGINE.md.
+
 ## Question Engine core (new in 0.26.0)
 
 - **One next question at a time, from the homeowner's own words.** `js/questions.js` (shared, identical in both apps) is the rules engine behind the coming live question card. It tags each homeowner answer: a surface answer ("it's fine"), a vivid word, a number, a person, a past breakdown, a workaround, a plan to wait, a self-link, a skeptic, a worry, a buying signal, an objection. It keeps their exact words as quotes, tracks the ladder (facts, effect, future) on each topic, and picks the next question. Pushback comes first, then the door they just opened, then an open ladder on a pain they named, then the must-asks (system, comfort, dust, bills, household), then outcome and a recap in their words.
@@ -346,7 +374,7 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
-- Shared files are identical in both apps: `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`. Change one, copy to the other.
+- Shared files are identical in both apps (`js/practice.js` is field app only): `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
 - Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.

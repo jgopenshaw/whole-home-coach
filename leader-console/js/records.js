@@ -11,6 +11,36 @@
    Sign-in: same email + code as the phones.
    What anyone can see is decided by the database.
    ========================================================= */
+/* Practice runs (upgrade 27): this person's last 30 days of practice questions. Scores and habit counts only;
+   nothing said in practice is stored. Readable by the person, their pod leader, managers and admins. */
+const REC_HABIT = { closed: 'Closed questions', leading: 'Leading questions', stacked: 'Stacked questions', trailing_or: 'Trailing "or"', move_on: 'Moving on too soon', telling: 'Telling, not asking', skipped_rung: 'Skipping a rung' };
+const REC_PRACTICE = {};
+async function recLoadPractice(mid) {
+  if (REC_PRACTICE[mid] !== undefined) return; REC_PRACTICE[mid] = 'loading';
+  try {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data, error } = await Backend.db().from('practice_runs').select('card,buyer,score,created_at,n_closed,n_leading,n_stacked,n_trailing_or,n_move_on,n_telling,n_skipped_rung')
+      .eq('member_id', mid).gte('created_at', since).order('created_at', { ascending: false }).limit(50);
+    REC_PRACTICE[mid] = error ? [] : (data || []);
+  } catch (e) { REC_PRACTICE[mid] = [] }
+  if (RECS.sel && RECS.bundle) renderVisit();
+}
+function recPracticeHTML(emp) {
+  const rows = REC_PRACTICE[emp.id];
+  if (rows === undefined) recLoadPractice(emp.id);
+  const first = esc((emp.name || '').split(' ')[0] || 'They');
+  if (!Array.isArray(rows)) return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3><div class="muted">Loading…</div></div>`;
+  if (!rows.length) return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3><div class="tip">${first} has not practised in the last 30 days. Practice is on their phone under Coaching.</div></div>`;
+  const avg = Math.round(rows.reduce((t, r) => t + r.score, 0) / rows.length), best = Math.max(...rows.map(r => r.score));
+  const t = {}; for (const r of rows) for (const k in REC_HABIT) t[k] = (t[k] || 0) + (r['n_' + k] || 0);
+  const habits = Object.keys(t).filter(k => t[k]).sort((a, b) => t[b] - t[a]).slice(0, 2);
+  const bname = k => window.Questions && Questions.QE_BUYERS[k] ? Questions.QE_BUYERS[k].name : k;
+  return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3>
+    <div class="tip">Last 30 days: ${rows.length} run${rows.length > 1 ? 's' : ''}, average ${avg}/100, best ${best}/100. Only scores are kept, never what was said.</div>
+    ${habits.length ? `<div>${habits.map(k => `<div class="ins-item"><span><b>${esc(REC_HABIT[k])}</b> ×${t[k]}</span></div>`).join('')}</div>` : ''}
+    <div>${rows.slice(0, 5).map(r => `<div class="ins-item"><span>Card ${esc(r.card)} · ${esc(bname(r.buyer))}</span><span class="src">${r.score}/100 · ${fmtWhen(r.created_at)}</span></div>`).join('')}</div></div>`;
+}
+
 const RECS = { list: null, sel: null, bundle: null, audio: {}, member: '', loading: false, err: '', team: null, src: '' };
 
 function signedIn() { return window.Backend && Backend.status().signedIn }
@@ -128,6 +158,7 @@ function renderVisit() {
       <input class="input" id="recCommit" maxlength="300" placeholder='e.g. Ask "how long do you plan to stay?" on every call' aria-label="Commitment">
       <input class="input" id="recFocus" maxlength="120" placeholder="Focus area (optional), e.g. Discovery" aria-label="Focus area">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="reccommit">Save commitment</button>${RECS.commitMsg ? `<span class="tip">${esc(RECS.commitMsg)}</span>` : ''}</div></div>` : ''}
+     ${emp.id ? recPracticeHTML(emp) : ''}
      <div class="card" style="display:grid;gap:8px"><h3>Notes</h3>${notes || '<div class="muted">No notes yet.</div>'}
       <textarea class="input" id="recNote" rows="3" placeholder="Coaching note for this visit"></textarea><div><button class="btn" data-act="recnote">Save note</button></div></div>
     </div>`;

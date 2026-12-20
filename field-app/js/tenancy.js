@@ -211,5 +211,6 @@ function renderConvCoaching(){
      ${c.ok&&!fired.length?'<div class="ins-item"><span>Every required item done and no alerts. Keep it up.</span></div>':''}</div></div>
     <div class="card"><h3>Why this matters</h3><div class="tip">Every ${esc(def.person)} on every team is scored the same way: required items done, plus compliance items (disclosures, consent, Do Not Call, safety) that can never be skipped. Leaders see each call on the live monitor and in dashboards.</div></div>
    </div>
+   ${typeof qpHTML==='function'?qpHTML():''}
   </div>`+(window.COACH_CLOSE||'');
 }

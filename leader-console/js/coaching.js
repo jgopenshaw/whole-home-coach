@@ -118,6 +118,7 @@ function renderCoaching(){
      <div class="ins-item"><span><b>Value before discount.</b> When they push on price, ask which issue matters most and point to the option that fixes it.</span><span class="pill ai">Practise now ↓</span></div>
      <div class="ins-item"><span><b>Name their words back.</b> "You said the upstairs is miserable. This is the part that fixes that."</span><span class="src">Marcus's style</span></div>
      <div class="ins-item"><span><b>Record every reading before you leave the step.</b> Coach will remind you, but Marcus sees each skip.</span><span class="src">Process</span></div></div></div>
+${typeof qpHTML==='function'?qpHTML():''}
 ${rpHTML()}
 ${bsHTML()}
   </div>`+(window.COACH_CLOSE||'');});
@@ -213,6 +214,7 @@ function renderSalesCoaching(){
     <div class="card"><h3>Scorecard tiers</h3><div class="ins-list">${SC_TIERS.map(t=>`<div class="ins-item"><span><span class="pill ${t.cls}">${t.min===85?'85–100':t.min===70?'70–84':'Below 70'}</span> <b>${esc(t.name)}</b>. ${esc(t.rule)}</span></div>`).join('')}</div></div>
    </div>
    ${typeof oneOnOneHTML==='function'?oneOnOneHTML(sc,src):''}
+   ${typeof qpHTML==='function'?qpHTML():''}
    ${rpHTML()}
    ${bsHTML()}
   </div>`+(window.COACH_CLOSE||'');});

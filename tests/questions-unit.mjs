@@ -182,6 +182,51 @@ for (const ans of answers) {
 }
 for (const q of st.quotes) ok('quote is their words: ' + q.text, answers.some(t => t.includes(q.text)), q);
 
+// ---- practice: scenario cards, the scripted homeowner and the practice score
+const S = Q.QE_SCENARIOS;
+ok('six scenario cards', Object.keys(S).join('') === 'ABCDEF');
+for (const k in S) {
+  const c = S[k];
+  ok(`card ${k}: a buyer type, a brief and a hidden fact`, Q.QE_BUYERS[c.buyer] && c.brief && c.hidden.fact && c.hidden.say && typeof c.hidden.re.test === 'function', c);
+  for (const t in c.script) ok(`card ${k}/${t}: short, facts, effect and future answers`, ['s', 'f', 'e', 'u'].every(r => typeof c.script[t][r] === 'string' && c.script[t][r]), c.script[t]);
+}
+const practice = (card, buyer) => { const s = Q.newState({ track: 'sales', month: 12, buyer: buyer || S[card].buyer }); s.practice = { card, mood: S[card].mood, hidden: false }; return s };
+const say = (s, q) => { Q.update(s, R(q)); const r = Q.scriptAnswer(s.practice.card, q, s); s.practice.mood = r.mood; if (r.revealed_hidden) s.practice.hidden = true; Q.update(s, H(r.answer)); return r };
+st = practice('A');
+let r1 = say(st, 'Did it have any problems?');
+ok('scripted: a closed question gets the short answer', r1.answer === S.A.script.system.s || r1.answer.split(' ').length <= 8, r1);
+ok('scripted: a closed question never finds the hidden fact', !r1.revealed_hidden);
+r1 = say(st, 'What repairs have you had in the last couple of years?');
+ok('scripted: the right open question finds the hidden fact', r1.revealed_hidden && /\$900/.test(r1.answer), r1);
+r1 = say(st, 'What repairs have you had in the last couple of years?');
+ok('scripted: the hidden fact comes out once', !r1.revealed_hidden, r1);
+st = practice('F');
+r1 = say(st, 'How did the system hold up this past summer?');
+ok('scripted: a guarded homeowner starts short', r1.answer === S.F.script.system.s, r1);
+r1 = say(st, 'How did the summer go? How has the system been running?');
+ok('scripted: a stacked question gets an answer to the last part only', r1.answer && !/mom/i.test(r1.answer), r1);
+r1 = say(st, 'We find most failures start as small problems.');
+ok('scripted: a statement gets a short "Okay"', /^(Okay|Mm-hm)\.$/.test(r1.answer), r1);
+r1 = say(st, "Who in the house has the hardest time when it's hot?");
+ok('scripted: card F hides the mom until asked who lives there', r1.revealed_hidden && /my mom lives with us/i.test(r1.answer), r1);
+r1 = say(st, 'What happened with your mom last time?');
+ok('scripted: the effect rung gets feelings and people', /urgent care/.test(r1.answer), r1);
+r1 = say(st, 'If nothing changes, what does next summer look like?');
+ok('scripted: the future rung gets their worry', /before it breaks/.test(r1.answer), r1);
+let sc = Q.practiceScore(st);
+ok('practice score adds up to its lines and stays within 100', sc.total === sc.lines.reduce((t, l) => t + l.pts, 0) && sc.total <= 100 && sc.lines.map(l => l.max).reduce((a, b) => a + b) === 100, sc);
+ok('practice score: hidden fact found = 10', sc.lines.find(l => l.key === 'hidden').pts === 10 && sc.hidden);
+ok('practice score: the statement and the stacked question are habits', sc.habits.some(h => h.type === 'telling') && sc.habits.some(h => h.type === 'stacked'), sc.habits);
+ok('practice score: a statement is not counted as a question', sc.questions === 5, sc.questions);
+st = practice('E'); ok('practice must-asks follow the buyer (Ready: 3)', /of 3 asked/.test(Q.practiceScore(st).lines[0].why), Q.practiceScore(st).lines[0]);
+st = practice('B', 'analytical'); ok('any card can be practised as any buyer type', st.buyer === 'analytical');
+ok('findsHidden matches the card rule', Q.findsHidden('F', 'Who lives here with you?') && !Q.findsHidden('F', 'How are your bills?'));
+// a perfect-ish run on card D scores high
+st = practice('D');
+for (const q of ['How has the system been treating you this past summer?', 'How much dust do you notice building up between cleanings?', 'How long has that been going on?', 'Who has it hardest when that happens?',
+  'If nothing changes, what does next summer look like?', 'Where in the home is it uncomfortable?', 'How do you feel about your summer power bills?', "How does everyone in the house handle the heat?"]) say(st, q);
+sc = Q.practiceScore(st);
+ok('a clean run on card D scores 85 or more', sc.total >= 85, sc);
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

@@ -63,7 +63,7 @@ Planning numbers from list prices, not quotes. Usage at your volume can be lower
 
 ## Tests
 
-`tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) `tests/learning_test.sql` (no customer data in the learning store, useful data kept) `tests/sweep_test.sql` (the recording sweep: only the scheduled job can list unfinished recordings) `tests/health_test.sql` (phone reports and check-ins: own rows only, pod and company scoping, report for the service role only) `tests/realtime_test.sql` (the live link's Realtime channel: only members of that company can join or send) `tests/vocabulary_test.sql` (transcript vocabulary: leaders set, everyone in the company reads, no company sees another's) and `tests/rescore_test.sql` (only the server writes transcript scores; leader scores need a leader; best score order) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.
+`tests/rls_test.sql` (each company and each pod sees only its own data, consent cannot be edited, processes publish correctly) `tests/learning_test.sql` (no customer data in the learning store, useful data kept) `tests/sweep_test.sql` (the recording sweep: only the scheduled job can list unfinished recordings) `tests/health_test.sql` (phone reports and check-ins: own rows only, pod and company scoping, report for the service role only) `tests/realtime_test.sql` (the live link's Realtime channel: only members of that company can join or send) `tests/vocabulary_test.sql` (transcript vocabulary: leaders set, everyone in the company reads, no company sees another's) `tests/rescore_test.sql` (only the server writes transcript scores; leader scores need a leader; best score order) and `tests/practice_test.sql` (practice scores: numbers and fixed labels only, own rows written from the sign-in, pod and company scoping) run on plain Postgres with `tests/supabase_stub.sql` first. GitHub runs them on every pull request.
 
 ## Which AI model does what (Part 20)
 
@@ -73,6 +73,7 @@ Planning numbers from list prices, not quotes. Usage at your volume can be lower
 | Coach drafts on the live monitor | Claude Sonnet 5.5 | `COPILOT_MODEL` |
 | Transcript clean-up (TV, radio, side talk) | Claude Haiku 5.5 | `AI_CLEANUP_MODEL` |
 | Post-call review (priorities, objections, scorecard...) | Claude Haiku 5.5 | `ANALYSIS_MODEL` |
+| The practice homeowner (practice questions) | Claude Haiku 5.5 | `QUESTIONS_MODEL_PRACTICE` |
 
 The refusal fallback setting is only sent to Sonnet or Opus.
 

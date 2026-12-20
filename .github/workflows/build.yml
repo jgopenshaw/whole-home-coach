@@ -61,6 +61,8 @@ jobs:
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/buyer_reads_test.sql | tee buyer.out
           grep -q "ALL BUYER READ TESTS PASSED" buyer.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/practice_test.sql | tee practice.out
+          grep -q "ALL PRACTICE TESTS PASSED" practice.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
@@ -86,6 +88,11 @@ jobs:
         working-directory: backend/supabase/functions/copilot
         run: |
           deno test --allow-env draft_test.ts
+          deno check index.ts
+      - name: Question Engine function tests and type check (practice homeowner)
+        working-directory: backend/supabase/functions/questions
+        run: |
+          deno test --allow-env practice_test.ts
           deno check index.ts
       - name: Daily review email function tests and type check
         working-directory: backend/supabase/functions/digest
