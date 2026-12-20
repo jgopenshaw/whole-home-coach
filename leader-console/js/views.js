@@ -327,9 +327,49 @@ Object.assign(ACT,{
 /* The Question coach on a live visit: the console's own demo visit, or a phone's snapshot (upgrade 28). */
 function qeMonCard(c){
   if(!window.QEUI)return '';
-  if(c.live){if(F.screen!=='step')return '';QEUI.sync(curStep());return QEUI.monHTML(QEUI.snap(),'Dylan')}
-  return c.s&&c.s.qe?QEUI.monHTML(c.s.qe,String(c.name||'').split(' ')[0]):'';
+  if(c.live){if(F.screen!=='step')return '';QEUI.sync(curStep());return qeWithAsk(QEUI.monHTML(QEUI.snap(),'Dylan'),c,QEUI.snap(),'Dylan')}
+  const who=String(c.name||'').split(' ')[0];
+  return c.s&&c.s.qe?qeWithAsk(QEUI.monHTML(c.s.qe,who),c,c.s.qe,who):'';
 }
+/* Ask this next (upgrade 31): the leader sends a question to the phone's Question coach. Quick picks are the must-asks
+   not asked yet (worded for the buyer) and a dig into their last words; a typed question must pass the six rules. */
+const QEASK={text:'',to:null};
+function qeAskPicks(d){
+  const out=[],B=Questions.QE_BUYERS[d.buyer]||Questions.QE_BUYERS.neutral,m=new Date().getMonth()+1,season=m>=6&&m<=9?'this summer':'this past summer';
+  for(const x of (d.must||[]).filter(x=>!x.asked)){const w=Questions.QE_MUSTASKS[x.k];if(!w)continue;out.push((w[B.key]||w.any||'').replace('{season}',season))}
+  const last=(d.quotes||[]).slice(-1)[0];
+  if(last){const words=String(last).replace(/[.!?]+$/,'').split(/\s+/);if(words.length<=10)out.unshift(`When you say "${words.join(' ')}", what does that look like?`)}
+  const st=Questions.newState({track:d.track||'sales'});
+  return out.filter(t=>t&&Questions.checkQuestion(t,st).ok).filter((t,i,a)=>a.indexOf(t)===i).slice(0,3);
+}
+function qeAskCheck(t,d){
+  t=String(t||'').trim();if(!t)return {ok:false,reason:''};
+  const r=Questions.checkQuestion(t,Questions.newState({track:(d&&d.track)||'sales'})),f=r.flags.find(f=>f.type!=='long_for_buyer');
+  return r.ok?{ok:true,reason:'Passes the six rules.'}:{ok:false,reason:f&&f.fix||'It breaks one of the six rules.'};
+}
+function qeWithAsk(html,c,d,who){
+  if(!html||!d||d.quiet&&!c.live)return html;
+  const id=c.live?'dylan':(c.techId||c.id),typed=QEASK.to===id?QEASK.text:'',chk=qeAskCheck(typed,d),picks=qeAskPicks(d);
+  const ask=`<div class="qe-ask" id="qeAsk"><span class="eyebrow">Ask this next</span>
+    ${picks.length?`<div class="picks">${picks.map(p=>`<button data-act="qeaskpick" data-t="${esc(id)}" data-q="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
+    <div class="row"><input class="input" id="qeAskIn" data-t="${esc(id)}" maxlength="160" placeholder="Or write a question for ${esc(who)}" value="${esc(typed)}"><button class="btn primary" data-act="qeasksend" data-t="${esc(id)}" id="qeAskBtn" ${chk.ok?'':'disabled'}>Send</button></div>
+    <div class="tip" id="qeAskChk" style="color:${chk.ok?'var(--pass)':'var(--muted)'}">${esc(chk.reason||`It shows on ${who}'s screen as the next question.`)}</div></div>`;
+  return html.replace(/<\/div>$/,ask+'</div>');
+}
+function qeAskSend(id,text){
+  text=String(text||'').replace(/\s+/g,' ').trim();if(!text)return;
+  if(id==='dylan'){QEUI.leaderAsk(text,LEAD);toast('On Dylan\'s screen now')}
+  else{const r=REMOTE[id];rsend(id,{type:'qe_ask',text,_at:Date.now()},'Sent to '+(r?r.s.tech:'the phone'));
+    if(r&&r.s&&r.s.qe)r.s.qe=Object.assign({},r.s.qe,{q:text,lead:true,wait:false})}   // shown as sent until the phone's next snapshot
+  QEASK.text='';QEASK.to=null;renderMonitor();
+}
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.id!=='qeAskIn')return;QEASK.text=t.value;QEASK.to=t.dataset.t;
+  const c=cards().find(x=>(x.live?'dylan':(x.techId||x.id))===t.dataset.t),d=c&&(c.live?QEUI.snap():c.s&&c.s.qe),k=qeAskCheck(t.value,d),el=$('#qeAskChk'),b=$('#qeAskBtn');
+  if(el){el.textContent=k.reason||'';el.style.color=k.ok?'var(--pass)':'var(--muted)'}if(b)b.disabled=!k.ok});
+Object.assign(ACT,{
+  qeaskpick:a=>qeAskSend(a.dataset.t,a.dataset.q),
+  qeasksend:a=>{const k=qeAskCheck(QEASK.text);if(k.ok)qeAskSend(a.dataset.t,QEASK.text)},
+});
 function renderMonitor(){
   if(V.view!=='monitor')return;
   const cs=cards();const sel=V.mon||(cs[0]&&cs[0].remote?cs[0].id:'dylan');const c=cs.find(x=>x.id===sel)||cs[0];V.monShown=c.id;

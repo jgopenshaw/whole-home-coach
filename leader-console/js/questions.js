@@ -401,7 +401,7 @@ function qeSim(a,b,keepQuotes){
 }
 function qeMatchLibrary(text,s){
   let best=null,score=0;
-  for(const q of QE_LIBRARY){const sc=qeSim(text,q.text);if(sc>score){score=sc;best=q}}
+  for(const q of qeLib()){const sc=qeSim(text,q.text);if(sc>score){score=sc;best=q}}
   for(const k of QE_MUSTASK_KEYS)for(const b in QE_MUSTASKS[k]){const sc=qeSim(text,QE_MUSTASKS[k][b].replace('{season}',qeSeason(s)));if(sc>score){score=sc;best={id:'must.'+k,stage:'uncover',topic:k,rung:null,must:true}}}
   return score>=0.6?best:null;
 }
@@ -570,11 +570,46 @@ function qeScore(q,s,topic,text){
   if(b.key!=='neutral'&&q.fit.length&&!q.fit.includes(b.key))sc-=1;
   if(qeWords(text)>b.maxWords)sc-=3;
   if(/\{(quote|person)\}/.test(q.text))sc+=1;   // their words beat ours
+  if(q.company)sc+=1;                           // the company's own wording, when it fits as well
   return sc;
 }
 function qeAsked(s,q,text){return s.asked.includes(q.id)||s.log.some(l=>l.who==='rep'&&qeSim(l.text,text)>=0.7)}
+/* ---- the company's library (Settings > Question library, upgrade 31) ----
+   A company can hide built-in questions and add its own. Must-asks are not in the library and stay.
+   Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules. */
+let QE_CUSTOM={hidden:new Set(),added:[]};
+const QE_LIB_TOPICS=['general','any','system','comfort','dust','bills','household','repairs','noise','think','price','quotes','spouse','timing','skeptic','wait'];
+function qeLib(){return QE_CUSTOM.hidden.size||QE_CUSTOM.added.length?QE_LIBRARY.filter(q=>!QE_CUSTOM.hidden.has(q.id)).concat(QE_CUSTOM.added):QE_LIBRARY}
+/** Is one company question usable? {ok, reason} */
+function qeLibCheck(x){
+  if(!x||typeof x!=='object')return {ok:false,reason:'Empty'};
+  const text=String(x.text||'').replace(/\s+/g,' ').trim();
+  if(!text)return {ok:false,reason:'Write the question'};
+  if(text.length>160)return {ok:false,reason:'At most 160 characters'};
+  if(!QE_STAGES.includes(x.stage)&&x.stage!=='ladder')return {ok:false,reason:'Pick a stage'};
+  if(!QE_LIB_TOPICS.includes(x.topic))return {ok:false,reason:'Pick a topic'};
+  if(x.rung!=null&&!QE_RUNGS.includes(x.rung))return {ok:false,reason:'Pick a ladder rung'};
+  if(!['sales','tech','both'].includes(x.track))return {ok:false,reason:'Pick who asks it'};
+  const filled=text.replace(/\{quote\}/g,'"it gets hot upstairs"').replace(/\{person\}/g,'your mom').replace(/\{season\}/g,'summer').replace(/\{number\}/g,'15');
+  if(/\{[a-z]+\}/.test(filled))return {ok:false,reason:'Only {quote}, {person}, {season} and {number} can be filled in'};
+  const st=qeNewState({track:x.track==='tech'?'tech':'sales'});st.stage=x.stage==='ladder'?'uncover':x.stage;
+  const r=qeCheckQuestion(filled,st),f=r.flags.find(f=>f.type!=='long_for_buyer');
+  return r.ok?{ok:true}:{ok:false,reason:f&&f.fix||'It breaks one of the six rules',rule:f&&f.type};
+}
+/** Load the company's library: {hidden:[ids], added:[{id,stage,topic,rung,track,text,fit}]}. Returns what was kept and what was turned away. */
+function qeApplyLibrary(lib){
+  const hidden=new Set((lib&&Array.isArray(lib.hidden)?lib.hidden:[]).map(String).filter(id=>QE_LIBRARY.some(q=>q.id===id)));
+  const added=[],rejected=[];
+  (lib&&Array.isArray(lib.added)?lib.added:[]).slice(0,200).forEach((x,i)=>{
+    const c=qeLibCheck(x);if(!c.ok){rejected.push({text:x&&x.text,reason:c.reason});return}
+    const fit=(Array.isArray(x.fit)?x.fit:[]).filter(b=>QE_BUYERS[b]&&b!=='neutral');
+    added.push({id:/^co\.[a-z0-9-]{1,40}$/.test(String(x.id||''))?x.id:'co.'+(i+1),stage:x.stage,topic:x.topic,rung:x.rung||null,track:x.track,text:String(x.text).replace(/\s+/g,' ').trim(),tags:['company'],fit,company:true});
+  });
+  QE_CUSTOM={hidden,added};
+  return {hidden:hidden.size,added:added.length,rejected};
+}
 function qePool(s,stage,topic,rung){
-  return QE_LIBRARY.filter(q=>q.stage===stage&&(q.track==='both'||q.track===s.track)&&(rung===undefined||q.rung===rung)&&
+  return qeLib().filter(q=>q.stage===stage&&(q.track==='both'||q.track===s.track)&&(rung===undefined||q.rung===rung)&&
     (topic==null||q.topic===topic||q.topic==='any'||q.topic==='general'));
 }
 /** Best three fillable, unasked, rule-passing questions from a pool, ordered for this buyer. */
@@ -890,4 +925,4 @@ function qePracticeScore(s){
 }
 /* @server-rules:end questions */
 
-if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore, brief: qeBrief, setEarlier: qeSetEarlier, bestQuote: qeBestQuote };
+if (typeof window !== 'undefined') window.Questions = { QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, QE_STAGES, buyerKey: qeBuyerKey, tagAnswer: qeTagAnswer, newState: qeNewState, setBuyer: qeSetBuyer, update: qeUpdate, checkQuestion: qeCheckQuestion, reviewRep: qeReviewRep, next: qeNext, summary: qeSummary, QE_SCENARIOS, scriptAnswer: qeScriptAnswer, findsHidden: qeFindsHidden, practiceScore: qePracticeScore, brief: qeBrief, setEarlier: qeSetEarlier, bestQuote: qeBestQuote, applyLibrary: qeApplyLibrary, libCheck: qeLibCheck, library: qeLib, QE_LIB_TOPICS };

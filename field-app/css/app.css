@@ -58,6 +58,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill.fail{background:var(--fail-soft);color:var(--fail)}
 .pill.warn{background:var(--warn-soft);color:var(--warn)}
 .pill.ai{background:var(--ai-soft);color:var(--ai)}
+.pill.lead{background:var(--warn-soft, #fff4dc);color:var(--ink)}
 .pill.info{background:var(--accent-soft);color:var(--accent)}
 .pill.plain{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
 

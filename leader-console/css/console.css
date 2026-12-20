@@ -58,6 +58,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill.fail{background:var(--fail-soft);color:var(--fail)}
 .pill.warn{background:var(--warn-soft);color:var(--warn)}
 .pill.ai{background:var(--ai-soft);color:var(--ai)}
+.pill.lead{background:var(--warn-soft, #fff4dc);color:var(--ink)}
 .pill.info{background:var(--accent-soft);color:var(--accent)}
 .pill.plain{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
 
@@ -476,3 +477,24 @@ html,body{margin:0}
 .qp-dot.on{background:var(--pass-soft);border-color:var(--pass);color:var(--ink)}
 .qp-dot.deep{border-color:var(--ai);font-weight:600}
 .qe-quotes{display:flex;gap:6px;flex-wrap:wrap}.qe-quotes span{font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+/* Question library (Settings, upgrade 31) */
+.ql-stages{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ql-stages .chip{font:inherit;font-size:13px;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.ql-stages .chip.on{background:var(--ink);color:var(--bg, #fff);border-color:var(--ink)}
+.ql-stages .chip small{opacity:.65;margin-left:2px}
+.ql-list{display:grid;gap:2px;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.ql-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.ql-row:last-child{border-bottom:0}
+.ql-row.off>div{opacity:.45;text-decoration:line-through}
+.ql-row small{display:block;margin-top:2px}
+.ql-add{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.ql-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ql-fit{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
+.ql-fit label{display:flex;gap:4px;align-items:center}
+/* Ask this next (live monitor, upgrade 31) */
+.qe-ask{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+.qe-ask .row{display:flex;gap:6px}
+.qe-ask .row .input{flex:1}
+.qe-ask .picks{display:flex;gap:6px;flex-wrap:wrap}
+.qe-ask .picks button{font:inherit;font-size:13px;text-align:left;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}

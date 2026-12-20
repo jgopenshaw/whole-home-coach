@@ -149,7 +149,7 @@ const QEUI = (() => {
     const quotes = st.quotes.slice(-3).reverse();
     const flag = q.flag && Date.now() - q.flag.at < 8000 ? q.flag : null;
     const pausing = q.wait && q.pauseAt && Date.now() - q.pauseAt < 3000;
-    const head = `<div class="qe-h"><span class="eyebrow">Next question${s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span>${s && s.source === 'ai' && !q.wait ? '<span class="pill ai" id="qeAi">AI</span>' : ''}<span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span><button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
+    const head = `<div class="qe-h"><span class="eyebrow">Next question${s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span>${s && s.source === 'ai' && !q.wait ? '<span class="pill ai" id="qeAi">AI</span>' : ''}${s && s.source === 'leader' && !q.wait ? `<span class="pill lead" id="qeLead">From ${esc(s.from || 'your leader')}</span>` : ''}<span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span><button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
     let body;
     if (q.wait) body = `<div class="qe-wait" id="qeWait">${pausing ? 'Pause. Count to three.' : 'Let them answer.'}</div><div><button class="btn small" data-act="qeskip">Next question anyway</button></div>`;
     else if (!s) body = `<div class="tip">Nothing to ask right now. Keep listening.</div>`;
@@ -167,6 +167,16 @@ const QEUI = (() => {
       ${taps}</div>`;
   }
 
+  /** The pod leader sent a question from the live monitor: it becomes the next question until the rep asks it or the homeowner talks. */
+  function leaderAsk(text, from) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!on() || !t) return false;
+    const q = state();
+    q.sug = { question: t, alternates: [], rung: null, topic: 'general', stage: q.stage, why: `${from || 'Your leader'} suggests asking this next`, source: 'leader', from: from || null, id: 'lead.' + Date.now() };
+    q.wait = false; q.alt = false; q.quiet = false; q.aiTok = (q.aiTok || 0) + 1;   // an AI answer still on its way does not replace it
+    q.st.lastSuggestion = { id: q.sug.id, text: t };
+    return true;
+  }
   /** What is saved with the visit (field_data.qe): their #1 priority and pains in their own words, the agreement, the buyer.
       Company data only: used for the job notes, the follow-up email and later rehash calls; never in the learning store. */
   function record() {
@@ -195,7 +205,7 @@ const QEUI = (() => {
   function snap() {
     if (!on() || !F.qe || !F.qe.st) return null;
     const q = F.qe, st = q.st, B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
-    return { q: q.sug && !q.wait ? q.sug.question : null, ai: !!(q.sug && q.sug.source === 'ai'), rung: q.sug && q.sug.rung || null, why: q.sug && q.sug.why || null, wait: !!q.wait, buyer: st.buyer, quiet: !!q.quiet,
+    return { q: q.sug && !q.wait ? q.sug.question : null, ai: !!(q.sug && q.sug.source === 'ai'), lead: !!(q.sug && q.sug.source === 'leader'), stage: q.stage || null, track: st.track, rung: q.sug && q.sug.rung || null, why: q.sug && q.sug.why || null, wait: !!q.wait, buyer: st.buyer, quiet: !!q.quiet,
       must: B.must.map(k => ({ k, asked: !!(st.topics[k] && st.topics[k].asked), rung: st.topics[k] && st.topics[k].rung || null })),
       flag: q.flag && Date.now() - q.flag.at < 60000 ? q.flag.type : null,
       flags: st.log.filter(l => l.who === 'rep').reduce((t, l) => { for (const f of l.flags) t[f] = (t[f] || 0) + 1; return t }, {}),
@@ -208,13 +218,13 @@ const QEUI = (() => {
     const fl = Object.entries(d.flags || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
     return `<div class="card" id="qeMon" style="display:grid;gap:8px"><div class="rec-top"><h3>Question coach</h3><span class="pill plain">${esc(B.name)}</span></div>
       <div class="tip">${d.quiet ? `${esc(who)} has the question coach hidden.` : d.wait ? `${esc(who)} just asked. Waiting for the homeowner.` : d.q ? `On ${esc(who)}'s screen now${d.rung ? ' · ' + esc(QE_RUNG_LABEL[d.rung] || d.rung) : ''}:` : 'No question on screen.'}</div>
-      ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:16px">${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
+      ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:16px">${d.lead ? '<span class="pill lead">Sent by you</span> ' : ''}${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
       <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
       ${(d.quotes || []).length ? `<div class="qe-quotes">${d.quotes.map(x => `<span>“${esc(x)}”</span>`).join('')}</div>` : ''}
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
   }
-  return { conf, sync, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier };
+  return { conf, sync, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier, leaderAsk };
 })();
 window.QEUI = QEUI;
 

@@ -422,6 +422,8 @@ const LIVE={state:{connected:0,of:0},last:'',lastAt:0,consoleAt:0,id:null,
       if(m.discount){F.leadDiscount=m.discount;toast(`Discount approved by ${LEAD}. Option 2 updated.`)}else toast(`${LEAD}: ${m.text}`)}
     else if(m.type==='cue'){if(m._at&&Date.now()-m._at>5*60e3)return;   // a live prompt that arrived after a long dead spot is no longer useful
       F.cue={text:m.text,at:clock(),trig:m.label||''};F.tx.push({cue:m.text,at:clock()});if(m.key&&F.fired&&F.fired[m.key])F.fired[m.key].sent='console';if(!F.coachOpen)toast('Coach: '+m.text)}
+    else if(m.type==='qe_ask'){if(m._at&&Date.now()-m._at>5*60e3)return;   // Ask this next, from the live monitor (upgrade 31)
+      if(window.QEUI&&QEUI.leaderAsk(m.text,LEAD))toast(`${LEAD}: ask this next`);else coachPush({from:'lead',text:'Ask: '+m.text})}
     else if(m.type==='commit'){Services.store.set('whcoach_commit',m);toast(`${LEAD} set your focus for the week`);if(V.view==='coaching'||V.view==='today')render();return}
     else if(m.type==='guide'){F.guide={sid:m.sid,text:m.text};F.guided[m.sid]='sent';coachPush({from:'lead',text:m.text});toast(`${LEAD} sent you guidance`)}
     persistVisit();refresh()},

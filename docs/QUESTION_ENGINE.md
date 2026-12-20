@@ -334,3 +334,13 @@ The engine's brief (their #1 priority, each pain in their best words, who it aff
 - **Follow-up stage.** `Questions.setEarlier(state, words)` loads the earlier visit; on a `followup` step `qeFollowupNext` asks, in order: `followup.priority` "When we met, you said “…”. Is that still going on?", up to two `followup.pain.<topic>` "Last time you mentioned “…”. How has that been since?", `followup.changed`, and when they agreed up front `followup.contract` "Of the right company, the right solution and a fair price, which one held you back?". Each passes the six rules.
 - The phone gets the words from `earlier_words(customer_ref, exclude)`: the latest earlier visit on the same job in the same company, those fields only.
 - Step defaults are per track (`conf(step, track)`): call center `discovery` is `qualify`, or `followup` when earlier words exist; CSR steps are off by default.
+
+## The company's library
+
+`Questions.applyLibrary({hidden, added})` hides built-in questions by id and adds company questions; `Questions.library()` is what the engine picks from (`qePool`, library matching). Each added question must pass `Questions.libCheck`: a known stage, topic, rung and track, at most 160 characters, only the `{quote}` `{person}` `{season}` `{number}` slots, and the six rules (checked with the slots filled in). Company questions carry the tag `company` and score one point higher when they fit as well as a built-in one. Must-asks are separate and cannot be hidden.
+
+Stored in `tenants.question_library`, changed only through `set_question_library` (managers and admins; shape-checked, logged as `settings.question_library_set`). It is company wording, not customer data, so everyone in the company reads it.
+
+## Ask this next (live monitor)
+
+The leader's question reaches the phone as `{type:'qe_ask', text}` over the live link. `QEUI.leaderAsk(text, from)` makes it the next question (`source: 'leader'`), un-hides the card, and cancels any AI answer still on its way. The snapshot sends `lead: true` back so the monitor shows "Sent by you". Quick picks on the monitor: a dig into the homeowner's last words (10 words or fewer), then the must-asks not asked yet, worded for the buyer; all pass the six rules.

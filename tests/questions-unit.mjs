@@ -281,6 +281,31 @@ ok('close: back to the agreement, one part at a time, with their priority', /rig
 ok('close: says it is going back to what they agreed', seenC.every(([, w]) => /^Back to what you agreed up front: (right company|right solution|fair price)$/.test(w)), seenC);
 ok('think-it-over goes back to the three things', Q.QE_LIBRARY.some(q => q.stage === 'objection' && q.topic === 'think' && /company, the solution, or the price/.test(q.text)));
 st = Q.newState({ track: 'tech', month: 12 }); st.stage = 'commit'; ok('no sales close questions on the tech track', !Q.next(st) || !/right company/.test(Q.next(st).question));
+
+// ---- the company's library (upgrade 31) ----
+{
+  ok('library: a good company question passes', Q.libCheck({ stage: 'uncover', topic: 'comfort', rung: 'effect', track: 'both', text: 'What does a hot afternoon look like for {person}?' }).ok);
+  const bad = [
+    [{ stage: 'uncover', topic: 'comfort', track: 'both', text: "Wouldn't you agree a new system is better?" }, 'leading'],
+    [{ stage: 'uncover', topic: 'comfort', track: 'both', text: 'Is it hot?' }, 'closed'],
+    [{ stage: 'uncover', topic: 'comfort', track: 'both', text: 'How old is it and when was it serviced?' }, 'stacked'],
+    [{ stage: 'frame', topic: 'general', track: 'sales', text: 'What budget did you have in mind?' }, 'budget_early'],
+  ];
+  for (const [x, rule] of bad) { const c = Q.libCheck(x); ok('library: turned away (' + rule + ')', !c.ok && c.rule === rule, c) }
+  ok('library: unknown stage, topic, slot or too long are turned away', !Q.libCheck({ stage: 'x', topic: 'general', track: 'both', text: 'What happened?' }).ok
+    && !Q.libCheck({ stage: 'frame', topic: 'weather', track: 'both', text: 'What happened?' }).ok && !Q.libCheck({ stage: 'frame', topic: 'general', track: 'both', text: 'What about {pet}?' }).ok
+    && !Q.libCheck({ stage: 'frame', topic: 'general', track: 'both', text: 'What ' + 'x'.repeat(160) + '?' }).ok);
+  const r = Q.applyLibrary({ hidden: ['frame.general.-.s1', 'no.such.id'], added: [{ id: 'co.1', stage: 'frame', topic: 'general', track: 'sales', text: 'What brought you to call us this week?', fit: ['driver', 'nope'] },
+    { id: 'co.2', stage: 'frame', topic: 'general', track: 'sales', text: 'Do you like it?' }] });
+  ok('library: keeps good questions, drops bad ones and unknown ids', r.hidden === 1 && r.added === 1 && r.rejected.length === 1, r);
+  ok('library: hidden questions are not suggested', !Q.library().some(q => q.id === 'frame.general.-.s1') && Q.library().some(q => q.id === 'co.1' && q.company && q.fit.join() === 'driver'));
+  let st = Q.newState({ track: 'sales', month: 12 }); st.stage = 'frame';
+  ok('library: the company wording wins when it fits', Q.next(st).question === 'What brought you to call us this week?', Q.next(st));
+  st = Q.newState({ track: 'tech', month: 12 }); st.stage = 'frame';
+  ok('library: a sales-only company question is not offered on a tech visit', Q.next(st).question !== 'What brought you to call us this week?');
+  Q.applyLibrary({});
+  ok('library: an empty library is the built-in one', Q.library() === Q.QE_LIBRARY);
+}
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) { console.log('FAILED:\n - ' + fails.join('\n - ')); process.exit(1) }
 console.log('ALL QUESTION ENGINE TESTS PASSED');

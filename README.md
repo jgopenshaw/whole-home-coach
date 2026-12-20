@@ -37,6 +37,13 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
+## Questions in the leader console (new in 0.31.0)
+
+- **Settings > Question library:** browse the questions the Question coach picks from, by stage. Hide any that don't sound like your company and add your own wording (stage, topic, ladder rung, sales or tech, best buyer types). Each new question is checked against the six rules as you type; only managers and admins edit. Saved with `set_question_library` (shape-checked and logged); every phone loads it at sign-in and checks each question again. Must-asks stay on every visit. Demo mode keeps it in the browser.
+- **Live monitor > Ask this next:** one tap sends a question to the phone's Question coach: a dig into the homeowner's last words, or a must-ask not asked yet, worded for the buyer. Or write one (it must pass the six rules). On the phone it shows as the next question, marked "From <leader>", until it is asked and answered; one more than 5 minutes late is dropped.
+- **Visit page > Questions:** their #1 priority and pains in their words, the upfront agreement, a ready rehash opener, and the questions asked replayed through the engine (how many, how many open, how deep each must-ask went, habits to work on).
+- **Tests:** `backend/tests/question_library_test.sql`, `tests/questions-unit.mjs` (library checks), `tests/browser/console-questions-e2e.mjs`.
+
 ## Their words through the job (new in 0.30.0)
 
 What the homeowner said stays with the job after the visit, in their words, never reworded into ours.

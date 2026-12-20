@@ -141,6 +141,7 @@ function renderVisit() {
      ${summaryCardHTML(b)}
      ${reviewCardHTML(b)}
      ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
+     ${visitQuestionsHTML(b)}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(srcLabel).map(k => `<option value="${k}" ${RECS.src === k ? 'selected' : ''}>${srcLabel[k]}</option>`).join('')}</select></div>
@@ -162,6 +163,37 @@ function renderVisit() {
      <div class="card" style="display:grid;gap:8px"><h3>Notes</h3>${notes || '<div class="muted">No notes yet.</div>'}
       <textarea class="input" id="recNote" rows="3" placeholder="Coaching note for this visit"></textarea><div><button class="btn" data-act="recnote">Save note</button></div></div>
     </div>`;
+}
+
+/* ---------- Questions on a visit (upgrade 31) ----------
+   What the homeowner said, in their words (saved by the phone in field_data.qe), and the questions the employee asked,
+   replayed through the Question Engine from the transcript: how many, how many open, how deep each must-ask went,
+   and the habits to work on. The full discovery score comes with the call review. */
+function visitQuestionsHTML(b) {
+  if (!window.Questions) return '';
+  const w = (b.field_data || {}).qe || null, i = b.interaction || {};
+  const tx = (b.transcript || []).filter(l => !l.relevance || l.relevance === 'conversation');
+  const st = Questions.newState({ track: i.track === 'tech' ? 'tech' : 'sales', month: i.started_at ? new Date(i.started_at).getMonth() + 1 : null, buyer: w && w.buyer });
+  if (w && w.buyer) Questions.setBuyer(st, w.buyer);
+  for (const l of tx) if (l.speaker === 'employee' || l.speaker === 'customer') Questions.update(st, { sp: l.speaker === 'employee' ? 'R' : 'H', text: l.text });
+  const reps = st.log.filter(l => l.who === 'rep'), qs = reps.filter(l => /\?/.test(l.text));
+  if (!w && !qs.length) return '';
+  const flags = reps.reduce((t, l) => { for (const f of l.flags || []) t[f] = (t[f] || 0) + 1; return t }, {});
+  const openN = qs.filter(l => Questions.checkQuestion(l.text, st).ok).length;
+  const B = Questions.QE_BUYERS[st.buyer] || Questions.QE_BUYERS.neutral;
+  const must = B.must.map(k => { const T = st.topics[k]; return `<span class="qp-dot${T && T.asked ? ' on' : ''}${T && (T.rung === 'future' || T.rung === 'tie') ? ' deep' : ''}">${esc(QE_MUST_LABEL[k] || k)}${T && T.rung ? ' · ' + esc(QE_RUNG_LABEL[T.rung]) : ''}</span>` }).join('');
+  const fl = Object.entries(flags).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const top = w && (w.priority || (w.pains || [])[0] && w.pains[0].quote);
+  const words = w ? `<span class="eyebrow">In their words</span>
+      ${w.priority ? `<div class="qe-pain top"><b>#1 priority</b> “${esc(w.priority)}”</div>` : ''}
+      ${(w.pains || []).filter(p => p.quote !== w.priority).map(p => `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.topic)}</b> “${esc(p.quote)}”${p.person ? ` <span class="muted">· ${esc(String(p.person).replace(/^your /, 'their '))}</span>` : ''}</div>`).join('')}
+      <div class="tip">Upfront agreement: ${w.contract === 'agreed' ? 'agreed' : w.contract === 'open' ? 'they raised a concern' : w.contract === 'asked' ? 'asked, no clear answer' : 'not set'}${w.buyer && w.buyer !== 'neutral' ? ` · Buyer: ${esc((Questions.QE_BUYERS[w.buyer] || {}).name || w.buyer)}` : ''}</div>
+      ${top ? `<div class="tip"><b>Rehash opener:</b> “When we met, you said "${esc(top)}". Is that still going on?”</div>` : ''}` : '';
+  const asked = qs.length ? `<span class="eyebrow" style="margin-top:6px">Questions asked</span>
+      <div class="tip">${qs.length} question${qs.length > 1 ? 's' : ''} · ${openN} open (${Math.round(100 * openN / qs.length)}%)</div>
+      <div class="qp-dots">${must}</div>
+      ${fl.length ? `<div class="tip">Habits to work on: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : '<div class="tip">No habit flags on this visit.</div>'}` : '';
+  return `<div class="card" id="visitQe" style="display:grid;gap:6px"><h3>Questions</h3>${words}${asked}</div>`;
 }
 
 /* ---------- Team ---------- */
