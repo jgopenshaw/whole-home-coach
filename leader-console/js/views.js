@@ -45,7 +45,7 @@ function templatesHTML(){
    and published with the process; built-in steps have defaults until a leader changes them. */
 function qeBuilderHTML(s,who){
   if(!window.QEUI)return '';
-  const c=QEUI.conf(s),stages=['frame','uncover','outcome','qualify','summary','inspect','reframe','present','commit','turnover','followup'];
+  const c=QEUI.conf(s,B.track),stages=['frame','uncover','outcome','qualify','summary','inspect','reframe','present','commit','turnover','followup'];
   return `<div class="card" id="qeBuild" style="display:grid;gap:10px"><div class="edhead"><div><h3>Question coach <span class="pill ai">Shown in app</span></h3>
     <div class="tip">One next question at a time on this step, built from what the homeowner just said and shaped to the buyer type. The ${esc(who)} can hide it with one tap.</div></div>
     <button class="btn small ${c.on?'':'primary'}" data-act="qebon">${c.on?'Turn off':'Turn on'}</button></div>
@@ -197,7 +197,7 @@ function useTemplate(t,label){
 function tplCopy(t,name){const c=JSON.parse(JSON.stringify(t));c.id=nid('tpl');c.name=name;c.version=1;c.builtin=false;delete c.publishedAt;delete c.editedAt;delete c.via;return c}
 Object.assign(ACT,{
   /* templates */
-  qebon:()=>{const s=bStep(V.sel);if(!s)return;const c=QEUI.conf(s);s.qe={on:!c.on,stage:c.stage};bsave();renderBuilder()},
+  qebon:()=>{const s=bStep(V.sel);if(!s)return;const c=QEUI.conf(s,B.track);s.qe={on:!c.on,stage:c.stage};bsave();renderBuilder()},
   qebstage:a=>{const s=bStep(V.sel);if(!s)return;s.qe={on:true,stage:a.dataset.k};bsave();renderBuilder()},
   tedit:a=>{B=tplById(a.dataset.id);LIB.editing=B.id;libSave();V.sel=B.steps[0].id;V.open=null;V.topen=null;renderBuilder()},
   tuse:a=>{const t=tplById(a.dataset.id);if(!t)return;if(t.publishedAt&&t.editedAt&&t.editedAt>Date.parse(t.publishedAt))t.version++;useTemplate(t,'Switched')},

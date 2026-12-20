@@ -34,7 +34,33 @@ export type VisitInput = {
   principles?: string | null;   // the company's guiding principles (tenants.ai_principles); empty = the default
   facts?: string | null;        // its approved customer-facing facts (tenants.ai_company_facts); none = no company claims
   avoid?: string[] | null;      // its "don't say" phrases (tenants.ai_avoid_phrases)
+  words?: TheirWords | null;    // their #1 priority, pains and the upfront agreement, in their own words (Question Engine, field_data.qe)
 };
+
+/** What the Question Engine captured on the phone, in the homeowner's own words. */
+export type TheirWords = { priority: string | null; contract: "agreed" | "open" | "asked" | null; pains: { topic: string; quote: string; person: string | null }[] };
+const cutW = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+/** Read field_data.qe safely: short strings only, at most 5 pains; null when nothing was captured. */
+export function wordsOf(fieldData: unknown): TheirWords | null {
+  const q = (fieldData && typeof fieldData === "object" ? (fieldData as { qe?: unknown }).qe : null) as Record<string, unknown> | null;
+  if (!q || typeof q !== "object") return null;
+  const pains = (Array.isArray(q.pains) ? q.pains : []).slice(0, 5).map((p) => {
+    const x = (p || {}) as Record<string, unknown>;
+    return { topic: cutW(x.topic, 20) || "general", quote: cutW(x.quote, 200), person: x.person ? cutW(x.person, 40).replace(/^your /i, "their ") : null };
+  }).filter((p) => p.quote);
+  const priority = q.priority ? cutW(q.priority, 200) : null;
+  const contract = ["agreed", "open", "asked"].includes(String(q.contract)) ? q.contract as TheirWords["contract"] : null;
+  return priority || pains.length || contract ? { priority, contract, pains } : null;
+}
+/** The lines every writing AI gets about their words. */
+export function wordsLines(w: TheirWords | null | undefined): string[] {
+  if (!w) return [];
+  const out = ["", "In the customer's own words (captured on the phone during the visit; use their words, do not reword them into ours):"];
+  if (w.priority) out.push(`- Their #1 priority: "${w.priority}"`);
+  for (const p of w.pains.filter((p) => p.quote !== w.priority)) out.push(`- ${p.topic}: "${p.quote}"${p.person ? ` (about ${p.person})` : ""}`);
+  if (w.contract) out.push(`- Upfront agreement (if it is the right company, the right solution and a fair price, they move forward): ${w.contract === "agreed" ? "they agreed" : w.contract === "open" ? "they raised a concern" : "asked, no clear answer"}`);
+  return out;
+}
 
 export type Urgency = "safety" | "now" | "soon" | "watch";
 export type Summary = {
@@ -149,6 +175,7 @@ export function buildPrompt(v: VisitInput): string {
     for (const o of v.options) out.push(`- ${o.title}: ${money(o.price)}${o.chosen ? " (chosen)" : ""}`);
   }
   if (v.priorities.length) out.push("", "Customer priorities found by the device's rules: " + v.priorities.map((p) => p.topic).join(", "));
+  out.push(...wordsLines(v.words));
   out.push("", `Transcript (${v.transcript.length ? v.transcriptSource || "best available" : "none"}):`);
   for (const l of v.transcript) out.push(`[${fmtMs(l.start_ms)}] ${who(l.speaker)}${l.tone ? " (stressed)" : ""}: ${l.text}`);
   if (!v.transcript.length) out.push("(no transcript for this visit)");

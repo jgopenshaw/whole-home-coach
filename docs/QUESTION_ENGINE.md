@@ -323,3 +323,14 @@ If the question fails, the answer is dropped (`status: guarded`). Alternates tha
 - Nothing said is stored.
 - Each call leaves a `model_runs` row (task `next_question`): stage, buyer, line count, rung and topic, or why it was guarded. No text.
 - The company's guiding principles, approved facts and don't-say list shape the wording.
+
+## Their words through the job
+
+The engine's brief (their #1 priority, each pain in their best words, who it affects, the upfront agreement) does not end with the visit.
+
+- `QEUI.record()` saves it with the visit (`field_data.qe`). Under the #1 priority's topic it keeps their own best words too, so the vivid line is not lost behind the priority answer.
+- Job notes get an "In their words" block; Home Health tips quote them (`said(topic)`).
+- The follow-up functions read it with `wordsOf()` (short strings, at most five pains, known agreement values only) and tell the writing AI to quote, not paraphrase.
+- **Follow-up stage.** `Questions.setEarlier(state, words)` loads the earlier visit; on a `followup` step `qeFollowupNext` asks, in order: `followup.priority` "When we met, you said “…”. Is that still going on?", up to two `followup.pain.<topic>` "Last time you mentioned “…”. How has that been since?", `followup.changed`, and when they agreed up front `followup.contract` "Of the right company, the right solution and a fair price, which one held you back?". Each passes the six rules.
+- The phone gets the words from `earlier_words(customer_ref, exclude)`: the latest earlier visit on the same job in the same company, those fields only.
+- Step defaults are per track (`conf(step, track)`): call center `discovery` is `qualify`, or `followup` when earlier words exist; CSR steps are off by default.

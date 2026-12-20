@@ -169,16 +169,26 @@ function salesSummary(){
 /* ---------- job notes (signed-in visits) ----------
    Nothing is sent to a field service system yet, so a signed-in visit never says "synced". The wrap-up shows the
    job notes; "Finish visit and copy notes" saves the visit and copies them for the tech to paste into the job. */
+/** Their #1 priority, their pains in their own words and the upfront agreement, for the job notes (Question Engine). */
+function wordsNotes(){
+  const r=window.QEUI?QEUI.record():null;if(!r)return [];
+  const out=['In their words:'];
+  if(r.priority)out.push(`- #1 priority: "${r.priority}"`);
+  for(const p of r.pains.filter(p=>p.quote!==r.priority))out.push(`- ${({system:'System',comfort:'Comfort',dust:'Dust',bills:'Power bills',household:'Household',repairs:'Repairs',noise:'Noise'})[p.topic]||p.topic}: "${p.quote}"${p.person?' ('+p.person.replace(/^your /,'their ')+')':''}`);
+  if(r.contract)out.push(`- Upfront agreement (right company, right solution, fair price): ${r.contract==='agreed'?'agreed':r.contract==='open'?'they raised a concern':'asked'}`);
+  return out.length>1?out:[];
+}
 function jobNotes(){
   const d=F.data,j=F.job||{},lines=[];const add=(k,v)=>{if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))lines.push(k+': '+(Array.isArray(v)?v.join(', '):v))};
   lines.push(`Job ${j.id||''}${j.booked?' · '+j.booked:''} · ${new Date().toLocaleDateString()}`);
   if(isConv(trackOf(P))){
     for(const s of visibleSteps())for(const f of s.fields)if(f.type!=='task'&&f.type!=='photo'&&isAnswered(f))add(f.label,d[f.id]);
-    add('Outcome',d.f_outcome);add('Next step',d.f_install||d.f_slot||d.f_fu);return lines.join('\n');
+    add('Outcome',d.f_outcome);add('Next step',d.f_install||d.f_slot||d.f_fu);lines.push(...wordsNotes());return lines.join('\n');
   }
   add('Equipment',[d.f_systype,d.f_model,d.f_age?d.f_age+' years old':''].filter(Boolean).join(' · '));
   add('Concern',d.f_concern);
   const pr=priorities().slice(0,3).map(p=>p.short.toLowerCase());add('What matters most to them',[d.f_priority,...pr].filter(Boolean).filter((x,i,a)=>a.findIndex(y=>String(y).toLowerCase()===String(x).toLowerCase())===i).join(', '));
+  lines.push(...wordsNotes());
   const tested=allChecks().filter(x=>x.d&&x.d.r);
   if(tested.length){lines.push('Test results:');for(const x of tested)lines.push(`- ${x.f.label}: ${x.d.r==='pass'?'pass':x.d.r==='fail'?'FAIL':'N/A'}${x.d.v!=null&&x.d.v!==''?' ('+x.d.v+(x.f.unit?' '+x.f.unit:'')+')':''}${x.d.note?' · '+x.d.note:''}`)}
   const pp=proposal();

@@ -63,6 +63,8 @@ jobs:
           grep -q "ALL BUYER READ TESTS PASSED" buyer.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/practice_test.sql | tee practice.out
           grep -q "ALL PRACTICE TESTS PASSED" practice.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/earlier_words_test.sql | tee earlier.out
+          grep -q "ALL EARLIER WORDS TESTS PASSED" earlier.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check

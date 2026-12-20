@@ -24,10 +24,16 @@
    ========================================================= */
 const QE_STEP_STAGE = {
   // sales consultation
-  warmup: 'frame', buyer: 'uncover', discovery: 'uncover', audit: 'inspect', summary: 'summary', options: 'present', objections: 'present', salesclose: 'commit',
+  sales: { warmup: 'frame', buyer: 'uncover', discovery: 'uncover', audit: 'inspect', summary: 'summary', options: 'present', objections: 'present', salesclose: 'commit' },
   // technician visit
-  arrive: 'uncover', review: 'inspect', present: 'reframe', close: 'turnover',
+  tech: { arrive: 'uncover', review: 'inspect', present: 'reframe', close: 'turnover' },
+  // outbound calls: qualify a new lead; a rehash or follow-up on a job we visited opens with their words from the visit (upgrade 30)
+  outbound: { discovery: 'qualify' },
+  // inbound calls: off until a leader turns it on
+  csr: {},
 };
+const qeTrack = t => QE_STEP_STAGE[t] ? t : 'sales';
+const qeDefault = (key, track) => QE_STEP_STAGE[qeTrack(track)][key] || null;
 const QE_STAGE_LABEL = { frame: 'Opening', uncover: 'Discovery: must-asks and ladders', situation: 'Home facts', outcome: 'What they want', qualify: 'Qualify (sales only)', summary: 'Recap in their words',
   inspect: 'Show and ask', reframe: 'Repair or replace', present: 'Options check-ins', commit: 'Commitment', turnover: 'Turnover to a comfort advisor', followup: 'Follow-up call' };
 const QE_RUNG_LABEL = { facts: 'Facts', effect: 'Effect', future: 'Future', tie: 'Tie-back' };
@@ -67,16 +73,19 @@ const QEUI = (() => {
     }).catch(() => { });
   }
   /** This step's Question coach: the process setting, else the built-in default for its key. */
-  function conf(s) {
+  function conf(s, track) {
     if (!s) return { on: false, stage: null };
-    if (s.qe && typeof s.qe === 'object') return { on: s.qe.on !== false, stage: s.qe.stage || QE_STEP_STAGE[s.key] || 'uncover' };
-    const st = QE_STEP_STAGE[s.key];
+    const tr = track || (typeof trackOf === 'function' && typeof P !== 'undefined' && P ? trackOf(P) : 'sales');
+    if (s.qe && typeof s.qe === 'object') return { on: s.qe.on !== false, stage: s.qe.stage || qeDefault(s.key, tr) || 'uncover' };
+    let st = qeDefault(s.key, tr);
+    if (st === 'qualify' && tr === 'outbound' && typeof F !== 'undefined' && F && F.qeEarlier) st = 'followup';   // we have their words: it's a rehash or follow-up call
     return { on: !!st && s.special !== 'hh', stage: st || 'uncover' };
   }
   const trackKind = () => (typeof trackOf === 'function' && P && trackOf(P) === 'tech') ? 'tech' : 'sales';
   const spOf = sp => ['T', 'R'].includes(sp) ? 'R' : ['H', 'H2'].includes(sp) ? 'H' : null;
   function state() {
-    if (!F.qe || !F.qe.st) F.qe = { st: Questions.newState({ track: trackKind(), month: new Date().getMonth() + 1, buyer: F.data && F.data.f_bstyle }), n: 0, sug: null, wait: false, flag: null, quiet: !!(F.qe && F.qe.quiet), alt: false, stage: null, buyer: null, tapTopic: null };
+    if (!F.qe || !F.qe.st) { setTimeout(loadEarlier, 0); F.qe = { st: Questions.newState({ track: trackKind(), month: new Date().getMonth() + 1, buyer: F.data && F.data.f_bstyle }), n: 0, sug: null, wait: false, flag: null, quiet: !!(F.qe && F.qe.quiet), alt: false, stage: null, buyer: null, tapTopic: null };
+      if (F.qeEarlier) Questions.setEarlier(F.qe.st, F.qeEarlier) }
     return F.qe;
   }
   /** Feed every new transcript line to the engine; keep the stage and buyer current; pick the next question when it is due. */
@@ -114,6 +123,10 @@ const QEUI = (() => {
   }
   /** Present with their words: the #1 priority, each pain in their words, who it affects, and the upfront agreement. */
   function briefHTML(st, stage) {
+    if (stage === 'followup' && st.earlier) { const e = st.earlier;
+      return `<div class="qe-brief" id="qeBrief"><div class="eyebrow">What they said at the visit</div>${e.priority ? `<div class="qe-pain top"><b>#1 priority</b> “${esc(e.priority)}”</div>` : ''}
+        ${e.pains.filter(p => p.quote !== e.priority).slice(0, 3).map(p => `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.topic)}</b> “${esc(p.quote)}”${p.person ? ` <span class="muted">· ${esc(p.person)}</span>` : ''}</div>`).join('')}
+        <div class="tip">Upfront agreement at the visit: ${e.contract === 'agreed' ? 'agreed' : e.contract === 'open' ? 'they had a concern' : 'not set'}.</div></div>` }
     if (!['summary', 'present', 'commit', 'objection'].includes(stage) && !st.objection) return '';
     const br = Questions.brief(st); if (!br.pains.length && !br.priority && !br.contract) return '';
     const ag = br.contract === 'agreed' ? '<span class="pill pass">Agreed</span> Right company, right solution, fair price: go back to it at the close.'
@@ -154,6 +167,30 @@ const QEUI = (() => {
       ${taps}</div>`;
   }
 
+  /** What is saved with the visit (field_data.qe): their #1 priority and pains in their own words, the agreement, the buyer.
+      Company data only: used for the job notes, the follow-up email and later rehash calls; never in the learning store. */
+  function record() {
+    if (!on() || !F.qe || !F.qe.st) return undefined;
+    const st = F.qe.st, br = Questions.brief(st);
+    if (!br.priority && !br.pains.length && !br.contract) return undefined;
+    return { v: 1, priority: br.priority && br.priority.text || null, priority_topic: br.priority && br.priority.topic || null, contract: br.contract || null, buyer: st.buyer,
+      pains: br.pains.map(p => {   // the #1 priority is kept above; under its topic keep their own best words too
+        const q = p.top && p.quote === (br.priority && br.priority.text) ? Questions.bestQuote(st, p.topic) : null;
+        return { topic: p.topic, quote: q ? q.text.replace(/[.!?]+$/, '') : p.quote, person: p.person || null, rung: p.rung || null };
+      }).filter(p => p.quote).slice(0, 5) };
+  }
+  /** A follow-up or rehash call: load what the homeowner said at the earlier visit on this job (same company only). */
+  async function loadEarlier() {
+    if (!on() || !F.job || F.qeEarlier !== undefined) return;
+    F.qeEarlier = null;
+    if (!(typeof REAL === 'function' && REAL()) || !window.Backend || !Backend.db()) return;
+    const ref = String(F.job.customerId || F.job.id || '');
+    if (!ref) return;
+    try {
+      const { data } = await Backend.db().rpc('earlier_words', { p_customer_ref: ref, p_exclude: F.iid || null });
+      if (data && (data.priority || (data.pains || []).length)) { F.qeEarlier = data; const q = state(); Questions.setEarlier(q.st, data); q.sug = null; if (typeof refresh === 'function') refresh() }
+    } catch (e) { }
+  }
   /** What the phone sends with its live snapshot (small: one question, the dots, the last habit). */
   function snap() {
     if (!on() || !F.qe || !F.qe.st) return null;
@@ -177,7 +214,7 @@ const QEUI = (() => {
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
   }
-  return { conf, sync, cardHTML, snap, monHTML, asked, tap, state };
+  return { conf, sync, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier };
 })();
 window.QEUI = QEUI;
 
