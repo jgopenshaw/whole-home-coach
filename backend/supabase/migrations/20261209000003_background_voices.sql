@@ -1,6 +1,6 @@
 -- Whole-Home Coach 0003: background voices (TV, radio, music, other people in the house)
 -- ---------------------------------------------------------------------
--- Raw audio is kept as recorded. What changes is how the transcript is labelled:
+-- Raw audio is kept as recorded. What changes is how the transcript is labeled:
 --   transcript_segments.relevance  conversation | background | off_topic
 --     background = a speaker the filter judged not part of the visit (far from the phone, not talking with the tech)
 --     off_topic  = a line the AI cleanup pass judged not part of the visit (TV ad, lyrics, other room)

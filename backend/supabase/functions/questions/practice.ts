@@ -1,7 +1,7 @@
-// Whole-Home Coach: practice mode (upgrade 27). The AI plays the homeowner from a scenario card so a rep can practise
+// Whole-Home Coach: practice mode (upgrade 27). The AI plays the homeowner from a scenario card so a rep can practice
 // discovery questions. Pure except practiceAnswer() (the API call). Tested in practice_test.ts.
 //
-// In:  the card (from the shared Question Engine, QE_SCENARIOS), the buyer type the rep chose to practise against,
+// In:  the card (from the shared Question Engine, QE_SCENARIOS), the buyer type the rep chose to practice against,
 //      the conversation so far and the rep's new line.
 // Out: the homeowner's answer, whether it revealed the card's hidden fact, and the homeowner's mood.
 // The homeowner answers only what was asked: a closed or leading question gets a short answer, a stacked question an
@@ -55,7 +55,7 @@ const BUYER_PLAY: Record<string, string> = {
 export function practiceSystem(cardKey: string, buyer: string): string {
   const c = QE_SCENARIOS[cardKey] || QE_SCENARIOS.A;
   const b = QE_BUYERS[buyer] ? buyer : c.buyer;
-  return `You are role-playing a homeowner so a home service technician or sales consultant can practise asking good discovery questions. Stay in character. Never coach, never mention that you are an AI, never break the role.
+  return `You are role-playing a homeowner so a home service technician or sales consultant can practice asking good discovery questions. Stay in character. Never coach, never mention that you are an AI, never break the role.
 
 Your situation: ${c.brief}
 Your buyer type: ${BUYER_PLAY[b] || BUYER_PLAY.neutral}

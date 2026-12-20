@@ -106,7 +106,7 @@ What the homeowner said stays with the job after the visit, in their words, neve
 
 ## Practice questions (new in 0.27.0)
 
-- **Practise discovery before the call.** Field app > Coaching > **Practise your questions**, on every Coaching page. Pick a scenario card and the buyer type to practise against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
+- **Practice discovery before the call.** Field app > Coaching > **Practice your questions**, on every Coaching page. Pick a scenario card and the buyer type to practice against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
   - "It's fine"
   - The hot bedroom
   - The tune-up skeptic

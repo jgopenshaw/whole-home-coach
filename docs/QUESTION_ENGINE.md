@@ -161,9 +161,9 @@ Ids look like `ladder.any.effect.2` (with `s` or `t` before the number on sales-
 
 ## Practice questions
 
-Field app > Coaching > **Practise your questions**. It is on every Coaching page: technician, sales and call center.
+Field app > Coaching > **Practice your questions**. It is on every Coaching page: technician, sales and call center.
 
-1. The rep picks a scenario card and the buyer type to practise against: the card's own type or any other.
+1. The rep picks a scenario card and the buyer type to practice against: the card's own type or any other.
 2. A homeowner answers the rep's questions. The rep types, or speaks with the keyboard's microphone.
 3. After each question Coach shows any habit flag with its fix, and a better question to try. A climbed rung gets a "nice, one level deeper".
 4. **Coach, what next?** shows the engine's next question for this buyer, with the softer and deeper alternates.

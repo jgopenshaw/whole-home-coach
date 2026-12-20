@@ -41,7 +41,7 @@ a = Q.tagAnswer('Oh, yeah, actually. A capacitor two summers ago, and then somet
 ok('$900 is a number', a.signals.includes('number') && a.numbers.some(x => x.raw.includes('$900')), a);
 a = Q.tagAnswer('Well... my mom lives with us. She\'s 82, and the heat really gets to her.');
 ok('mom is a person', a.signals.includes('person') && a.people[0].toLowerCase() === 'my mom', a);
-a = Q.tagAnswer('A lot, honestly. I dust on Saturday and by Wednesday there\'s a grey film on the TV stand.');
+a = Q.tagAnswer('A lot, honestly. I dust on Saturday and by Wednesday there\'s a gray film on the TV stand.');
 ok('"film" is a vivid word, quoted word for word', a.signals.includes('vivid_word') && a.quotes.length && a.quotes.every(q => a.text.includes(q)), a);
 a = Q.tagAnswer("It's an old one, but it got us through. I figure I'll just run it till it dies.");
 ok('run it till it dies = plan to wait', a.signals.includes('wait_plan'), a.signals);
@@ -219,7 +219,7 @@ ok('practice score: hidden fact found = 10', sc.lines.find(l => l.key === 'hidde
 ok('practice score: the statement and the stacked question are habits', sc.habits.some(h => h.type === 'telling') && sc.habits.some(h => h.type === 'stacked'), sc.habits);
 ok('practice score: a statement is not counted as a question', sc.questions === 5, sc.questions);
 st = practice('E'); ok('practice must-asks follow the buyer (Ready: 3)', /of 3 asked/.test(Q.practiceScore(st).lines[0].why), Q.practiceScore(st).lines[0]);
-st = practice('B', 'analytical'); ok('any card can be practised as any buyer type', st.buyer === 'analytical');
+st = practice('B', 'analytical'); ok('any card can be practiced as any buyer type', st.buyer === 'analytical');
 ok('findsHidden matches the card rule', Q.findsHidden('F', 'Who lives here with you?') && !Q.findsHidden('F', 'How are your bills?'));
 // a perfect-ish run on card D scores high
 st = practice('D');

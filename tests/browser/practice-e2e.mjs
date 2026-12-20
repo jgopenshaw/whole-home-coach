@@ -27,7 +27,7 @@ const lastHo = async page => (await page.locator('#qpTx .tx.ho').last().textCont
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e))); await block(page);
   await page.goto(FIELD + '#coaching'); await page.waitForSelector('#qpCard', { timeout: 8000 });
   const pick = await page.textContent('#qpCard');
-  check('demo: practice card on the Coaching page', /Practise your questions/.test(pick) && /Practice homeowner/.test(pick) && /Only your score is saved/.test(pick), pick.slice(0, 300));
+  check('demo: practice card on the Coaching page', /Practice your questions/.test(pick) && /Practice homeowner/.test(pick) && /Only your score is saved/.test(pick), pick.slice(0, 300));
   check('demo: six scenario cards', (await page.locator('#qpCard [data-act=qpcard]').count()) === 6);
   await page.click('#qpCard [data-act=qpcard][data-k=F]');
   await page.click('#qpCard [data-act=qpbuyer][data-k=driver]');
@@ -64,7 +64,7 @@ const lastHo = async page => (await page.locator('#qpTx .tx.ho').last().textCont
   const mc = await page.textContent('#mcPractice');
   check('demo: My calls shows practice this week', /1\s*practice run this week · best\s*\d+\/100/.test(mc) && /Closed questions/.test(mc), mc);
   await page.click('#mcPractice [data-act=qpgo]'); await page.waitForSelector('#qpCard');
-  check('demo: Practise now opens the practice card', /Your last practice runs \(this phone\)/.test(await page.textContent('#qpCard')));
+  check('demo: Practice now opens the practice card', /Your last practice runs \(this phone\)/.test(await page.textContent('#qpCard')));
   // the sales track and the CSR track get it too
   for (const r of ['sales', 'csr']) {
     await page.evaluate(k => { Services.store.set('whcoach_role', k); P = typeof seedFor === 'function' ? seedFor(k) : P }, r).catch(() => { });

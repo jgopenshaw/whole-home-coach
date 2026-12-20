@@ -808,7 +808,7 @@ function qeSummary(s){
    in the demo, when the company has outside AI off, and as the fallback when the AI is slow or fails. Both follow the
    same rules: answer only what was asked; a closed or leading question gets a short answer; a stacked question gets an
    answer to the last part only; the hidden fact comes out only when a question finds it; warm up when the rep is
-   curious, cool down when they push. Each card has a buyer type; the rep can practise any card as any buyer type.
+   curious, cool down when they push. Each card has a buyer type; the rep can practice any card as any buyer type.
    Script rows per topic: s = short (closed or leading question), f = facts, e = effect, u = future. */
 const QE_SCENARIOS={
   A:{key:'A',title:'"It\'s fine"',buyer:'analytical',track:'both',age:14,mood:'neutral',
@@ -868,7 +868,7 @@ const QE_SCENARIOS={
       say:'Well... my mom lives with us. She\'s 82, and the heat really gets to her. Last time it went out she ended up at urgent care.'},
     script:{system:{s:'It works.',f:'It\'s an old one, but it got us through. I figure I\'ll just run it till it dies.',e:'For me? I\'d manage. I can tough it out a few days.',u:'Call somebody, I guess. Get it fixed or get a new one.'},
       household:{s:'Three of us.',f:'Me, my wife, and my mom lives with us.',e:'It was awful. Took two days to get someone out. She got dizzy and confused and we took her to urgent care.',u:'Same thing, or worse. She\'s older now. Maybe I need to look at this before it breaks.'},
-      dust:{s:'Some.',f:'More than I\'d like. The vents have that grey fuzz around them.',e:'It\'s annoying. I\'m dusting all the time.',u:'More coughing, more dusting.'},
+      dust:{s:'Some.',f:'More than I\'d like. The vents have that gray fuzz around them.',e:'It\'s annoying. I\'m dusting all the time.',u:'More coughing, more dusting.'},
       bills:{s:'Not great.',f:'July was close to $450. It keeps creeping up.',e:'We cut back on eating out.',u:'Bills keep going up and I\'m still waiting for the thing to die.'},
       comfort:{s:'It keeps up.',f:'It keeps up, mostly. The back bedroom gets warm.',e:'We get by.',u:'Same.'},
       repairs:{s:'A few.',f:'A couple of small ones. Nothing big.',e:'It adds up.',u:'More of them, probably.'}}}

@@ -106,7 +106,7 @@ function renderBuilder(){
       <div>${fields||'<div class="empty">No items yet. Add a checklist item, check, reading, pick list, text or photo.</div>'}</div>
     </div>
     <div class="card" style="display:grid;gap:12px">
-      <div class="edhead"><div><h3>Live coach triggers <span class="pill ai">Console</span></h3><div class="tip">Rules the console runs on the live transcript during this step. When one fires, the prompt appears on the live monitor and goes to the ${who}'s phone. Phone transcription has no speaker labels yet, so "Rep" and "Homeowner" rules match anyone's words and talk ratio needs the demo or labelled audio.</div></div>
+      <div class="edhead"><div><h3>Live coach triggers <span class="pill ai">Console</span></h3><div class="tip">Rules the console runs on the live transcript during this step. When one fires, the prompt appears on the live monitor and goes to the ${who}'s phone. Phone transcription has no speaker labels yet, so "Rep" and "Homeowner" rules match anyone's words and talk ratio needs the demo or labeled audio.</div></div>
         <button class="btn small" data-act="addtrig">+ Add trigger</button></div>
       <div>${trigs||'<div class="empty">No triggers on this step.</div>'}</div>
     </div>

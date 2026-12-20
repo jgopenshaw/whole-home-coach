@@ -30,7 +30,7 @@ function recPracticeHTML(emp) {
   if (rows === undefined) recLoadPractice(emp.id);
   const first = esc((emp.name || '').split(' ')[0] || 'They');
   if (!Array.isArray(rows)) return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3><div class="muted">Loading…</div></div>`;
-  if (!rows.length) return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3><div class="tip">${first} has not practised in the last 30 days. Practice is on their phone under Coaching.</div></div>`;
+  if (!rows.length) return `<div class="card" id="recPractice" style="display:grid;gap:8px"><h3>Practice questions</h3><div class="tip">${first} has not practiced in the last 30 days. Practice is on their phone under Coaching.</div></div>`;
   const avg = Math.round(rows.reduce((t, r) => t + r.score, 0) / rows.length), best = Math.max(...rows.map(r => r.score));
   const t = {}; for (const r of rows) for (const k in REC_HABIT) t[k] = (t[k] || 0) + (r['n_' + k] || 0);
   const habits = Object.keys(t).filter(k => t[k]).sort((a, b) => t[b] - t[a]).slice(0, 2);
