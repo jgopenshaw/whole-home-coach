@@ -13,9 +13,11 @@ const SOURCES = [
   ['field-app/js/sales.js', 'sales-scorecard'],   // the 100-point sales call scorecard
   ['field-app/js/tenancy.js', 'compliance'],      // required items done / required items, every track
   ['field-app/js/scoring.js', 'scoring'],         // topics, customer priorities, talk time, step timing, technician score
+  ['field-app/js/questions.js', 'questions'],     // the Question Engine: library, signals, the six rules, the next question per buyer type
 ];
 const EXPORTS = ['REP_SP', 'HO_SP', 'isDoneVal', 'evalTriggers', 'SCORECARD', 'SC_TIERS', 'scTier', 'salesScore', 'compliance',
-  'SCORE_TOPICS', 'SCORE_TIERS', 'scoreTier', 'tagTopics', 'fmtAt', 'convLines', 'prioritiesFrom', 'talkTime', 'stepAt', 'techVisitScore', 'findObjections'];
+  'SCORE_TOPICS', 'SCORE_TIERS', 'scoreTier', 'tagTopics', 'fmtAt', 'convLines', 'prioritiesFrom', 'talkTime', 'stepAt', 'techVisitScore', 'findObjections',
+  'QE_LIBRARY', 'QE_MUSTASKS', 'QE_BUYERS', 'qeBuyerKey', 'qeTagAnswer', 'qeNewState', 'qeSetBuyer', 'qeUpdate', 'qeCheckQuestion', 'qeReviewRep', 'qeNext', 'qeSummary'];
 const OUT = 'backend/supabase/functions/rescore/rules.gen.ts';
 
 function region(file, name) {
