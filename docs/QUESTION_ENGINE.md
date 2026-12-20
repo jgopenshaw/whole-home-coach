@@ -6,7 +6,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 The code is `js/questions.js`, shared and identical in both apps. The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
-Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). The AI layer comes in a later upgrade.
+Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). On live visits the AI can word the question better (below); these rules are its guard and its fallback.
 
 ## The six rules
 
@@ -281,3 +281,45 @@ The last part of the visit is built from what the homeowner said:
 - **Think it over.** "Is it the company, the solution, or the price you want to think through?"
 - **The card's panel.** On the recap, options, close and objection steps it adds **Present with their words**: the #1 priority, each pain in their words (best quote first: strong words and numbers), who it affects, and where the upfront agreement stands.
 - **Word limits.** Quoted words don't count toward the word limit: they are the homeowner's.
+
+## The AI's next question (live visits)
+
+The function `questions`, `action=next`, uses Claude Haiku 5.5 (`QUESTIONS_MODEL`). It writes the rep's next question when all of these are true:
+
+- the rep is signed in
+- the homeowner gave recording consent
+- the company allows outside AI
+
+**What it sends**, after each homeowner answer:
+
+- the step and its stage
+- the buyer type and the Know your buyer picks
+- the last 8 conversation lines
+- the call state: must-asks asked, ladder per topic, #1 priority, upfront agreement, their quoted words
+- the rules engine's own pick
+
+**The guard, on the server:**
+
+- the same six rules as the phone (`qeCheckQuestion` from the shared rules copy)
+- every quoted phrase must be words the homeowner actually said, not the rep
+- nothing on the company's don't-say list
+
+If the question fails, the answer is dropped (`status: guarded`). Alternates that fail are dropped one by one.
+
+**On the iPad:**
+
+- The rules question shows at once.
+- The AI's question replaces it only if all of these hold:
+  - it arrives within 2.5 seconds
+  - the rep hasn't asked anything yet
+  - the homeowner hasn't said more
+  - it passes the six rules again on the phone
+- It is marked **AI**.
+- At most one call every 6 seconds.
+- Off, blocked (outside AI off), no consent, slow or failed: the rules question stays and nothing is shown. In the demo it is always rules only.
+
+**Data:**
+
+- Nothing said is stored.
+- Each call leaves a `model_runs` row (task `next_question`): stage, buyer, line count, rung and topic, or why it was guarded. No text.
+- The company's guiding principles, approved facts and don't-say list shape the wording.

@@ -92,7 +92,7 @@ jobs:
       - name: Question Engine function tests and type check (practice homeowner)
         working-directory: backend/supabase/functions/questions
         run: |
-          deno test --allow-env practice_test.ts
+          deno test --allow-env practice_test.ts next_test.ts
           deno check index.ts
       - name: Daily review email function tests and type check
         working-directory: backend/supabase/functions/digest
