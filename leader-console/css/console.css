@@ -508,3 +508,9 @@ html,body{margin:0}
 .dq-best,.dq-miss{border-left:3px solid var(--line);padding:4px 10px;display:grid;gap:3px}
 .dq-best{border-color:var(--pass)}
 .dq-miss{border-color:var(--warn);margin-top:4px}
+
+/* Learning loop (upgrade 33) */
+.ql-learn{display:grid;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.ql-learn label{display:flex;gap:6px;align-items:center}
+.ql-yield.up{color:var(--pass);font-weight:600}
+.ql-yield.down{color:var(--warn)}

@@ -216,3 +216,16 @@ Deno.test("discovery: a better conversation scores higher", () => {
   ok(t && g && g.total > t.total, `good ${g?.total} > thin ${t?.total}`);
   ok(t.items.missed.length >= 1 && t.items.habits.closed >= 1, "the thin call: a missed door and closed questions");
 });
+
+// Upgrade 33: the learning loop
+Deno.test("learning: library questions asked and what each answer opened, ids and counts only", () => {
+  const out = scoreVisit(visit({ segments: segs([[62, "T", "How old is the system, roughly?"], [66, "C", "About 15 years."], [70, "T", "Who lives here with you?"], [74, "C", "My mom and my two kids."],
+    [80, "T", "When was it last serviced?"], [84, "C", "Not sure."]]) }));
+  ok(out.uses.length === 3, "uses recorded: " + JSON.stringify(out.uses));
+  for (const u of out.uses) {
+    ok(/^[a-z0-9_.-]{1,60}$/.test(u.question_id) && ["sales", "tech"].includes(u.track) && typeof u.opened === "boolean" && typeof u.answered === "boolean", "shape: " + JSON.stringify(u));
+    eq(Object.keys(u).sort(), ["answered", "buyer", "doors", "open_question", "opened", "question_id", "real_answer", "track"], "only ids, labels and counts");
+  }
+  ok(out.uses.some((u) => u.opened), "at least one answer opened something");
+  eq(scoreVisit(visit({ segments: segs([[62, "T", "I'll take a look now."]]) })).uses, [], "no questions, no uses");
+});

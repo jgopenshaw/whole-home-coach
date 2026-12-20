@@ -60,6 +60,8 @@ const Backend = (() => {
     me = data && data.id ? data : null;
     if (me) { const t = await sb.from('tenants').select('id,name,slug,states,ai_tenant_coach,ai_shared_learning,question_library').eq('id', me.tenant_id).maybeSingle(); me.tenant = t.data || null;
       if (me.tenant && window.Questions) Questions.applyLibrary(me.tenant.question_library || {});   // the company's question library (upgrade 31)
+      // what each question opened on this company's calls (upgrade 33); best effort, never holds up sign-in
+      sb.rpc('question_yield', { p_days: 180 }).then(r => { if (r && r.data && window.Questions) { window.QYIELD = r.data; Questions.applyYield(r.data) } }, () => { });
       if (me.team_id) { const tm = await sb.from('teams').select('id,name,pod_code,tracks').eq('id', me.team_id).maybeSingle(); me.team = tm.data || null;
         // the pod leader's real name, for every place the app says who answers
         try { const ld = await sb.from('members').select('id,full_name').eq('team_id', me.team_id).eq('role', 'lead').eq('active', true).order('created_at').limit(1); me.leader = (ld.data && ld.data[0]) || null } catch (e) { me.leader = null } } }
