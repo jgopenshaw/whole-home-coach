@@ -70,48 +70,72 @@ export const ETHICS = `Ethics (fixed rules, cannot be turned off):
 
 /** The company's principles to use: its own text, or the default when it has none. */
 export function principlesText(custom: string | null | undefined): string {
-  const t = String(custom || "").trim();
+  const t = String(custom || '').trim();
   return t ? t.slice(0, PRINCIPLES_MAX) : DEFAULT_PRINCIPLES;
 }
 
 /** The company's approved facts, trimmed to the limit; empty when it has none. */
 export function factsText(facts: string | null | undefined): string {
-  return String(facts || "").trim().slice(0, FACTS_MAX);
+  return String(facts || '')
+    .trim()
+    .slice(0, FACTS_MAX);
 }
 
 /** The company's "don't say" phrases, cleaned: trimmed, at most 120 characters, no repeats (case ignored), at most 50. */
 export function avoidList(avoid: string[] | null | undefined): string[] {
   const seen = new Set<string>();
-  return (avoid || []).map((p) => String(p || "").trim())
-    .filter((p) => p && p.length <= AVOID_LEN && !seen.has(p.toLowerCase()) && !!seen.add(p.toLowerCase())).slice(0, AVOID_MAX);
+  return (avoid || [])
+    .map(p => String(p || '').trim())
+    .filter(p => p && p.length <= AVOID_LEN && !seen.has(p.toLowerCase()) && !!seen.add(p.toLowerCase()))
+    .slice(0, AVOID_MAX);
 }
 
 /** "Don't say" phrases found in a text: whole words, case, punctuation and curly apostrophes ignored. */
 export function avoidHits(text: string, avoid: string[] | null | undefined): string[] {
-  const norm = (s: string) => " " + s.toLowerCase().replace(/[\u2018\u2019\u02bc`´']/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim() + " ";
-  const t = norm(String(text || ""));
-  return avoidList(avoid).filter((p) => { const n = norm(p); return n.trim() !== "" && t.includes(n) });
+  const norm = (s: string) =>
+    ' ' +
+    s
+      .toLowerCase()
+      .replace(/[\u2018\u2019\u02bc`´']/g, "'")
+      .replace(/[^a-z0-9' ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() +
+    ' ';
+  const t = norm(String(text || ''));
+  return avoidList(avoid).filter(p => {
+    const n = norm(p);
+    return n.trim() !== '' && t.includes(n);
+  });
 }
 
 /** The block every writing or judging AI's system prompt ends with. `use` says how this AI should apply it. */
 export function principlesBlock(custom: string | null | undefined, use?: string, company?: AiCompany): string {
-  const facts = factsText(company?.facts), avoid = avoidList(company?.avoid);
+  const facts = factsText(company?.facts),
+    avoid = avoidList(company?.avoid);
   return [
     "## The company's guiding principles",
-    "These are the foundation of everything you write for this company. Build on them; do not quote or recite them.",
-    use ? use : "",
-    "<principles>",
+    'These are the foundation of everything you write for this company. Build on them; do not quote or recite them.',
+    use ? use : '',
+    '<principles>',
     principlesText(custom),
-    "</principles>",
-    "",
+    '</principles>',
+    '',
     METHOD,
-    "",
+    '',
     ETHICS,
-    "",
+    '',
     "## The company's approved facts",
     facts
-      ? "The only claims you may make about the company in anything a customer could see. Use them where they fit what this customer cares about; do not list them all.\n<approved_facts>\n" + facts + "\n</approved_facts>"
+      ? 'The only claims you may make about the company in anything a customer could see. Use them where they fit what this customer cares about; do not list them all.\n<approved_facts>\n' +
+        facts +
+        '\n</approved_facts>'
       : "None given: make no claims about the company's history, reviews, ratings, partners, licenses, guarantees, warranties or offers.",
-    avoid.length ? "\n## Phrases this company never uses\nNever write these (or close variants): " + avoid.map((p) => `"${p}"`).join(", ") + "." : "",
-  ].filter((x) => x !== "").join("\n");
+    avoid.length
+      ? '\n## Phrases this company never uses\nNever write these (or close variants): ' +
+        avoid.map(p => `"${p}"`).join(', ') +
+        '.'
+      : '',
+  ]
+    .filter(x => x !== '')
+    .join('\n');
 }

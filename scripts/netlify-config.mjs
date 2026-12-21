@@ -17,13 +17,21 @@ for (const k of KEYS) {
   const v = (process.env[k] || '').trim();
   if (!v) continue;
   // the value goes between single quotes in JavaScript: refuse anything that could break out of them
-  if (/['"\\`\n\r<]/.test(v)) { console.error(`${k} contains a quote, backslash, line break or "<": check the value in Netlify.`); process.exit(1); }
-  if (k.endsWith('_URL') && !/^https:\/\/[^\s]+$/.test(v)) { console.error(`${k} must start with https://`); process.exit(1); }
+  if (/['"\\`\n\r<]/.test(v)) {
+    console.error(`${k} contains a quote, backslash, line break or "<": check the value in Netlify.`);
+    process.exit(1);
+  }
+  if (k.endsWith('_URL') && !/^https:\/\/[^\s]+$/.test(v)) {
+    console.error(`${k} must start with https://`);
+    process.exit(1);
+  }
   const re = new RegExp(`(\\b${k}:\\s*)'[^']*'`);
-  if (!re.test(src)) continue;           // this app has no such setting (FIELD_APP_URL is the console's only)
+  if (!re.test(src)) continue; // this app has no such setting (FIELD_APP_URL is the console's only)
   src = src.replace(re, (_, p) => `${p}'${v}'`);
   set.push(k);
 }
-if (src !== before) writeFileSync(file, src);   // nothing set: the file is not touched at all
+if (src !== before) writeFileSync(file, src); // nothing set: the file is not touched at all
 const live = /SUPABASE_URL:\s*'https:\/\//.test(src) && /SUPABASE_ANON_KEY:\s*'[^']+'/.test(src);
-console.log(`${file}: set ${set.join(', ') || 'nothing'}; the app runs in ${live ? 'live mode (Supabase)' : 'demo mode (sample data)'}`);
+console.log(
+  `${file}: set ${set.join(', ') || 'nothing'}; the app runs in ${live ? 'live mode (Supabase)' : 'demo mode (sample data)'}`
+);

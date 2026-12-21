@@ -2,7 +2,7 @@
 #  - backend: applies the database migration to a real Postgres and runs the security tests; tests the recording function
 #  - android: builds a debug APK you can install on a test phone (download it from the run's Artifacts)
 #  - ios: compiles the iPhone app for the simulator (signing for real iPhones needs the Apple Developer account)
-#  - apps: the shared files are identical in both apps; the Netlify build step works
+#  - apps: the code is formatted; the shared files are identical in both apps; the Netlify build step works
 #  - browser: every screen test (tests/browser) in Chrome, split across 4 machines
 name: build
 on:
@@ -123,6 +123,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Code is formatted (Prettier; fix with npx prettier@3.10.3 --write "**/*.{js,mjs,ts}")
+        run: npx --yes prettier@3.10.3 --check "**/*.{js,mjs,ts}"
       - name: Shared files are identical in both apps
         run: node scripts/check-shared.mjs
       - name: Netlify build step (keys go into config.js at deploy time)

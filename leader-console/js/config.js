@@ -5,7 +5,7 @@ window.CONFIG = {
   APP_VERSION: '0.34.2',
   SUPABASE_URL: '',
   SUPABASE_ANON_KEY: '',
-  API_BASE: '',        // legacy mock switch (services.js); leave empty
-  FIELD_APP_URL: '',   // the field app's web address, if you also host the browser version
-  POD_CODE: 'SFBD-H8SJ-Y37H' // demo live link code; signed-in leaders get their pod's own code
+  API_BASE: '', // legacy mock switch (services.js); leave empty
+  FIELD_APP_URL: '', // the field app's web address, if you also host the browser version
+  POD_CODE: 'SFBD-H8SJ-Y37H', // demo live link code; signed-in leaders get their pod's own code
 };

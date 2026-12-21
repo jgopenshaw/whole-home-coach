@@ -18,6 +18,8 @@ Many companies (tenants) share one database; each company's data must stay with 
 - The Question Engine (`js/questions.js`) is also run on the server: `node scripts/gen-server-rules.mjs` copies its
   marked regions into `backend/supabase/functions/rescore/rules.gen.ts`. Rerun it after changing those regions.
 - US English in everything people read ("practice", not "practise").
+- Code is formatted with Prettier (`.prettierrc.json`): run `npx prettier@3.10.3 --write "**/*.{js,mjs,ts}"` before committing.
+  Tests that read app source must not depend on its spacing.
 
 ## Tests (all run on every pull request)
 
@@ -25,7 +27,7 @@ Many companies (tenants) share one database; each company's data must stay with 
 - `backend/tests/*.sql`: migrations, Row Level Security and leak tests (see `.github/workflows/build.yml` for the order)
 - `deno test` in each `backend/supabase/functions/*` folder
 - `node tests/browser/run.mjs`: every screen test in Chrome (serve `field-app` on :8765 and `leader-console` on :8766)
-- `node scripts/check-shared.mjs`, `node tests/netlify-config-test.mjs`
+- `node scripts/check-shared.mjs`, `node tests/netlify-config-test.mjs`, `npx prettier@3.10.3 --check "**/*.{js,mjs,ts}"`
 
 A change that adds behavior adds a test for it.
 

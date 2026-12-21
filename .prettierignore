@@ -1,0 +1,7 @@
+# Third-party code, generated files and native projects are not formatted.
+**/vendor/**
+**/node_modules/**
+backend/supabase/functions/rescore/rules.gen.ts
+field-app/android/**
+field-app/ios/**
+**/*.min.js
