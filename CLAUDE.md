@@ -15,8 +15,10 @@ Many companies (tenants) share one database; each company's data must stay with 
 - Demo mode (no Supabase settings) must keep working. Signed-in accounts never show made-up sample data.
 - Customer data (recordings, transcripts, the homeowner's words) never goes into the shared learning store
   (`learning.*`) and never crosses companies. Respect `tenants.outside_ai` and recording consent.
-- The Question Engine (`js/questions.js`) is also run on the server: `node scripts/gen-server-rules.mjs` copies its
-  marked regions into `backend/supabase/functions/rescore/rules.gen.ts`. Rerun it after changing those regions.
+- The Question Engine (`js/questions*.js`, five files) is also run on the server: `node scripts/gen-server-rules.mjs`
+  copies their marked regions into `backend/supabase/functions/rescore/rules.gen.ts`. Rerun it after changing them.
+- The apps are classic scripts sharing globals, loaded in the order of each `index.html`. A new file goes in both
+  `index.html` files (if shared) and in `field-app/sw.js`; a file must not use, while it loads, anything a later file defines.
 - US English in everything people read ("practice", not "practise").
 - Code is formatted with Prettier (`.prettierrc.json`): run `npx prettier@3.10.3 --write "**/*.{js,mjs,ts}"` before committing.
   Tests that read app source must not depend on its spacing.

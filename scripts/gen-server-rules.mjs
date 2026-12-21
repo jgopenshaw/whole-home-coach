@@ -13,6 +13,10 @@ const SOURCES = [
   ['field-app/js/sales.js', 'sales-scorecard'], // the 100-point sales call scorecard
   ['field-app/js/tenancy.js', 'compliance'], // required items done / required items, every track
   ['field-app/js/scoring.js', 'scoring'], // topics, customer priorities, talk time, step timing, technician score
+  ['field-app/js/questions-library.js', 'questions-library'], // the Question Engine's library, buyer types and must-asks
+  ['field-app/js/questions-company.js', 'questions-company'], // the company's own library and the learning loop
+  ['field-app/js/questions-discovery.js', 'questions-discovery'], // the discovery score after a call
+  ['field-app/js/questions-practice.js', 'questions-practice'], // practice scenarios and the scripted homeowner
   ['field-app/js/questions.js', 'questions'], // the Question Engine: library, signals, the six rules, the next question per buyer type
 ];
 const EXPORTS = [

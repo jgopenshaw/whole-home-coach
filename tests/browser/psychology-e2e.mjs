@@ -56,6 +56,10 @@ let before = null;
   for (const f of ['core.js', 'sales.js', 'tenancy.js']) {
     const src = old(f);
     if (src) await p.route('**/js/' + f, r => r.fulfill({ contentType: 'application/javascript', body: src }));
+    // the old core.js still held the seed process and the conversation, since split into their own files
+    if (src && f === 'core.js')
+      for (const split of ['process-seed.js', 'conversation.js'])
+        await p.route('**/js/' + split, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
   }
   await p.goto(FIELD);
   await p.waitForTimeout(1200);
