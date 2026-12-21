@@ -82,7 +82,13 @@ const Relay = (() => {
       .replace(/[^A-Z0-9]/g, '');
   }
   function code() {
-    return store.get(KEY_CODE, null) || normalize((window.CONFIG || {}).POD_CODE) || '';
+    const c = store.get(KEY_CODE, null) || normalize((window.CONFIG || {}).POD_CODE);
+    if (c) return c;
+    // No pod code yet (demo mode, or before sign-in sets the pod's own): this device makes its own, so no one
+    // else's demo phone or console can reach it. Pair two devices by typing one's code into the other.
+    const own = newCode();
+    store.set(KEY_CODE, own);
+    return own;
   }
   function pretty(c) {
     c = normalize(c);
