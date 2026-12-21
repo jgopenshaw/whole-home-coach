@@ -29,7 +29,7 @@ window.supabase = { createClient: () => {
   };
   return {
     auth: { getSession: async () => ({ data: { session } }), onAuthStateChange: (f) => subs.push(f),
-      signInWithOtp: async ({ email }) => { window.__sb.calls.push(['otp', email]); return { error: null } },
+      signInWithOtp: async ({ email, options }) => { window.__sb.calls.push(['otp', email, options || null]); return { error: null } },
       verifyOtp: async ({ token }) => { if (token !== '123456') return { error: { message: 'Token has expired or is invalid' } }; session = { access_token: 't' }; localStorage.setItem('fake_session', JSON.stringify(session)); return { data: { session } } },
       signOut: async () => { session = null; localStorage.removeItem('fake_session') } },
     rpc: async (fn, args) => { window.__sb.calls.push(['rpc', fn, args]); if (window.__rpc && window.__rpc[fn]) return window.__rpc[fn](args); return fn === 'my_member' ? { data: session ? me : null } : { data: null } },

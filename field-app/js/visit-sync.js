@@ -233,10 +233,10 @@ const VS = (() => {
   document.addEventListener('input', e => { if (e.target && e.target.id === 'siEmail') SI.email = e.target.value });
   function signInHTML() {
     return `<div class="page signin"><header class="pagehead"><h1 class="hello" style="margin:0">Sign in to Whole-Home Coach</h1></header>
-      <div class="card set"><div class="tip">Use the work email your pod leader added to the team. We send a 6-digit code to it. You stay signed in on this phone.</div>
+      <div class="card set"><div class="tip">Use the work email your pod leader added to the team. We email you a 6-digit code, or a sign-in link: open the link on this device and you're in. You stay signed in on this phone.</div>
       <label class="lbl"><span>Work email</span><input class="input" id="siEmail" type="email" autocomplete="email" inputmode="email" value="${esc(SI.email)}" ${SI.sent ? 'disabled' : ''}></label>
       ${SI.sent ? `<label class="lbl"><span>6-digit code from the email</span><input class="input mono" id="siCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>` : ''}
-      ${SI.err ? `<div class="cue warn" style="margin-top:8px">${esc(SI.err)}</div>` : ''}
+      ${SI.err || Backend.status().signInError ? `<div class="cue warn" style="margin-top:8px" id="siErr">${esc(SI.err || Backend.status().signInError)}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">${SI.sent ? `<button class="btn primary" data-act="siverify" ${SI.busy ? 'disabled' : ''}>Sign in</button><button class="btn" data-act="sireset">Use another email</button>` : `<button class="btn primary" data-act="sisend" ${SI.busy ? 'disabled' : ''}>Send me a code</button>`}
       ${!Backend.status().signedIn ? '<button class="btn" data-act="sidemo">Try the demo instead</button>' : ''}</div></div></div>`;
   }
