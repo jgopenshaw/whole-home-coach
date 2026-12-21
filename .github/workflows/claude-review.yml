@@ -1,0 +1,32 @@
+# Independent review: on every pull request, a fresh Claude session that did not write the change reads it and
+# posts what it finds as comments on the pull request (one per problem, or one summary when it finds none).
+# It reviews against CLAUDE.md (security and privacy first, then correctness, the house rules and durability).
+# Needs, once: the Claude GitHub App installed on this repository (github.com/apps/claude) and the
+# ANTHROPIC_API_KEY repository secret (already used by deploy-backend). Each review costs a little API usage.
+name: claude-review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
