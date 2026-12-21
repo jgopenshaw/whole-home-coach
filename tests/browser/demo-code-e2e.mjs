@@ -3,6 +3,8 @@
 //  - a device keeps its code across reloads
 //  - pairing: typing the console's code on the phone gives both the same code
 //  - both Settings screens say how to pair
+//  - a code removed on purpose stays removed (no live link) after a reload
+//  - with Supabase set up, no code is made up: it comes from the team
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 const FIELD = process.env.FIELD_URL || 'http://localhost:8765/',
   CON = process.env.CONSOLE_URL || 'http://localhost:8766/';
@@ -64,6 +66,34 @@ check(
   'console Settings says how to pair a demo phone',
   /type this code in its Settings/.test(await c.p.textContent('#demoPair'))
 );
+
+// remove the code on the phone: it must stay off, even after a reload
+await b.p.evaluate(() => setView('settings'));
+await b.p.waitForSelector('#podCode');
+await b.p.fill('#podCode', '');
+await b.p.click('[data-act=savecode]');
+await b.p.waitForTimeout(300);
+check('removing the code turns the live link off', (await codeOf(b.p)) === '');
+await b.p.reload();
+await b.p.waitForTimeout(600);
+check(
+  'a removed code stays removed after a reload',
+  (await codeOf(b.p)) === '' && !(await b.p.evaluate(() => Relay.connected()))
+);
+
+// Supabase set up (signed in or not): no made-up code
+const d = await open(CON);
+await d.p.evaluate(() => {
+  localStorage.clear();
+  Backend.status = () => ({ on: true, signedIn: false });
+});
+const made = await d.p.evaluate(() => {
+  LINK.start(); // the console's live-link start-up, as at page load
+  return Relay.normalize(Relay.code());
+});
+check('with a backend set up, no code is made up', made === '', made);
+await d.ctx.close();
+
 check('no page errors', !a.errors.length && !b.errors.length && !c.errors.length, [
   ...a.errors,
   ...b.errors,

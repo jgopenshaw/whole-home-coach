@@ -25,6 +25,7 @@ const LIVE = {
     Relay.on('process', p => this.process(Object.assign({ track: 'tech' }, p))); // consoles older than 0.4
     TRACK_IDS.forEach(t => Relay.on('process/' + t, p => this.process(p)));
     if (window.BSYNC) BSYNC.start();
+    if (!(window.Backend && Backend.status().on)) Relay.ensureOwnCode(); // demo mode: a private code of its own
     Relay.start(st => {
       this.state = st;
       if (V.view === 'settings') paintLink();
