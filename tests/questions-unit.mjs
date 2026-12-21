@@ -11,7 +11,15 @@ import vm from 'node:vm';
 const root = resolve(new URL('..', import.meta.url).pathname);
 const ctx = { window: {}, console };
 vm.createContext(ctx);
-vm.runInContext(readFileSync(join(root, 'field-app/js/questions.js'), 'utf8'), ctx);
+// the engine's files, in the order the apps load them (index.html)
+const FILES = [
+  'questions-library.js',
+  'questions-company.js',
+  'questions-discovery.js',
+  'questions-practice.js',
+  'questions.js',
+];
+for (const f of FILES) vm.runInContext(readFileSync(join(root, 'field-app/js', f), 'utf8'), ctx, { filename: f });
 const Q = ctx.window.Questions;
 const fails = [];
 let n = 0;
@@ -32,11 +40,21 @@ const R = t => ({ sp: 'R', text: t }),
 const flagsOf = s => ((s.lastRep && s.lastRep.flags) || []).map(f => f.type);
 
 // ---- the shared copies are identical
-ok(
-  'field and console copies are identical',
-  readFileSync(join(root, 'field-app/js/questions.js'), 'utf8') ===
-    readFileSync(join(root, 'leader-console/js/questions.js'), 'utf8')
-);
+for (const f of FILES)
+  ok(
+    'field and console copies are identical: ' + f,
+    readFileSync(join(root, 'field-app/js', f), 'utf8') === readFileSync(join(root, 'leader-console/js', f), 'utf8')
+  );
+// both apps load the engine's files in the same order
+for (const app of ['field-app', 'leader-console']) {
+  const html = readFileSync(join(root, app, 'index.html'), 'utf8');
+  const at = FILES.map(f => html.indexOf(`<script src="js/${f}">`));
+  ok(
+    app + ' loads the engine files in order',
+    at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])),
+    at
+  );
+}
 
 // ---- the library itself passes the rules
 for (const q of Q.QE_LIBRARY) {
