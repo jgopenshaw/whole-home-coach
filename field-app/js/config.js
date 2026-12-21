@@ -4,10 +4,10 @@
    what each person may see is enforced by the database (Row Level Security). */
 window.CONFIG = {
   APP_VERSION: '0.34.2',
-  SUPABASE_URL: '',        // e.g. 'https://abcdefghijkl.supabase.co'
-  SUPABASE_ANON_KEY: '',   // the "anon public" key
-  API_BASE: '',            // legacy mock switch (services.js); leave empty
-  TECH_NAME: 'Dylan R.',   // demo name; signed-in people get their own name from the team list
+  SUPABASE_URL: '', // e.g. 'https://abcdefghijkl.supabase.co'
+  SUPABASE_ANON_KEY: '', // the "anon public" key
+  API_BASE: '', // legacy mock switch (services.js); leave empty
+  TECH_NAME: 'Dylan R.', // demo name; signed-in people get their own name from the team list
   CONSOLE_URL: '',
-  POD_CODE: 'SFBD-H8SJ-Y37H' // demo live link code; signed-in people get their pod's own code
+  POD_CODE: 'SFBD-H8SJ-Y37H', // demo live link code; signed-in people get their pod's own code
 };

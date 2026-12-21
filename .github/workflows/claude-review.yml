@@ -1,5 +1,6 @@
 # Independent review: on every pull request, a fresh Claude session that did not write the change reads it and
-# posts what it finds as comments on the pull request (one per problem, or one summary when it finds none).
+# posts each problem it finds as a comment on the line concerned. When it finds none it posts nothing; the
+# run's log under Actions > claude-review says what it checked and what it cost.
 # It reviews against CLAUDE.md (security and privacy first, then correctness, the house rules and durability).
 # Needs, once: the Claude GitHub App installed on this repository (github.com/apps/claude) and the
 # ANTHROPIC_API_KEY repository secret (already used by deploy-backend). Each review costs a little API usage.

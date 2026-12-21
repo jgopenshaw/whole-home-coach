@@ -9,58 +9,99 @@
 // phrase must be words the homeowner actually said, nothing on the don't-say list. Anything that fails is dropped and
 // the phone keeps the rules engine's question. The AI coaches questions only: no pitch, no facts, no claims.
 
-import Anthropic from "npm:@anthropic-ai/sdk";
-import { avoidHits, principlesBlock } from "../_shared/principles.ts";
-import { buyerWriting, type Buyer } from "../_shared/buyer.ts";
-import * as Rules from "../rescore/rules.gen.ts";
+import Anthropic from 'npm:@anthropic-ai/sdk';
+import { avoidHits, principlesBlock } from '../_shared/principles.ts';
+import { buyerWriting, type Buyer } from '../_shared/buyer.ts';
+import * as Rules from '../rescore/rules.gen.ts';
 // deno-lint-ignore no-explicit-any
 const R = Rules as any;
-const qeCheckQuestion: (t: string, ctx: Record<string, unknown>) => { ok: boolean; flags: { type: string }[] } = R.qeCheckQuestion;
+const qeCheckQuestion: (t: string, ctx: Record<string, unknown>) => { ok: boolean; flags: { type: string }[] } =
+  R.qeCheckQuestion;
 const QE_BUYERS: Record<string, { name: string; how: string }> = R.QE_BUYERS;
 
 // Haiku 5.5: the answer has to be on the iPad in about two seconds.
-export const NEXT_MODEL = Deno.env.get("QUESTIONS_MODEL") || "claude-haiku-5-5";
-export const PRICES: Record<string, [number, number]> = { "claude-sonnet-5-5": [2, 10], "claude-opus-5-5": [4, 20], "claude-haiku-5-5": [0.1, 0.5] };
+export const NEXT_MODEL = Deno.env.get('QUESTIONS_MODEL') || 'claude-haiku-5-5';
+export const PRICES: Record<string, [number, number]> = {
+  'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20],
+  'claude-haiku-5-5': [0.1, 0.5],
+};
 export const takesFallback = (model: string) => /sonnet|opus/i.test(model);
 
-export const RUNGS = ["facts", "effect", "future", "tie", "none"] as const;
-export const TOPICS = ["system", "comfort", "dust", "bills", "household", "repairs", "noise", "general"] as const;
+export const RUNGS = ['facts', 'effect', 'future', 'tie', 'none'] as const;
+export const TOPICS = ['system', 'comfort', 'dust', 'bills', 'household', 'repairs', 'noise', 'general'] as const;
 export const STAGES: Record<string, string> = {
-  frame: "the opening: why they called, permission, and the upfront agreement (right company, right solution, fair price)",
-  uncover: "discovery: the must-asks (system, comfort, dust, bills, household) and the ladder (facts, effect, future) on every pain",
-  situation: "home facts: age, repairs, who lives there, how long they will stay",
-  outcome: "what they want: what would be different if this were solved, and what matters most",
-  qualify: "qualifying (sales only): who decides, timing, other quotes, budget or monthly comfort",
-  summary: "the recap in their words, then their number one priority, then permission to move on",
-  inspect: "show and ask during the inspection: ask before showing, tie findings to their words",
-  reframe: "repair or replace (technician): how long a repair should last, decide now or in July",
-  present: "presenting options: check each option against each pain they named, in their words, #1 priority first",
-  commit: "the close: back to the upfront agreement one part at a time (right company, right solution, fair price)",
-  turnover: "technician turnover: would it make sense to see their options with a comfort advisor",
-  followup: "a follow-up call: what they said last time, what has changed, what held them back",
+  frame:
+    'the opening: why they called, permission, and the upfront agreement (right company, right solution, fair price)',
+  uncover:
+    'discovery: the must-asks (system, comfort, dust, bills, household) and the ladder (facts, effect, future) on every pain',
+  situation: 'home facts: age, repairs, who lives there, how long they will stay',
+  outcome: 'what they want: what would be different if this were solved, and what matters most',
+  qualify: 'qualifying (sales only): who decides, timing, other quotes, budget or monthly comfort',
+  summary: 'the recap in their words, then their number one priority, then permission to move on',
+  inspect: 'show and ask during the inspection: ask before showing, tie findings to their words',
+  reframe: 'repair or replace (technician): how long a repair should last, decide now or in July',
+  present: 'presenting options: check each option against each pain they named, in their words, #1 priority first',
+  commit: 'the close: back to the upfront agreement one part at a time (right company, right solution, fair price)',
+  turnover: 'technician turnover: would it make sense to see their options with a comfort advisor',
+  followup: 'a follow-up call: what they said last time, what has changed, what held them back',
 };
 
-export type Line = { who: "rep" | "homeowner" | "unknown"; text: string };
-export type CallState = { must?: string[]; asked?: string[]; topics?: Record<string, { rung?: string | null; pain?: number }>; priority?: string | null; contract?: string | null; quotes?: string[] };
+export type Line = { who: 'rep' | 'homeowner' | 'unknown'; text: string };
+export type CallState = {
+  must?: string[];
+  asked?: string[];
+  topics?: Record<string, { rung?: string | null; pain?: number }>;
+  priority?: string | null;
+  contract?: string | null;
+  quotes?: string[];
+};
 export type RulesPick = { question: string; rung?: string | null; topic?: string | null; why?: string | null } | null;
 export type NextInput = {
-  track: "sales" | "tech"; stage: string; step: string | null; buyer: string; buyerData?: Buyer | null;
-  lines: Line[]; state: CallState; rules: RulesPick;
-  principles?: string | null; facts?: string | null; avoid?: string[] | null;
+  track: 'sales' | 'tech';
+  stage: string;
+  step: string | null;
+  buyer: string;
+  buyerData?: Buyer | null;
+  lines: Line[];
+  state: CallState;
+  rules: RulesPick;
+  principles?: string | null;
+  facts?: string | null;
+  avoid?: string[] | null;
 };
-export type Alt = { text: string; style: "softer" | "deeper" };
+export type Alt = { text: string; style: 'softer' | 'deeper' };
 export type Next = { question: string; rung: string; topic: string; why: string; alternates: Alt[] };
 
 export const SCHEMA = {
-  type: "object", additionalProperties: false,
-  required: ["question", "rung", "topic", "why", "alternates"],
+  type: 'object',
+  additionalProperties: false,
+  required: ['question', 'rung', 'topic', 'why', 'alternates'],
   properties: {
-    question: { type: "string", description: "The one question the consultant asks next, exactly as they would say it" },
-    rung: { type: "string", enum: [...RUNGS], description: "Ladder rung: facts, effect, future, tie (their words tied back), or none" },
-    topic: { type: "string", enum: [...TOPICS] },
-    why: { type: "string", description: "A few words for the consultant: why this question now (e.g. 'She named her mom')" },
-    alternates: { type: "array", maxItems: 2, items: { type: "object", additionalProperties: false, required: ["text", "style"],
-      properties: { text: { type: "string" }, style: { type: "string", enum: ["softer", "deeper"] } } } },
+    question: {
+      type: 'string',
+      description: 'The one question the consultant asks next, exactly as they would say it',
+    },
+    rung: {
+      type: 'string',
+      enum: [...RUNGS],
+      description: 'Ladder rung: facts, effect, future, tie (their words tied back), or none',
+    },
+    topic: { type: 'string', enum: [...TOPICS] },
+    why: {
+      type: 'string',
+      description: "A few words for the consultant: why this question now (e.g. 'She named her mom')",
+    },
+    alternates: {
+      type: 'array',
+      maxItems: 2,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['text', 'style'],
+        properties: { text: { type: 'string' }, style: { type: 'string', enum: ['softer', 'deeper'] } },
+      },
+    },
   },
 };
 
@@ -89,53 +130,104 @@ The rules engine's own pick is given as a reference. Keep it if it is the best q
 
 /** The system prompt: the method, this buyer, and the company's principles, facts and don't-say list. */
 export function nextSystem(v: NextInput): string {
-  const b = QE_BUYERS[v.buyer] && v.buyer !== "neutral" ? QE_BUYERS[v.buyer] : null;
+  const b = QE_BUYERS[v.buyer] && v.buyer !== 'neutral' ? QE_BUYERS[v.buyer] : null;
   return [
     SYSTEM,
-    b ? `\n## This buyer\nThe consultant recorded this homeowner as a ${b.name}. Shape the wording for them: ${b.how} Only the wording and pacing change; every rule above still applies.` : "\n## This buyer\nNot read yet: one open question, plainly worded.",
-    v.buyerData ? buyerWriting(v.buyerData, "questions") : "",
-    "",
-    principlesBlock(v.principles, "Let them shape how your questions are worded. Never quote or recite them.", { facts: v.facts, avoid: v.avoid }),
-  ].filter((x) => x !== "").join("\n");
+    b
+      ? `\n## This buyer\nThe consultant recorded this homeowner as a ${b.name}. Shape the wording for them: ${b.how} Only the wording and pacing change; every rule above still applies.`
+      : '\n## This buyer\nNot read yet: one open question, plainly worded.',
+    v.buyerData ? buyerWriting(v.buyerData, 'questions') : '',
+    '',
+    principlesBlock(v.principles, 'Let them shape how your questions are worded. Never quote or recite them.', {
+      facts: v.facts,
+      avoid: v.avoid,
+    }),
+  ]
+    .filter(x => x !== '')
+    .join('\n');
 }
 
-const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const clip = (s: unknown, n: number) =>
+  String(s ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
 /** The user message: the step, the call state, the last lines, and the rules engine's pick. */
 export function nextPrompt(v: NextInput): string {
   const st = v.state || {};
-  const topics = Object.entries(st.topics || {}).filter(([k]) => k !== "general").map(([k, t]) => `${k}: rung ${t.rung || "none"}, pain ${t.pain ?? 0}/3`).join("; ");
-  const lines = (v.lines || []).slice(-10).map((l) => `${l.who === "rep" ? "Consultant" : l.who === "homeowner" ? "Homeowner" : "Someone"}: ${clip(l.text, 400)}`).join("\n");
+  const topics = Object.entries(st.topics || {})
+    .filter(([k]) => k !== 'general')
+    .map(([k, t]) => `${k}: rung ${t.rung || 'none'}, pain ${t.pain ?? 0}/3`)
+    .join('; ');
+  const lines = (v.lines || [])
+    .slice(-10)
+    .map(
+      l => `${l.who === 'rep' ? 'Consultant' : l.who === 'homeowner' ? 'Homeowner' : 'Someone'}: ${clip(l.text, 400)}`
+    )
+    .join('\n');
   return [
-    `Visit: ${v.track === "tech" ? "technician visit" : "in-home sales consultation"}. Step: ${clip(v.step, 120) || "not given"}.`,
-    `Stage: ${v.stage} (${STAGES[v.stage] || "discovery"}).`,
-    `Must-asks for this buyer: ${(st.must || []).join(", ") || "none"}. Already asked: ${(st.asked || []).join(", ") || "none"}.`,
-    `Ladder by topic: ${topics || "nothing opened yet"}.`,
-    st.priority ? `Their #1 priority, in their words: "${clip(st.priority, 200)}".` : "Their #1 priority: not asked yet.",
-    `Upfront agreement: ${st.contract || "not set"}.`,
-    (st.quotes || []).length ? `Their words so far: ${(st.quotes || []).slice(-6).map((q) => `"${clip(q, 160)}"`).join("; ")}.` : "",
-    "",
-    "The last lines of the conversation (oldest first):",
-    lines || "(nothing yet)",
-    "",
-    v.rules?.question ? `The rules engine suggests: "${clip(v.rules.question, 240)}"${v.rules.rung ? ` (${v.rules.rung})` : ""}${v.rules.why ? ` because: ${clip(v.rules.why, 120)}` : ""}.` : "The rules engine has no suggestion.",
-    "",
+    `Visit: ${v.track === 'tech' ? 'technician visit' : 'in-home sales consultation'}. Step: ${clip(v.step, 120) || 'not given'}.`,
+    `Stage: ${v.stage} (${STAGES[v.stage] || 'discovery'}).`,
+    `Must-asks for this buyer: ${(st.must || []).join(', ') || 'none'}. Already asked: ${(st.asked || []).join(', ') || 'none'}.`,
+    `Ladder by topic: ${topics || 'nothing opened yet'}.`,
+    st.priority
+      ? `Their #1 priority, in their words: "${clip(st.priority, 200)}".`
+      : 'Their #1 priority: not asked yet.',
+    `Upfront agreement: ${st.contract || 'not set'}.`,
+    (st.quotes || []).length
+      ? `Their words so far: ${(st.quotes || [])
+          .slice(-6)
+          .map(q => `"${clip(q, 160)}"`)
+          .join('; ')}.`
+      : '',
+    '',
+    'The last lines of the conversation (oldest first):',
+    lines || '(nothing yet)',
+    '',
+    v.rules?.question
+      ? `The rules engine suggests: "${clip(v.rules.question, 240)}"${v.rules.rung ? ` (${v.rules.rung})` : ''}${v.rules.why ? ` because: ${clip(v.rules.why, 120)}` : ''}.`
+      : 'The rules engine has no suggestion.',
+    '',
     "Give the consultant's next question.",
-  ].filter((x) => x !== "").join("\n");
+  ]
+    .filter(x => x !== '')
+    .join('\n');
 }
 
 /** Quoted phrases in a question: "…" or “…”. */
-export function quotedIn(text: string): string[] { return [...String(text || "").matchAll(/"([^"]+)"|“([^”]+)”/g)].map((m) => (m[1] || m[2]).trim()).filter(Boolean) }
-const norm = (s: string) => s.toLowerCase().replace(/[\u2018\u2019']/g, "'").replace(/[^a-z0-9' $]+/g, " ").replace(/\s+/g, " ").trim();
+export function quotedIn(text: string): string[] {
+  return [...String(text || '').matchAll(/"([^"]+)"|“([^”]+)”/g)].map(m => (m[1] || m[2]).trim()).filter(Boolean);
+}
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[\u2018\u2019']/g, "'")
+    .replace(/[^a-z0-9' $]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Why a question is not allowed, or null when it passes. Same rules as the phone, plus: quotes are their words, nothing on the don't-say list. */
 export function rejectReason(text: string, v: NextInput): string | null {
   const t = clip(text, 400);
-  if (!t) return "empty";
-  if (t.length > 300) return "too long";
+  if (!t) return 'empty';
+  if (t.length > 300) return 'too long';
   const c = qeCheckQuestion(t, { stage: v.stage, track: v.track, buyer: v.buyer });
-  if (!c.ok) return "rule: " + c.flags.filter((f) => f.type !== "long_for_buyer").map((f) => f.type).join(", ");
-  const said = norm((v.lines || []).filter((l) => l.who !== "rep").map((l) => l.text).concat(v.state?.quotes || [], v.state?.priority ? [v.state.priority] : []).join(" | "));
-  for (const q of quotedIn(t)) if (!said.includes(norm(q))) return "quote not said: " + q.slice(0, 60);
+  if (!c.ok)
+    return (
+      'rule: ' +
+      c.flags
+        .filter(f => f.type !== 'long_for_buyer')
+        .map(f => f.type)
+        .join(', ')
+    );
+  const said = norm(
+    (v.lines || [])
+      .filter(l => l.who !== 'rep')
+      .map(l => l.text)
+      .concat(v.state?.quotes || [], v.state?.priority ? [v.state.priority] : [])
+      .join(' | ')
+  );
+  for (const q of quotedIn(t)) if (!said.includes(norm(q))) return 'quote not said: ' + q.slice(0, 60);
   if (avoidHits(t, v.avoid).length) return "don't-say list";
   return null;
 }
@@ -144,36 +236,52 @@ export function rejectReason(text: string, v: NextInput): string | null {
 export function guard(n: Next, v: NextInput): { next: Next | null; reason: string | null } {
   const why = rejectReason(n?.question, v);
   if (why) return { next: null, reason: why };
-  const alts = (Array.isArray(n.alternates) ? n.alternates : []).filter((a) => a && !rejectReason(a.text, v) && clip(a.text, 300) !== clip(n.question, 300))
-    .slice(0, 2).map((a) => ({ text: clip(a.text, 300), style: a.style === "deeper" ? "deeper" as const : "softer" as const }));
-  return { next: {
-    question: clip(n.question, 300),
-    rung: (RUNGS as readonly string[]).includes(n.rung) ? n.rung : "none",
-    topic: (TOPICS as readonly string[]).includes(n.topic) ? n.topic : "general",
-    why: clip(n.why, 120),
-    alternates: alts,
-  }, reason: null };
+  const alts = (Array.isArray(n.alternates) ? n.alternates : [])
+    .filter(a => a && !rejectReason(a.text, v) && clip(a.text, 300) !== clip(n.question, 300))
+    .slice(0, 2)
+    .map(a => ({ text: clip(a.text, 300), style: a.style === 'deeper' ? ('deeper' as const) : ('softer' as const) }));
+  return {
+    next: {
+      question: clip(n.question, 300),
+      rung: (RUNGS as readonly string[]).includes(n.rung) ? n.rung : 'none',
+      topic: (TOPICS as readonly string[]).includes(n.topic) ? n.topic : 'general',
+      why: clip(n.why, 120),
+      alternates: alts,
+    },
+    reason: null,
+  };
 }
 
-export async function nextQuestion(v: NextInput, apiKey: string): Promise<{ next: Next | null; reason: string | null; refused: boolean; model: string; costUsd: number }> {
+export async function nextQuestion(
+  v: NextInput,
+  apiKey: string
+): Promise<{ next: Next | null; reason: string | null; refused: boolean; model: string; costUsd: number }> {
   const client = new Anthropic({ apiKey });
   // deno-lint-ignore no-explicit-any
   const req: any = {
     model: NEXT_MODEL,
     max_tokens: 700,
-    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     system: nextSystem(v),
-    messages: [{ role: "user", content: nextPrompt(v) }],
+    messages: [{ role: 'user', content: nextPrompt(v) }],
   };
-  if (takesFallback(NEXT_MODEL)) { req.betas = ["server-side-fallback-2026-07-01"]; req.fallbacks = "default"; }
+  if (takesFallback(NEXT_MODEL)) {
+    req.betas = ['server-side-fallback-2026-07-01'];
+    req.fallbacks = 'default';
+  }
   const response = await client.beta.messages.create(req);
   const p = PRICES[response.model] || PRICES[NEXT_MODEL] || [0.1, 0.5];
   const costUsd = +((response.usage.input_tokens * p[0] + response.usage.output_tokens * p[1]) / 1e6).toFixed(5);
-  if (response.stop_reason === "refusal") return { next: null, reason: "refused", refused: true, model: response.model, costUsd };
+  if (response.stop_reason === 'refusal')
+    return { next: null, reason: 'refused', refused: true, model: response.model, costUsd };
   // deno-lint-ignore no-explicit-any
-  const text = (response.content as any[]).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+  const text = (response.content as any[]).flatMap(b => (b.type === 'text' ? [b.text] : [])).join('');
   let raw: Next;
-  try { raw = JSON.parse(text) as Next } catch { throw new Error("next: the model's answer was not valid JSON (stop: " + response.stop_reason + ")") }
+  try {
+    raw = JSON.parse(text) as Next;
+  } catch {
+    throw new Error("next: the model's answer was not valid JSON (stop: " + response.stop_reason + ')');
+  }
   const g = guard(raw, v);
   return { next: g.next, reason: g.reason, refused: false, model: response.model, costUsd };
 }

@@ -1,8 +1,8 @@
 # Builds and checks everything on GitHub's machines (no Mac needed on our side).
 #  - backend: applies the database migration to a real Postgres and runs the security tests; tests the recording function
-#  - android: builds a debug APK you can install on a test phone (download it from the run's Artifacts)
-#  - ios: compiles the iPhone app for the simulator (signing for real iPhones needs the Apple Developer account)
-#  - apps: the shared files are identical in both apps; the Netlify build step works
+#  - android: builds a debug APK you can install on a test phone (download it from the run's Artifacts); mobile changes only
+#  - ios: compiles the iPhone app for the simulator (signing for real iPhones needs the Apple Developer account); mobile changes only
+#  - apps: the code is formatted; the shared files are identical in both apps; the Netlify build step works
 #  - browser: every screen test (tests/browser) in Chrome, split across 4 machines
 name: build
 on:
@@ -12,6 +12,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The iPhone and Android builds are slow and Mac minutes cost ten times as much, so they run only when the mobile
+  # app changes (mobile/, or this file). A manual run (Actions > build > Run workflow) always builds them.
+  changes:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            mobile:
+              - 'mobile/**'
+              - '.github/workflows/build.yml'
+
   backend:
     runs-on: ubuntu-latest
     services:
@@ -123,6 +140,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Code is formatted (Prettier; fix with npx prettier@3.10.3 --write "**/*.{js,mjs,ts}")
+        run: npx --yes prettier@3.10.3 --check "**/*.{js,mjs,ts}"
       - name: Shared files are identical in both apps
         run: node scripts/check-shared.mjs
       - name: Netlify build step (keys go into config.js at deploy time)
@@ -157,6 +176,8 @@ jobs:
         run: node tests/browser/run.mjs
 
   android:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -188,7 +209,10 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
