@@ -143,6 +143,10 @@ jobs:
           sudo mkdir -p /opt/node22/lib && sudo chown -R "$USER" /opt/node22
           npm install --prefix /opt/node22/lib --no-save --no-audit --no-fund playwright@1.66.1
           which google-chrome && google-chrome --version
+      - name: Keep the tests to this machine (no public live-link relays, fonts or model downloads)
+        # The four test machines run at once. Through the public MQTT relays, one machine's console would reach
+        # another's demo phone (same demo pod code) and change its process mid-test.
+        run: echo "0.0.0.0 broker.emqx.io broker.hivemq.com fonts.googleapis.com fonts.gstatic.com cdn.jsdelivr.net huggingface.co cdn-lfs.huggingface.co" | sudo tee -a /etc/hosts
       - name: Serve the field app (:8765) and the leader console (:8766)
         run: |
           nohup python3 -m http.server 8765 -d field-app > /tmp/field.log 2>&1 &
