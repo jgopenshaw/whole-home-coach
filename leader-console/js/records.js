@@ -56,10 +56,10 @@ const fmtWhen = t => t ? new Date(t).toLocaleString([], { month: 'short', day: '
 const CSI = { email: '', sent: false, busy: false, err: '' };
 function renderSignIn() {
   $('#app').innerHTML = `<div class="card" style="max-width:460px;margin:40px auto;display:grid;gap:10px"><h3>Sign in to the leader console</h3>
-    <div class="tip">Use the work email on the team list. We send a 6-digit code to it.</div>
+    <div class="tip">Use the work email on the team list. We email you a 6-digit code, or a sign-in link: open the link in this browser and you're in.</div>
     <label class="lbl"><span>Work email</span><input class="input" id="csiEmail" type="email" value="${esc(CSI.email)}" ${CSI.sent ? 'disabled' : ''}></label>
     ${CSI.sent ? '<label class="lbl"><span>6-digit code</span><input class="input mono" id="csiCode" inputmode="numeric" maxlength="8"></label>' : ''}
-    ${CSI.err ? `<div class="cue warn">${esc(CSI.err)}</div>` : ''}
+    ${CSI.err || Backend.status().signInError ? `<div class="cue warn" id="csiErr">${esc(CSI.err || Backend.status().signInError)}</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${CSI.sent ? `<button class="btn primary" data-act="csiverify" ${CSI.busy ? 'disabled' : ''}>Sign in</button><button class="btn" data-act="csireset">Use another email</button>` : `<button class="btn primary" data-act="csisend" ${CSI.busy ? 'disabled' : ''}>Send me a code</button>`}
     <button class="btn" data-act="csidemo">Look at the demo instead</button></div></div>`;
 }

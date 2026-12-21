@@ -21,21 +21,30 @@ const Backend = (() => {
   const KEY_OUT = 'whcoach_outbox_v1', KEY_ME = 'whcoach_me_v1';
   const st = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } } };
   const sb = on ? supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'whcoach_auth' } }) : null;
-  let me = st.get(KEY_ME, null), session = null, flushing = false, listeners = [], lastError = '';
+  let me = st.get(KEY_ME, null), session = null, flushing = false, listeners = [], lastError = '', linkError = '';
   let Q = [], ASIDE = [], seq = 0, storeKind = 'memory', storageErr = '', backoffMs = 0, retryTimer = null, ready = null;
 
   function uuid() { return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)) }
   function token() { return [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('') }
   function emit() { const s = status(); listeners.forEach(f => { try { f(s) } catch (e) { } }) }
   function onChange(f) { listeners.push(f) }
-  function status() { return { on, signedIn: !!(session && me), me, waiting: Q.length, notSaved: ASIDE.length, storageFull: !!storageErr, storageError: storageErr, store: storeKind, error: lastError, online: navigator.onLine !== false } }
+  function status() { return { on, signedIn: !!(session && me), me, waiting: Q.length, notSaved: ASIDE.length, storageFull: !!storageErr, storageError: storageErr, store: storeKind, error: lastError, signInError: linkError, online: navigator.onLine !== false } }
 
   /* ---------- sign-in ---------- */
   async function init() {
     if (!on) return status();
+    // A sign-in link from the email (Supabase's standard email has a link, not a code) lands here with the session in
+    // the address after #: the client reads it while starting. Keep any error it carries, then tidy the address.
+    const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    const fromLink = h.has('access_token') || h.has('error_description');
+    if (h.get('error_description')) linkError = /expired|invalid/i.test(h.get('error_description')) ? 'That sign-in link has expired or was already used. Ask for a new one.' : h.get('error_description');
     const { data } = await sb.auth.getSession(); session = data.session;
+    if (fromLink) try { history.replaceState(null, '', location.pathname + location.search) } catch (e) { }
     sb.auth.onAuthStateChange((_e, s) => { session = s; if (!s) { me = null; st.set(KEY_ME, null) } emit() });
-    if (session) await loadMe();
+    if (session) {
+      await loadMe();
+      if (fromLink && !me) { await sb.auth.signOut(); session = null; linkError = 'This email is not on a team yet. Ask your pod leader to add it in the console (Team).' }
+    }
     await (ready || openQueue());
     flush(); setInterval(() => { if (!retryTimer) flush() }, 8000);
     window.addEventListener('online', () => flushNow());
@@ -43,7 +52,10 @@ const Backend = (() => {
     emit(); return status();
   }
   async function sendCode(email) {
-    const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
+    // the email holds a 6-digit code or, with Supabase's standard email, a sign-in link that opens this same page
+    linkError = '';
+    const back = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : undefined;
+    const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: back } });
     if (error) throw new Error(error.message);
   }
   async function verifyCode(email, code) {
