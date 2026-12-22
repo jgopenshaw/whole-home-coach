@@ -91,7 +91,7 @@ function kpi(label, val, delta, dir, sp, drill) {
 function lineChart(series, { min, max, ticks, markers = [], labels = WK, h = 250, fmt = v => v + '%', dots = [] }) {
   const W = 640,
     L = 40,
-    R = 70,
+    R = 100,
     T = 14,
     B = 26,
     iw = W - L - R,
@@ -111,7 +111,7 @@ function lineChart(series, { min, max, ticks, markers = [], labels = WK, h = 250
   g += markers
     .map(
       m =>
-        `<line x1="${x(m.at)}" x2="${x(m.at)}" y1="${T}" y2="${T + ih}" stroke="${m.color}" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${x(m.at) + 5}" y="${m.y || T + 12}" style="fill:${m.color};font-size:11px;font-weight:600;font-family:var(--f-ui)">${esc(m.label)}</text>`
+        `<line x1="${x(m.at)}" x2="${x(m.at)}" y1="${T}" y2="${T + ih}" stroke="${m.color}" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${x(m.at) + 5}" y="${m.y || T + 12}" style="fill:${m.color};font-size:var(--fs-xs);font-weight:600;font-family:var(--f-ui)">${esc(m.label)}</text>`
     )
     .join('');
   g += series
@@ -119,7 +119,7 @@ function lineChart(series, { min, max, ticks, markers = [], labels = WK, h = 250
       s =>
         `<polyline points="${s.d.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.dim ? 1.5 : 2.5}" ${s.dash ? 'stroke-dasharray="6 5"' : ''} opacity="${s.dim ? 0.35 : 1}" stroke-linejoin="round"/>` +
         (s.label
-          ? `<text x="${x(n - 1) + 6}" y="${y(s.d[n - 1]) + 4}" style="fill:${s.color};font-size:12px;font-weight:700;font-family:var(--f-ui)" opacity="${s.dim ? 0.5 : 1}">${esc(s.label)}</text>`
+          ? `<text x="${x(n - 1) + 6}" y="${y(s.d[n - 1]) + 4}" style="fill:${s.color};font-size:var(--fs-xs);font-weight:700;font-family:var(--f-ui)" opacity="${s.dim ? 0.5 : 1}">${esc(s.label)}</text>`
           : '')
     )
     .join('');
@@ -202,8 +202,14 @@ function dOverview() {
     label: p.pod + ' ' + p.w[11] + '%',
     dim: sel && sel !== p,
   })).concat([{ d: comp, color: 'var(--ink)', dash: true, dim: !!sel }]);
-  return `<div class="dhead"><h2>Company overview</h2><div class="chipsbar"><button class="fchip" data-act="dsave">Saved view <b>Owner weekly</b></button>${dchip('dates', 'Dates')}${dchip('vs', 'vs')}${dchip('pod', 'Pod')}${dchip('job', 'Job')}${dchip('src', 'Lead source')}<button class="fchip add" data-act="dtoast" data-m="Pick any field to filter by (sample)">+ Filter</button></div></div>
-  <div class="kpis">${kpi('Close rate', k.close, '+4.1 pts', 'up', [33, 34, 33, 35, 35, 36, 36, 37, 37, 38, 38, 38.4], 'Close rate · ' + D.pod)}${kpi('Avg ticket', k.ticket, '+$310', 'up', [4.5, 4.6, 4.55, 4.7, 4.65, 4.8, 4.75, 4.85, 4.8, 4.9, 4.85, 4.87], 'Avg ticket · ' + D.pod)}${kpi('Revenue / appointment', k.rev, '+$260', 'up', [1.6, 1.6, 1.65, 1.7, 1.68, 1.75, 1.8, 1.78, 1.82, 1.85, 1.86, 1.87], 'Revenue per appointment')}${kpi('Process steps completed', k.steps, '+6 pts', 'up', [85, 86, 86, 87, 88, 88, 89, 90, 90, 91, 91, 91], 'Steps completed')}${kpi('AI answers accepted', k.ai, '+11 pts', 'up', [73, 75, 76, 77, 78, 80, 80, 81, 82, 83, 84, 84], 'AI answers accepted')}${kpi('Calls analyzed', k.calls, '100% of appointments', 'flat', [90, 110, 100, 120, 105, 118, 112, 125, 108, 120, 115, 111], 'Calls analyzed')}</div>
+  // The overview stays quiet: one line on what moved, one control that opens the filters.
+  const scope = `${D.dates} · ${D.pod === 'All 3' ? 'All pods' : 'Pod ' + D.pod}`;
+  const headline = sel
+    ? `Pod ${sel.pod}: close rate ${sel.close}%, average ticket ${fmt$(sel.ticket)}.`
+    : 'Close rate is up 4.1 points. Pod South drove most of it.';
+  return `<div class="dhead calm"><div><h2>Company overview</h2><p class="dlead">${headline}</p></div><button class="fsum" data-act="dfilters" aria-expanded="${D.showFilters ? 'true' : 'false'}">${esc(scope)} <span aria-hidden="true">▾</span></button></div>
+  ${D.showFilters ? `<div class="chipsbar dfilters"><button class="fchip" data-act="dsave">Saved view <b>Owner weekly</b></button>${dchip('dates', 'Dates')}${dchip('vs', 'vs')}${dchip('pod', 'Pod')}${dchip('job', 'Job')}${dchip('src', 'Lead source')}<button class="fchip add" data-act="dtoast" data-m="Pick any field to filter by (sample)">+ Filter</button></div>` : ''}
+  <div class="kpis">${kpi('Close rate', k.close, '+4.1 pts', 'up', [33, 34, 33, 35, 35, 36, 36, 37, 37, 38, 38, 38.4], 'Close rate · ' + D.pod)}${kpi('Avg ticket', k.ticket, '+$310', 'up', [4.5, 4.6, 4.55, 4.7, 4.65, 4.8, 4.75, 4.85, 4.8, 4.9, 4.85, 4.87], 'Avg ticket · ' + D.pod)}${kpi('Revenue / appointment', k.rev, '+$260', 'up', [1.6, 1.6, 1.65, 1.7, 1.68, 1.75, 1.8, 1.78, 1.82, 1.85, 1.86, 1.87], 'Revenue per appointment')}${kpi('Process steps completed', k.steps, '+6 pts', 'up', [85, 86, 86, 87, 88, 88, 89, 90, 90, 91, 91, 91], 'Steps completed')}</div>
   <div class="dgrid">
    <div class="panel c8"><h3>Close rate by pod, weekly</h3><div class="sub">Dashed line is the company. Flags mark process and coaching changes so you can see what moved the number.</div>
     ${lineChart(series, {
@@ -722,7 +728,7 @@ function widgetBody(w) {
   if (t === 'Call list') return `<div class="tip">3 calls · Avery K. · financing skipped</div>`;
   if (t === 'AI insight')
     return `<div class="aicard" style="background:var(--ai-soft)">${esc(w.measure)} rose 9 pts after the financing script changed on Nov 18.</div>`;
-  return `<div class="wbig">${v}</div><em class="up" style="font-style:normal;font-weight:600;font-size:13px">+9 pts vs last week</em>`;
+  return `<div class="wbig">${v}</div><em class="up" style="font-style:normal;font-weight:600;font-size:var(--fs-s)">+9 pts vs last week</em>`;
 }
 function wTitle(w) {
   return (
@@ -743,7 +749,7 @@ function dBuilder() {
     <form id="askW" style="margin-top:12px;display:grid;gap:6px"><label class="eyebrow" for="askWIn">Ask in plain words</label><input class="input" id="askWIn" placeholder="close rate by tech when financing offered"><button class="btn small">Build it</button></form></div>
    <div class="panel c6"><h3>Board</h3><div class="sub">Click a widget to change it. Every widget follows the board's filters unless you pin its own.</div>
     <div class="board">${D.board.map(w => `<div class="widget ${w.wide ? 'wide' : ''} ${w.id === sw.id ? 'sel' : ''}" data-act="wsel" data-w="${w.id}"><div class="wt"><span>${esc(wTitle(w))}</span><button class="link" data-act="wdel" data-w="${w.id}" aria-label="Remove widget" style="text-decoration:none">✕</button></div>${widgetBody(w)}</div>`).join('')}</div>
-    <div class="panel" style="margin-top:12px;padding:12px"><h3 style="font-size:16px">Drill-down: calls behind "Avery Kim, financing skipped"</h3><div class="tbl-wrap"><table class="dtable" style="margin-top:6px"><tbody>
+    <div class="panel" style="margin-top:12px;padding:12px"><h3 style="font-size:var(--fs-l)">Drill-down: calls behind "Avery Kim, financing skipped"</h3><div class="tbl-wrap"><table class="dtable" style="margin-top:6px"><tbody>
      ${[
        ['Nov 28', 'Repair, 18-yr furnace', 'Lost', '41:12', "That's a lot all at once…"],
        ['Nov 26', 'Replacement quote', 'Lost', '55:03', "We'll think about it"],
@@ -751,7 +757,7 @@ function dBuilder() {
      ]
        .map(
          r =>
-           `<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pill ${r[2] === 'Won' ? 'pass' : 'fail'}">${r[2]}</span></td><td class="mono" style="font-size:13px">${r[3]} "${esc(r[4])}"</td><td><button class="btn small ghost" data-act="playm" data-t="${r[3]}">Play ▸</button></td></tr>`
+           `<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pill ${r[2] === 'Won' ? 'pass' : 'fail'}">${r[2]}</span></td><td class="mono" style="font-size:var(--fs-s)">${r[3]} "${esc(r[4])}"</td><td><button class="btn small ghost" data-act="playm" data-t="${r[3]}">Play ▸</button></td></tr>`
        )
        .join('')}</tbody></table></div></div></div>
    <div class="c3" style="display:grid;gap:16px;align-content:start;min-width:0">
@@ -761,7 +767,7 @@ function dBuilder() {
      <label class="lbl"><span>Split by</span>${sel('w-split', ['Week', 'Tech', 'Pod', 'Job type'], sw.split)}</label>
      <label class="lbl"><span>Show as</span>${sel('w-show', WTYPES, sw.show)}</label>
      <div class="lbl"><span>Filters on this widget</span><div class="chipsbar"><span class="fchip">Pod = North</span><span class="fchip">Ticket &gt; $3k</span></div></div></div>
-    <div class="rule"><h3 style="font-size:17px">Alert rule</h3><div>When <b>Financing offered</b> drops below <input class="input mono" id="alertThr" value="${D.alertThr}" inputmode="numeric">% for <b>any tech</b> over <b>7 days</b>, notify the pod leader in the app and by text, with a coaching tip.</div>
+    <div class="rule"><h3 style="font-size:var(--fs-l)">Alert rule</h3><div>When <b>Financing offered</b> drops below <input class="input mono" id="alertThr" value="${D.alertThr}" inputmode="numeric">% for <b>any tech</b> over <b>7 days</b>, notify the pod leader in the app and by text, with a coaching tip.</div>
      <label class="req" style="color:var(--ink)"><input type="checkbox" id="alertOn" ${D.alertOn ? 'checked' : ''}> Rule is on</label><div class="tip">Fired 2 times this month · last: Avery Kim, Nov 29</div></div>
    </div>
   </div>`;
@@ -787,6 +793,10 @@ Object.assign(ACT, {
     D.drill = null;
     renderDash();
     window.scrollTo(0, 0);
+  },
+  dfilters: () => {
+    D.showFilters = !D.showFilters;
+    renderDash();
   },
   dcycle: a => {
     const k = a.dataset.k,

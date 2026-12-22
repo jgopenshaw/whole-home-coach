@@ -80,7 +80,7 @@ function sendTrig(id, m, quiet) {
 function trigCard(id, first) {
   const list = firedList(id).slice().reverse();
   return `<div class="card" style="display:grid;gap:8px"><div class="rec-top"><h3>Live coach triggers</h3>
-    <label class="req" style="font-size:12.5px"><input type="checkbox" id="trigAuto" ${trigAuto() ? 'checked' : ''}> Send to ${esc(first || 'rep')} automatically</label></div>
+    <label class="req" style="font-size:var(--fs-xs)"><input type="checkbox" id="trigAuto" ${trigAuto() ? 'checked' : ''}> Send to ${esc(first || 'rep')} automatically</label></div>
     ${
       list.length
         ? '<div class="trigbox">' +
@@ -111,6 +111,7 @@ function startDemo(tr) {
   F.auto = false;
   F.timers.forEach(clearTimeout);
   V.demoTrack = tr;
+  V.mon = 'dylan'; // open Dylan's visit so the leader watches the demo play out
   Services.store.set('whcoach_demo_track', tr);
   P = tplActive(tr);
   F = freshVisit(tr === 'sales' ? Services.jobs.byId('st-48255') : null);
@@ -242,14 +243,14 @@ function oneOnOneHTML(sc, src) {
   const sec = o.on || o.el ? ooSection() : -1;
   const mom = m =>
     m
-      ? `<div class="quote" style="font-size:14px">${m.at ? `<span class="mono">${esc(m.at)}</span> · ` : ''}"${esc(m.text)}"</div>`
+      ? `<div class="quote" style="font-size:var(--fs-m)">${m.at ? `<span class="mono">${esc(m.at)}</span> · ` : ''}"${esc(m.text)}"</div>`
       : '';
   const saved = (Services.store.get('whcoach_commits', {}) || {})[rep];
   const job = src.job || {};
   const dm = src.v.data && src.v.data.f_dm;
   return `<div class="card full oo" style="display:grid;gap:12px">
    <div class="rec-top"><div><span class="eyebrow">Manager coaching script</span><h3>15-minute 1-on-1 with ${esc(first)}</h3></div>
-    <div style="display:flex;gap:8px;align-items:center"><span class="mono" id="ooClock" style="font-size:22px">${mmss(ooElapsed())}</span><span class="muted">/ 15:00</span>
+    <div style="display:flex;gap:8px;align-items:center"><span class="mono" id="ooClock" style="font-size:var(--fs-2xl)">${mmss(ooElapsed())}</span><span class="muted">/ 15:00</span>
      <button class="btn small ${o.on ? '' : 'primary'}" data-act="ootimer">${o.on ? 'Pause' : o.el ? 'Resume' : 'Start 1-on-1'}</button>${o.el || o.on ? '<button class="btn small ghost" data-act="ooreset">Reset</button>' : ''}</div></div>
    <div class="tip">Context first: ${esc(job.booked || 'lead source not recorded')}${dm ? ` · decision-makers: ${esc(dm)}` : ''}. Judge the habits, not only whether it closed on the spot.</div>
    <div class="oo-grid">

@@ -114,7 +114,7 @@ function renderScoreboard() {
   const cell = (v, f) => (v == null ? '<span class="muted">–</span>' : f(v));
   const teams = (RECS.team && RECS.team.teams) || [];
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}${d && d.pilot_start ? ' · pilot since ' + esc(new Date(d.pilot_start + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</span><h2 style="font-size:28px">Pilot scoreboard</h2></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}${d && d.pilot_start ? ' · pilot since ' + esc(new Date(d.pilot_start + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</span><h2 style="font-size:var(--fs-3xl)">Pilot scoreboard</h2></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${me.role !== 'lead' && teams.length ? `<select class="input" id="sbTeam" style="max-width:200px"><option value="">Whole company</option>${teams.map(t => `<option value="${t.id}" ${SB.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}
       <select class="input" id="sbWeeks" style="max-width:150px">${[4, 8, 12, 26].map(n => `<option value="${n}" ${SB.weeks === n ? 'selected' : ''}>Last ${n} weeks</option>`).join('')}</select>
       <button class="btn" data-act="sbreload">Refresh</button>${boss ? `<button class="btn" data-act="sbedit">${SB.edit ? 'Close' : 'Enter baseline'}</button>` : ''}</div></div>

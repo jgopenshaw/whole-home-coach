@@ -23,6 +23,7 @@ Many companies (tenants) share one database; each company's data must stay with 
 - The look is calm: large type, quiet surfaces, one clear next step. Text sizes use the scale in each app's CSS
   (`var(--fs-xs)` … `var(--fs-3xl)`), never px, in CSS and in inline styles. Buttons a tech taps are at least 52 px tall.
   The font (Inter) ships in each app's `fonts/` folder so it works offline; do not load fonts from another site.
+  In the console, overview screens stay quiet (a summary line, a few numbers, one next step); detail screens may be denser.
 - Code is formatted with Prettier (`.prettierrc.json`): run `npx prettier@3.10.3 --write "**/*.{js,mjs,ts}"` before committing.
   Tests that read app source must not depend on its spacing.
 
