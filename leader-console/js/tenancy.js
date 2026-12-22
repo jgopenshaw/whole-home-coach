@@ -608,10 +608,10 @@ function renderConvCoaching() {
   $('#app').innerHTML =
     (window.COACH_OPEN || '') +
     `
-  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${esc(who)} · ${esc(def.name)}</span><h2 style="font-size:28px">Process compliance</h2></div>
-   <span class="muted" style="font-size:13px;max-width:460px">Scored from the checklist and the live triggers. Target is 100% on every call.</span></div>
+  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${esc(who)} · ${esc(def.name)}</span><h2 style="font-size:var(--fs-3xl)">Process compliance</h2></div>
+   <span class="muted" style="font-size:var(--fs-s);max-width:460px">Scored from the checklist and the live triggers. Target is 100% on every call.</span></div>
   <div class="ins">
-   <div class="card"><div class="rec-top"><h3>Compliance</h3><span class="price" style="font-size:40px;color:${col(c.pct)}">${c.pct}<span style="font-size:18px;color:var(--muted)">%</span></span></div>
+   <div class="card"><div class="rec-top"><h3>Compliance</h3><span class="price" style="font-size:var(--fs-3xl);color:${col(c.pct)}">${c.pct}<span style="font-size:var(--fs-xl);color:var(--muted)">%</span></span></div>
     <div class="prio" style="margin-top:10px">${c.per
       .filter(x => x.req)
       .map(x => {

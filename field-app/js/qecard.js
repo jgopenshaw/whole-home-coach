@@ -474,7 +474,7 @@ const QEUI = (() => {
       .slice(0, 3);
     return `<div class="card" id="qeMon" style="display:grid;gap:8px"><div class="rec-top"><h3>Question coach</h3><span class="pill plain">${esc(B.name)}</span></div>
       <div class="tip">${d.quiet ? `${esc(who)} has the question coach hidden.` : d.wait ? `${esc(who)} just asked. Waiting for the homeowner.` : d.q ? `On ${esc(who)}'s screen now${d.rung ? ' · ' + esc(QE_RUNG_LABEL[d.rung] || d.rung) : ''}:` : 'No question on screen.'}</div>
-      ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:16px">${d.lead ? '<span class="pill lead">Sent by you</span> ' : ''}${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
+      ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:var(--fs-l)">${d.lead ? '<span class="pill lead">Sent by you</span> ' : ''}${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
       <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
       ${(d.quotes || []).length ? `<div class="qe-quotes">${d.quotes.map(x => `<span>“${esc(x)}”</span>`).join('')}</div>` : ''}
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}

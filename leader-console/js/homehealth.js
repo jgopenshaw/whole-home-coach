@@ -820,18 +820,18 @@
 
   /* ---------------- field rendering ---------------- */
   const CSS = `.hh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hh-grid .w{grid-column:1/-1}@media(max-width:520px){.hh-grid{grid-template-columns:minmax(0,1fr)}}
-.hh-lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}.hh-sys{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.hh-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(50px,1fr) 44px;gap:3px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hh-row:first-child{border-top:0}
-.hh-row small{grid-column:1/-1;color:var(--muted);font-size:12.5px}.hh-row b.n{text-align:right;font-variant-numeric:tabular-nums}
+.hh-lbl{display:block;font-size:var(--fs-s);font-weight:600;color:var(--muted);margin-bottom:4px}.hh-sys{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hh-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(50px,1fr) 44px;gap:3px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-m)}.hh-row:first-child{border-top:0}
+.hh-row small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-xs)}.hh-row b.n{text-align:right;font-variant-numeric:tabular-nums}
 .hh-trk{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.hh-trk i{display:block;height:100%;border-radius:4px}
-.hh-ring{display:flex;gap:12px;align-items:center}.hh-ring b{font-size:42px;line-height:1;font-variant-numeric:tabular-nums}
-.hh-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.hh-line:first-child{border-top:0}.hh-line .t{flex:1;min-width:160px}.hh-line small{display:block;color:var(--muted);font-size:12.5px}
+.hh-ring{display:flex;gap:12px;align-items:center}.hh-ring b{font-size:var(--fs-3xl);line-height:1;font-variant-numeric:tabular-nums}
+.hh-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.hh-line:first-child{border-top:0}.hh-line .t{flex:1;min-width:160px}.hh-line small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .hh-tog{width:46px;height:28px;border-radius:15px;border:1px solid var(--line);background:var(--surface-2);position:relative;padding:0;flex:none}.hh-tog::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
 .hh-tog[aria-checked=true]{background:var(--pass);border-color:var(--pass)}.hh-tog[aria-checked=true]::after{left:20px}
-.hh-tot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px}.hh-tot b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
-.hh-tbl{width:100%;border-collapse:collapse;font-size:13.5px}.hh-tbl th{font-size:11.5px;color:var(--muted);text-align:right;padding:4px;border-bottom:1px solid var(--line)}.hh-tbl th:first-child,.hh-tbl td:first-child{text-align:left}.hh-tbl td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hh-tot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px}.hh-tot b{font-size:var(--fs-3xl);line-height:1;font-variant-numeric:tabular-nums}
+.hh-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-s)}.hh-tbl th{font-size:var(--fs-xs);color:var(--muted);text-align:right;padding:4px;border-bottom:1px solid var(--line)}.hh-tbl th:first-child,.hh-tbl td:first-child{text-align:left}.hh-tbl td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.hh-cur{outline:2px solid var(--accent)}
-.hh-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.hh-item small{display:block;color:var(--muted);font-size:12.5px}`;
+.hh-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-m)}.hh-item small{display:block;color:var(--muted);font-size:var(--fs-xs)}`;
   function css() {
     if (document.getElementById('hhcss')) return '';
     const s = document.createElement('style');
@@ -855,7 +855,7 @@
     if (f.t === 'seg')
       return `<div class="q"><div class="q-label"><span>${lab}</span></div><div class="chips">${f.o.map(o => `<button type="button" class="${v === o.v ? 'on' : ''}" aria-pressed="${v === o.v}" data-hh="pick" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>`).join('')}</div>${AF('sugg')}</div>`;
     if (f.t === 'flags')
-      return `<div class="q"><div class="q-label"><span>${lab}</span><span class="muted" style="font-size:12px">Tap what you see</span></div><div class="chips">${f.o
+      return `<div class="q"><div class="q-label"><span>${lab}</span><span class="muted" style="font-size:var(--fs-xs)">Tap what you see</span></div><div class="chips">${f.o
         .map(o => {
           const on = Array.isArray(v) && v.includes(o.v);
           return `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-hh="flag" data-m="${m}" data-k="${f.k}" data-o="${E(o.v)}">${E(o.l)}</button>`;
@@ -869,7 +869,7 @@
       cu = units()[s.cu],
       fl = floorOf(s.cu),
       a = areaFor(s.cu);
-    return `<div class="q"><div class="q-label"><span>Home and systems</span><span class="muted" style="font-size:12px">Each system is recorded and sized on its own</span></div>
+    return `<div class="q"><div class="q-label"><span>Home and systems</span><span class="muted" style="font-size:var(--fs-xs)">Each system is recorded and sized on its own</span></div>
       <div class="hh-grid"><div><label class="hh-lbl" for="hh-sqft">Home square footage</label><input class="input mono" id="hh-sqft" type="number" inputmode="decimal" data-hhh="sqft" value="${E(s.home.sqft ?? '')}" placeholder="e.g. 2200"></div>
       <div><span class="hh-lbl">Stories</span><div class="chips">${['1', '2'].map(x => `<button type="button" class="${String(s.home.stories || '1') === x ? 'on' : ''}" data-hh="stories" data-o="${x}">${x} story</button>`).join('')}</div></div></div>
       <div class="hh-sys" style="margin-top:4px">${units()
@@ -913,7 +913,7 @@
           const mx = Math.max(...Object.values(r.l.p));
           const fl = { down: 'Downstairs', up: 'Upstairs', both: 'Both floors', whole: 'Single story' }[r.l.floor];
           return `<div class="q ${r.u === st().cu ? 'hh-cur' : ''}"><div class="q-label"><span>${E(r.x.name)}</span><span class="pill plain">${fl}</span></div>
-        <div style="display:flex;gap:14px;flex-wrap:wrap"><span><b style="font-size:22px">${Math.round(r.l.total).toLocaleString()}</b> <span class="muted">BTU/h</span></span><span><b style="font-size:22px">${r.l.recTons}</b> <span class="muted">tons needed${r.cur ? ' · has ' + E(r.cur) : ''}</span></span></div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap"><span><b style="font-size:var(--fs-2xl)">${Math.round(r.l.total).toLocaleString()}</b> <span class="muted">BTU/h</span></span><span><b style="font-size:var(--fs-2xl)">${r.l.recTons}</b> <span class="muted">tons needed${r.cur ? ' · has ' + E(r.cur) : ''}</span></span></div>
         <div class="q-help">${Math.round(r.l.area).toLocaleString()} sq ft · ${Math.round(r.l.ceil).toLocaleString()} sq ft under attic · attic R-${Math.round(r.l.atticR)}</div>
         <div>${Object.entries(r.l.p)
           .sort((a, b) => b[1] - a[1])
@@ -929,7 +929,7 @@
       ok.forEach(r => Object.entries(r.l.p).forEach(([k, v]) => (t[k] = (t[k] || 0) + v)));
       const tot = Object.values(t).reduce((a, b) => a + b, 0),
         mx = Math.max(...Object.values(t));
-      html += `<div class="q"><div class="q-label"><span>Whole home</span><span class="muted">${ok.length} systems</span></div><div><b style="font-size:22px">${Math.round(tot).toLocaleString()}</b> <span class="muted">BTU/h · ${(tot / 12000).toFixed(1)} tons combined</span></div>
+      html += `<div class="q"><div class="q-label"><span>Whole home</span><span class="muted">${ok.length} systems</span></div><div><b style="font-size:var(--fs-2xl)">${Math.round(tot).toLocaleString()}</b> <span class="muted">BTU/h · ${(tot / 12000).toFixed(1)} tons combined</span></div>
       <div>${Object.entries(t)
         .sort((a, b) => b[1] - a[1])
         .map(
@@ -947,7 +947,7 @@
     const sc = scores(),
       ov = overall(sc),
       ks = allCats().sort((a, b) => (sc[a] ? sc[a].s : 101) - (sc[b] ? sc[b].s : 101));
-    return `<div class="q"><div class="hh-ring"><b style="color:${ov == null ? 'var(--muted)' : COL[lvl(ov)]}">${ov == null ? '—' : ov}</b><div><b style="font-size:17px">${ov == null ? 'Nothing inspected yet' : 'Home Score · ' + LV[lvl(ov)]}</b><div class="q-help" style="margin:0">Weighted across ${Object.keys(sc).length} sections inspected. Sections switched off in the process are left out.</div></div></div></div>
+    return `<div class="q"><div class="hh-ring"><b style="color:${ov == null ? 'var(--muted)' : COL[lvl(ov)]}">${ov == null ? '—' : ov}</b><div><b style="font-size:var(--fs-l)">${ov == null ? 'Nothing inspected yet' : 'Home Score · ' + LV[lvl(ov)]}</b><div class="q-help" style="margin:0">Weighted across ${Object.keys(sc).length} sections inspected. Sections switched off in the process are left out.</div></div></div></div>
       <div class="q">${
         ks
           .map(k => {
@@ -981,7 +981,7 @@
       )
       .join('')}</div>
       <div class="q"><div class="q-label"><span>Free bonuses (${b.adds} add-on${b.adds === 1 ? '' : 's'})</span></div>${b.bon.length ? b.bon.map(x => `<div class="hh-item"><span>${E(x[0])}</span><span class="pill pass">${money(x[1])} value, free</span></div>`).join('') : '<div class="q-help">Add one add-on to unlock the first bonus.</div>'}</div>
-      <div class="hh-tot"><div><span style="opacity:.75;font-size:13px">Bundle total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:20px">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:12.5px">${E(PR.finLabel)}</span></div></div>
+      <div class="hh-tot"><div><span style="opacity:.75;font-size:var(--fs-s)">Bundle total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:var(--fs-xl)">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:var(--fs-xs)">${E(PR.finLabel)}</span></div></div>
       <div class="q-help">${PR.custom ? 'Prices from the leader console.' : 'Default prices until the leader sets them in the console.'}</div>`;
   }
   function stepHTML(s) {

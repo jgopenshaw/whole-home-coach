@@ -52,10 +52,11 @@ const check = (name, ok, detail) => {
   const today = await page.textContent('#app');
   check(
     'no sample jobs',
-    (await page.locator('[data-act=openjob]').count()) === 0 && !/Alvarez|Demo conversation|Mock data/.test(today),
+    (await page.locator('[data-act=openjob]').count()) === 0 &&
+      !/Alvarez|Demo conversation|Mock data|Demo data/.test(today),
     today.slice(0, 300)
   );
-  check('leader real first name on Today', /Pod leader: Rosa/.test(today), today.slice(0, 200));
+  check('leader real first name on Today', /Pod leader:? Rosa/.test(today), today.slice(0, 200));
   await page.screenshot({ path: '/tmp/shots/u1-today.png', fullPage: true });
 
   // the form validates required fields

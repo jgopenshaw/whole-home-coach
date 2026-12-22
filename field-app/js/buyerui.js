@@ -84,7 +84,7 @@ const BUYERUI = (() => {
       ${
         p.style
           ? `<div class="bstyle"><span class="pill ai">Coach suggests</span> <b>${esc(p.style.name)}</b>${p.backup ? ` · backup ${esc(p.backup.name)}` : ''} <span class="muted">· ${p.confidence}% sure</span></div>`
-          : `<div class="muted" style="font-size:13px">Not enough yet: Coach waits for two signals on pace and two on focus.</div>`
+          : `<div class="muted" style="font-size:var(--fs-s)">Not enough yet: Coach waits for two signals on pace and two on focus.</div>`
       }
       ${p.ready ? `<div class="banner pass" style="margin-top:6px"><b>${esc(p.ready.name)}.</b>&nbsp;${esc(p.ready.do)}</div>` : ''}
       ${p.disengaged ? `<div class="banner warn" style="margin-top:6px"><b>${esc(p.disengaged.name)}.</b>&nbsp;${esc(p.disengaged.do)}</div>` : ''}
@@ -129,11 +129,11 @@ const BUYERUI = (() => {
       ${
         nx
           ? `<div class="bnext"><div class="eyebrow">${nx.check ? 'Check the read' : 'Ask next'}${nx.again ? ' (again, in your own words)' : ''}</div><div class="bq">${esc(nx.text)}</div>
-        <div class="muted" style="font-size:12.5px">${esc(nx.why)}${ord.learned && !nx.check && !nx.again ? ' · order learned from your company’s visits' : ''}</div>
+        <div class="muted" style="font-size:var(--fs-xs)">${esc(nx.why)}${ord.learned && !nx.check && !nx.again ? ' · order learned from your company’s visits' : ''}</div>
         ${nx.listen ? `<div class="blisten">${['driver', 'socializer', 'relater', 'analytical'].map(k => `<span><b>${BUYER.STYLES[k].name}</b> ${esc(nx.listen[k])}</span>`).join('')}</div>` : ''}</div>`
           : ''
       }
-      ${m ? personHTML(m, true) : `<div class="muted" style="font-size:13.5px">Ask question 1, then stop talking. Coach reads pace and focus from the answers.</div>`}
+      ${m ? personHTML(m, true) : `<div class="muted" style="font-size:var(--fs-s)">Ask question 1, then stop talking. Coach reads pace and focus from the answers.</div>`}
       ${r.checks.order || r.checks.detail ? `<div class="bchecks"><b>They asked for:</b> ${[r.checks.order, r.checks.detail].filter(Boolean).map(esc).join(' · ')}. Their answer beats the read.</div>` : ''}
       ${
         r.people.length > 1
@@ -147,7 +147,7 @@ const BUYERUI = (() => {
       ${couplesHTML(r)}
       ${evidenceHTML(m)}
       ${canUse ? `<button class="btn small primary" data-act="buyeruse" style="margin-top:8px">Use Coach’s read${ready ? `: ${esc(ready)}` : want ? `: ${esc(want)}` : ''}</button>` : ''}
-      <div class="muted" style="font-size:12px;margin-top:6px">Coach uses only what is said in this visit, never job, age, gender or the house. You decide.</div></div>`;
+      <div class="muted" style="font-size:var(--fs-xs);margin-top:6px">Coach uses only what is said in this visit, never job, age, gender or the house. You decide.</div></div>`;
   }
   /** The card on the steps after the buyer step: how to present to this buyer. */
   function planCard(s) {
@@ -168,7 +168,7 @@ const BUYERUI = (() => {
       ${op ? `<div class="bopen"><b>Try:</b> ${esc(op)}</div>` : ''}
       ${plan.notes.map(n => `<div class="bchecks">${esc(n)}</div>`).join('')}
       ${couplesHTML(r)}
-      <div class="muted" style="font-size:12px;margin-top:6px">${esc(plan.never)}</div></div>`;
+      <div class="muted" style="font-size:var(--fs-xs);margin-top:6px">${esc(plan.never)}</div></div>`;
   }
   const PRESENT_KEYS = ['summary', 'bundle', 'options', 'objections', 'salesclose', 'review', 'present', 'close'];
   function cardHTML(s) {

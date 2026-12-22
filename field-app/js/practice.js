@@ -305,7 +305,7 @@ function qpDoneHTML() {
   if (!r.questions)
     return `<div class="tip">No questions asked, so nothing to score.</div><div><button class="btn primary" data-act="qpstart">Try again</button> <button class="btn" data-act="qpquit">Another card</button></div>`;
   const col = n => scoreColor(n);
-  return `<div class="rec-top"><div><b>Card ${c.key} · ${esc(c.title)}</b><div class="tip">Played as a ${esc(qpBuyerName(st.buyer))}${QP.ai ? ' by the AI' : ''}</div></div><span class="price" style="font-size:36px;color:${col(r.total)}" id="qpScore">${r.total}<span style="font-size:16px;color:var(--muted)"> / 100</span></span></div>
+  return `<div class="rec-top"><div><b>Card ${c.key} · ${esc(c.title)}</b><div class="tip">Played as a ${esc(qpBuyerName(st.buyer))}${QP.ai ? ' by the AI' : ''}</div></div><span class="price" style="font-size:var(--fs-3xl);color:${col(r.total)}" id="qpScore">${r.total}<span style="font-size:var(--fs-l);color:var(--muted)"> / 100</span></span></div>
     <div class="prio">${r.lines.map(l => `<div class="prow"><b style="font-weight:600">${esc(l.label)}</b><span class="sc">${l.pts} / ${l.max}</span><div class="bar"><i style="width:${Math.round((l.pts / l.max) * 100)}%;background:${col((l.pts / l.max) * 100)}"></i></div><small class="muted">${esc(l.why)}</small></div>`).join('')}</div>
     ${qpFocusResult(st)}
     ${r.habits.length ? `<div><div class="eyebrow">Work on</div>${r.habits.map(h => `<div class="ins-item"><span><b>${esc(QP_HABIT[h.type] || h.type)}</b> ×${h.count}. ${esc(h.fix)}</span></div>`).join('')}</div>` : '<div class="banner pass">No habits flagged. Clean run.</div>'}

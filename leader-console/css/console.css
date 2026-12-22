@@ -1,4 +1,6 @@
 :root{
+  /* type scale: shared code sets sizes with these names (until the console gets its own calm restyle) */
+  --fs-xs:12px; --fs-s:13px; --fs-m:14px; --fs-l:16px; --fs-xl:19px; --fs-2xl:24px; --fs-3xl:30px;
   --bg:#EDF0F3; --surface:#FFFFFF; --surface-2:#F4F6F8; --ink:#13202B; --muted:#5A6A78; --line:#D4DBE2;
   --accent:#1D5BB8; --accent-ink:#FFFFFF; --accent-soft:#E2EBF8;
   --pass:#1C7A4C; --pass-soft:#DFF2E7; --fail:#BF3A29; --fail-soft:#FAE4E0; --warn:#9A6200; --warn-soft:#FDEFD2;

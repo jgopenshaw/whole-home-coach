@@ -558,7 +558,7 @@
     return `<div class="af-strip"><span class="rec" style="display:inline-block"></span><span>${m === 'auto' ? 'Answers fill in as you talk. Type or tap to change any of them.' : 'Heard answers wait for you to tap Use. You can also type.'}</span></div>`;
   }
   const CSS =
-    '.af-sugg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--ai-soft);border-radius:9px;padding:6px 8px;font-size:13.5px}.af-sugg span{flex:1;min-width:140px}.af-strip{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}';
+    '.af-sugg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--ai-soft);border-radius:9px;padding:6px 8px;font-size:var(--fs-s)}.af-sugg span{flex:1;min-width:140px}.af-strip{display:flex;gap:8px;align-items:center;font-size:var(--fs-xs);color:var(--muted)}';
   if (!document.getElementById('afcss')) {
     const s = document.createElement('style');
     s.id = 'afcss';

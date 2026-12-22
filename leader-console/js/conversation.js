@@ -372,7 +372,7 @@ function prioReminder(where) {
   const top = pr.slice(0, 3);
   const q = top[0].quotes.find(x => x.text) || {};
   return `<div class="cue"><div class="cue-h"><span>${where === 'present' ? 'Remind before you present' : 'What matters most to them'}</span><span class="pill ai">From voice</span></div>
-    <div style="font-size:13.5px">Ranked by how often they raised it and how they said it. ${where === 'present' ? `Open with <b>${esc(TOPICS[top[0].key].short.toLowerCase())}</b>; ${esc(q.who || 'they')} said "${esc(q.text || '')}"` : ''}</div>
+    <div style="font-size:var(--fs-s)">Ranked by how often they raised it and how they said it. ${where === 'present' ? `Open with <b>${esc(TOPICS[top[0].key].short.toLowerCase())}</b>; ${esc(q.who || 'they')} said "${esc(q.text || '')}"` : ''}</div>
     <div class="prio">${prioRows(top, 3)}</div></div>`;
 }
 function hlText(l) {
@@ -386,7 +386,7 @@ function txLine(l) {
   if (l.cue) return `<div class="txcue"><b>Coach</b> · ${esc(l.cue)}</div>`;
   const ho = l.sp !== 'T';
   const o = l.o || {};
-  return `<div class="tx ${ho ? 'ho' : ''}"><span class="sp"><span class="mono">${l.at}</span>${esc(SPK[l.sp])}${o.tone && o.tone !== 'calm' ? `<span class="tone">${esc(o.tone)}</span>` : ''}${o.tp && ho ? o.tp.map(t => `<span class="pill plain" style="font-size:10.5px">${esc(TOPICS[t].short)}</span>`).join('') : ''}</span><span>${hlText(l)}</span></div>`;
+  return `<div class="tx ${ho ? 'ho' : ''}"><span class="sp"><span class="mono">${l.at}</span>${esc(SPK[l.sp])}${o.tone && o.tone !== 'calm' ? `<span class="tone">${esc(o.tone)}</span>` : ''}${o.tp && ho ? o.tp.map(t => `<span class="pill plain" style="font-size:var(--fs-xs)">${esc(TOPICS[t].short)}</span>`).join('') : ''}</span><span>${hlText(l)}</span></div>`;
 }
 function transcriptHTML() {
   return `<div class="msgs">${F.consent !== 'yes' ? '<div class="empty">Homeowner declined recording. Coach works from what you type.</div>' : F.tx.length ? F.tx.map(txLine).join('') : '<div class="empty">Listening. The transcript appears here as the conversation happens.</div>'}</div>

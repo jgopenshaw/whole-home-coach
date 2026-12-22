@@ -293,7 +293,7 @@ function renderCoachingEmpty() {
   keepFocus(() => {
     $('#app').innerHTML =
       (window.COACH_OPEN || '') +
-      `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call</span><h2 style="font-size:28px">Coaching</h2></div></div>
+      `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call</span><h2 style="font-size:var(--fs-3xl)">Coaching</h2></div></div>
   <div class="ins"><div class="card" style="display:grid;gap:10px;align-content:start">${
     onConsole
       ? `<h3>Coaching on real calls is on each visit page</h3><p class="muted" style="margin:0">Open a call from Visits to see its score and why, what they did well, the discovery score with the best question and missed openings, and to set the week's commitment.</p><div><button class="btn primary" data-act="view" data-v="visits">Open Visits</button></div>`
@@ -319,10 +319,10 @@ function renderCoaching() {
     $('#app').innerHTML =
       (window.COACH_OPEN || '') +
       `
-  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${coachSignedIn() ? esc((typeof techName === 'function' ? techName() : '') + ' · ' + ((F.job && F.job.home) || 'this visit')) : 'Dylan R. · Alvarez residence'}</span><h2 style="font-size:28px">Coaching</h2></div>
-   <span class="muted" style="font-size:13px;max-width:460px">${sc.live ? "Scored from this visit's transcript and checklist with the same rules the server uses. The full recording scores it again when it arrives." : 'Example score for the demo visit. Run the visit to score it live.'}</span></div>
+  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${coachSignedIn() ? esc((typeof techName === 'function' ? techName() : '') + ' · ' + ((F.job && F.job.home) || 'this visit')) : 'Dylan R. · Alvarez residence'}</span><h2 style="font-size:var(--fs-3xl)">Coaching</h2></div>
+   <span class="muted" style="font-size:var(--fs-s);max-width:460px">${sc.live ? "Scored from this visit's transcript and checklist with the same rules the server uses. The full recording scores it again when it arrives." : 'Example score for the demo visit. Run the visit to score it live.'}</span></div>
   <div class="ins">
-   <div class="card"><div class="rec-top"><h3>Call score</h3><span class="price" style="font-size:40px;color:${scoreColor(sc.overall)}">${sc.overall}<span style="font-size:18px;color:var(--muted)"> / 100</span></span></div>
+   <div class="card"><div class="rec-top"><h3>Call score</h3><span class="price" style="font-size:var(--fs-3xl);color:${scoreColor(sc.overall)}">${sc.overall}<span style="font-size:var(--fs-xl);color:var(--muted)"> / 100</span></span></div>
     <div class="prio" style="margin-top:10px">${sc.cats.map(c => `<div class="prow"><b style="font-weight:600">${esc(c[0])}</b><span class="sc">${c[3] ? c[3].pts + ' / ' + c[3].max : c[1]}</span><div class="bar"><i style="width:${c[1]}%;background:${scoreColor(c[1])}"></i></div><small>${esc(c[2])}${c[3] && c[3].moment ? ` <span class="mono">${esc(c[3].moment.at)}</span>` : ''}</small></div>`).join('')}</div>
     ${sc.live ? `<div class="tip" style="margin-top:10px">${esc(sc.tier)}: 85 and up is strong, 70 to 84 is developing.</div>` : '<div class="tip" style="margin-top:10px">Sample: pod average this month 79; Dylan\'s last 10 calls 76 → 84.</div>'}</div>
    <div style="display:grid;gap:16px">
@@ -390,7 +390,7 @@ function bsHTML() {
            `<button data-act="bsel" data-k="${k}" aria-pressed="${k === bk}">${k === 'cheaper' ? 'Cheaper quote' : k === 'think' ? 'Think about it' : 'Spouse not home'}</button>`
        )
        .join('')}</div></div>
-    <div class="quote" style="font-size:18px">${esc(b.title)}<div class="tip">${esc(b.from)}</div></div>
+    <div class="quote" style="font-size:var(--fs-xl)">${esc(b.title)}<div class="tip">${esc(b.from)}</div></div>
     <div style="display:grid;gap:8px">${b.ideas
       .slice()
       .sort((x, y) => (y.best ? 1 : 0) - (x.best ? 1 : 0) || y.votes - x.votes)
@@ -560,14 +560,14 @@ function salesSource() {
   };
 }
 function scorecardHTML(sc, edit) {
-  return `<div class="card"><div class="rec-top"><h3>Sales call score</h3><span class="price" style="font-size:40px;color:${scoreColor(sc.total)}">${sc.total}<span style="font-size:18px;color:var(--muted)"> / 100</span></span></div>
+  return `<div class="card"><div class="rec-top"><h3>Sales call score</h3><span class="price" style="font-size:var(--fs-3xl);color:${scoreColor(sc.total)}">${sc.total}<span style="font-size:var(--fs-xl);color:var(--muted)"> / 100</span></span></div>
    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><span class="pill ${sc.tier.cls}">${esc(sc.tier.name)}</span><span class="tip">${esc(sc.tier.rule)}</span></div>
    ${sc.cats
      .map(
        c => `<div class="sc-cat"><div class="sc-cat-h"><b>${esc(c.name)}</b><span class="mono">${c.pts} / ${c.max}</span></div><div class="bar"><i style="width:${Math.round((c.pts / c.max) * 100)}%;background:${scoreColor((c.pts / c.max) * 100)}"></i></div>
      ${c.items
        .map(
-         i => `<div class="sc-item"><span>${esc(i.label)}${i.edited ? ' <span class="pill info" style="font-size:10.5px">Edited by ' + esc(LEAD) + '</span>' : ''}</span>
+         i => `<div class="sc-item"><span>${esc(i.label)}${i.edited ? ' <span class="pill info" style="font-size:var(--fs-xs)">Edited by ' + esc(LEAD) + '</span>' : ''}</span>
        <span class="pts">${edit ? `<input class="input mono sc-adj" type="number" min="0" max="${i.max}" step="1" data-sadj="${i.id}" value="${i.pts}" aria-label="Points for ${esc(i.label)}" title="Coach's score: ${i.auto}">` : i.pts} / ${i.max}</span>
        <small>${esc(i.why || '')}</small>${i.moment && i.moment.text ? `<span class="moment">${i.moment.at ? esc(i.moment.at) + ' · ' : ''}"${esc(i.moment.text)}"</span>` : ''}</div>`
        )
@@ -588,14 +588,14 @@ function renderSalesCoaching() {
   const commit = typeof oneOnOneHTML !== 'function' ? Services.store.get('whcoach_commit', null) : null;
   const mom = m =>
     m && m.text
-      ? `<div class="quote" style="font-size:14px;margin-top:6px">${m.at ? `<span class="mono">${esc(m.at)}</span> · ` : ''}"${esc(m.text)}"</div>`
+      ? `<div class="quote" style="font-size:var(--fs-m);margin-top:6px">${m.at ? `<span class="mono">${esc(m.at)}</span> · ` : ''}"${esc(m.text)}"</div>`
       : '';
   keepFocus(() => {
     $('#app').innerHTML =
       (window.COACH_OPEN || '') +
       `
-  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${esc(src.who)} · ${esc(src.home)} · sales rep track</span><h2 style="font-size:28px">Coaching</h2></div>
-   <span class="muted" style="font-size:13px;max-width:460px">${src.live ? "Scored from this visit's checklist, transcript and live coach triggers." : 'Example score from the demo sales consult. Run a sales visit to score it live.'} Pair every score with the call moment it came from.</span></div>
+  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">After the call · ${esc(src.who)} · ${esc(src.home)} · sales rep track</span><h2 style="font-size:var(--fs-3xl)">Coaching</h2></div>
+   <span class="muted" style="font-size:var(--fs-s);max-width:460px">${src.live ? "Scored from this visit's checklist, transcript and live coach triggers." : 'Example score from the demo sales consult. Run a sales visit to score it live.'} Pair every score with the call moment it came from.</span></div>
   <div class="ins">
    ${scorecardHTML(sc, edit)}
    <div style="display:grid;gap:16px;align-content:start">
