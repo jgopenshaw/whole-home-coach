@@ -9,5 +9,5 @@ window.CONFIG = {
   API_BASE: '', // legacy mock switch (services.js); leave empty
   TECH_NAME: 'Dylan R.', // demo name; signed-in people get their own name from the team list
   CONSOLE_URL: '',
-  POD_CODE: 'SFBD-H8SJ-Y37H', // demo live link code; signed-in people get their pod's own code
+  POD_CODE: '', // none shared: in demo each device makes its own code (relay.js); signed-in people get their pod's code
 };

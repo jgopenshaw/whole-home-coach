@@ -82,7 +82,19 @@ const Relay = (() => {
       .replace(/[^A-Z0-9]/g, '');
   }
   function code() {
-    return store.get(KEY_CODE, null) || normalize((window.CONFIG || {}).POD_CODE) || '';
+    return store.get(KEY_CODE, null) || normalize((window.CONFIG || {}).POD_CODE);
+  }
+  // Demo only: a device that has never had a pod code makes its own, so no one else's demo phone or console can
+  // reach it. Pair two devices by typing one's code into the other. A code removed on purpose (saved as null)
+  // stays removed, and signed-in apps never call this: their code comes from the team.
+  function ensureOwnCode() {
+    let stored = null;
+    try {
+      stored = localStorage.getItem(KEY_CODE);
+    } catch (e) {}
+    if (stored !== null || code()) return false;
+    store.set(KEY_CODE, newCode());
+    return true;
   }
   function pretty(c) {
     c = normalize(c);
@@ -565,6 +577,7 @@ const Relay = (() => {
     clear,
     code: () => pretty(code()),
     setCode,
+    ensureOwnCode,
     newCode,
     techId,
     connected,
