@@ -192,14 +192,13 @@ function renderTodayReal() {
         ? 'In progress'
         : esc(r.status);
   $('#app').innerHTML = `<div class="page">
-   <header class="pagehead"><div class="brand"><div class="brand-mark">WH</div><div><b>Whole-Home Coach</b></div></div></header>
+   <header class="pagehead"><span class="eyebrow">${esc(todayLabel())}${team ? ' · ' + esc(team) : ''} · Pod leader ${esc(LEAD)}</span></header>
    <h1 class="hello">${hi}, ${esc(techName().split(' ')[0])}</h1>
-   <p class="muted" style="margin:2px 0 16px">${team ? esc(team) + ' · ' : ''}Pod leader: ${esc(LEAD)} · <span class="pill ${role() === 'sales' ? 'ai' : 'plain'}">${ROLE_LABEL[role()]}</span> · ${esc(P.name)} v${P.version}</p>
-   ${inProg ? `<div class="banner ai" style="margin-bottom:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : F.screen === 'brief' ? 'not started' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
+   ${inProg ? `<div class="banner ai" style="margin-bottom:20px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : F.screen === 'brief' ? 'not started' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
    ${inProg ? '' : updateBannerHTML()}
    ${NV.open ? nvHTML() : `<button class="btn primary nv-open" data-act="nvopen" ${inProg && F.t0 && F.screen !== 'sync' ? 'disabled title="Finish the visit in progress first"' : ''}>+ Start a new visit</button>`}
-   <div class="secthead" style="margin-top:18px"><span>Your visits</span><span>${MYV.rows ? rows.length : ''}</span></div>
-   <div class="card" style="padding:6px 14px">${
+   <div class="secthead" style="margin-top:28px"><span>Your visits</span><span>${MYV.rows ? rows.length : ''}</span></div>
+   <div class="card visitlist">${
      MYV.rows === null
        ? '<div class="empty">Loading your visits…</div>'
        : rows.length
@@ -215,6 +214,9 @@ function renderTodayReal() {
   </div>`;
 }
 
+function todayLabel() {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
 function renderToday() {
   if (window.VS && VS.needsSignIn()) {
     $('#tabbar').hidden = true;
@@ -227,32 +229,45 @@ function renderToday() {
   const inProg = F.job && (F.t0 || F.screen !== 'brief');
   const h = new Date().getHours();
   const hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const [next, ...later] = JOBS;
+  const heat = j =>
+    `<span class="pill ${/Hot/.test(j.heat) ? 'fail' : /Cold/.test(j.heat) ? 'plain' : 'warn'}">${esc(j.heat)}</span>`;
   $('#app').innerHTML = `<div class="page">
-   <header class="pagehead"><div class="brand"><div class="brand-mark">WH</div><div><b>Whole-Home Coach</b></div></div>${Services.mode === 'mock' ? '<span class="mockflag">Mock data</span>' : ''}</header>
+   <header class="pagehead"><span class="eyebrow">${esc(todayLabel())}</span>${Services.mode === 'mock' ? '<span class="mockflag">Demo data</span>' : ''}</header>
    <h1 class="hello">${hi}, ${esc(techName().split(' ')[0])}</h1>
-   <p class="muted" style="margin:2px 0 16px">${LEAD}'s pod · <span class="pill ${role() === 'sales' ? 'ai' : 'plain'}">${ROLE_LABEL[role()]}</span> · ${esc(P.name)} v${P.version} <span class="src">(${esc(PROC.source)})</span></p>
    ${(() => {
      const c = Services.store.get('whcoach_commit', null);
      return c && c.text && role() === 'sales'
-       ? `<div class="banner ai" style="margin-bottom:14px"><span>◆</span><span><b>Your focus this week:</b> ${esc(c.text)}</span></div>`
+       ? `<div class="banner ai" style="margin-bottom:20px"><span>◆</span><span><b>Your focus this week:</b> ${esc(c.text)}</span></div>`
        : '';
    })()}
-   ${inProg ? `<div class="banner ai" style="margin-bottom:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
-   <div class="secthead"><span>Today's appointments</span><span>${JOBS.length}</span></div>
-   <div class="joblist">${
-     JOBS.length
-       ? JOBS.map(
-           j => `<button class="job" data-act="openjob" data-id="${esc(j.id)}">
-     <span class="jtime mono">${esc(j.time)}</span>
-     <span class="jmain"><b>${esc(j.home)}</b><span class="muted">${esc(j.booked)}</span><span class="muted" style="font-size:13px">${esc(j.address)}</span></span>
-     <span class="pill ${/Hot/.test(j.heat) ? 'fail' : /Cold/.test(j.heat) ? 'plain' : 'warn'}">${esc(j.heat)}</span>
-     ${j.demo ? '<span class="pill ai jdemo">Demo conversation</span>' : ''}</button>`
-         ).join('')
+   ${inProg ? `<div class="banner ai" style="margin-bottom:20px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
+   ${
+     next
+       ? `<div class="secthead"><span>Next up</span></div>
+   <div class="nextjob">
+     <div class="nj-top"><div class="nj-main"><span class="nj-time">${esc(next.time)}</span><b>${esc(next.home)}</b><span>${esc(next.booked)}</span><span class="muted">${esc(next.address)}</span></div>${heat(next)}</div>
+     ${next.demo ? '<span class="pill ai">Demo conversation</span>' : ''}
+     <button class="btn primary nj-go" data-act="openjob" data-id="${esc(next.id)}">Open visit</button>
+   </div>`
        : '<div class="empty">Loading…</div>'
-   }</div>
+   }
+   ${
+     later.length
+       ? `<div class="secthead" style="margin-top:28px"><span>Later</span></div>
+   <div class="joblist">${later
+     .map(
+       j => `<button class="job" data-act="openjob" data-id="${esc(j.id)}">
+     <span class="jtime">${esc(j.time)}</span>
+     <span class="jmain"><b>${esc(j.home)}</b><span class="muted">${esc(j.booked)}</span></span>
+     ${heat(j)}</button>`
+     )
+     .join('')}</div>`
+       : ''
+   }
    ${
      hist.length
-       ? `<div class="secthead" style="margin-top:18px"><span>Recently synced</span></div><div class="card" style="padding:6px 14px">${hist
+       ? `<div class="secthead" style="margin-top:28px"><span>Recently synced</span></div><div class="card" style="padding:6px 14px">${hist
            .slice(0, 5)
            .map(
              v =>
@@ -537,6 +552,13 @@ Object.assign(ACT, {
       r = a.dataset.r;
     const cur = F.data[fid] || {};
     setCheck(fid, { r: cur.r === r ? null : r });
+    if (F.openChecks) delete F.openChecks[fid]; // answered: fold it again
+    renderField._keep = true;
+    renderField();
+  },
+  chkopen: a => {
+    F.openChecks = F.openChecks || {};
+    F.openChecks[a.dataset.fid] = true;
     renderField._keep = true;
     renderField();
   },

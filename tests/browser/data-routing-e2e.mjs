@@ -74,7 +74,7 @@ const log = p =>
 const has = (got, list) => list.every(x => got.includes(x));
 // words that only appear in the demo's sample data: none may show on a signed-in account
 const SAMPLE =
-  /Dylan|Jordan P\.|Alexis M\.|Sam T\.|Riley K\.|Marcus|Alvarez|Nguyen|Karen|Mock data|\$14,200|38\.4%|Sample data|Example score|Example parse/;
+  /Dylan|Jordan P\.|Alexis M\.|Sam T\.|Riley K\.|Marcus|Alvarez|Nguyen|Karen|Mock data|Demo data|\$14,200|38\.4%|Sample data|Example score|Example parse/;
 
 // ---------- console, signed in as a manager ----------
 // What each screen must read when it opens (tables, or rpc:/fn: functions). Anything else it reads is listed in the report.

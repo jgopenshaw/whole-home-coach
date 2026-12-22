@@ -29,11 +29,7 @@ function phoneHTML() {
   if (F.screen === 'brief') inner = briefHTML();
   else if (F.screen === 'step') inner = stepHTML();
   else inner = syncHTML();
-  const coach =
-    F.screen === 'step'
-      ? `<button class="coachbtn" data-act="coach">Live coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button>` +
-        (F.coachOpen ? coachHTML() : '')
-      : '';
+  const coach = F.screen === 'step' && F.coachOpen ? coachHTML() : '';
   return statusBar() + inner + coach + (F.present ? presentHTML() : '');
 }
 function briefHTML() {
@@ -45,7 +41,7 @@ function briefHTML() {
         ? `<dl class="kv"><dt>Job</dt><dd class="mono">${esc(j.id)}</dd><dt>Visit type</dt><dd>${esc(j.booked)}</dd>${j.people ? `<dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd>` : ''}<dt>Location</dt><dd>${esc(j.address)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Pod leader</dt><dd>${esc(LEAD)}</dd></dl>`
         : `<dl class="kv"><dt>${esc(trackDef(trackOf(P)).party)}</dt><dd>${esc(j.people)}</dd><dt>Address</dt><dd>${esc(j.address)}</dd><dt>Booked for</dt><dd>${esc(j.booked)}</dd><dt>Process</dt><dd>${esc(P.name)} · v${P.version}</dd><dt>Job</dt><dd class="mono">${esc(j.id.toUpperCase())} (mock)</dd></dl>
     <div class="leadnote"><div class="who"><span class="avatar">MR</span><div><b>${LEAD}</b> <span class="muted">· your sales lead · booked this call</span></div></div>
-      <div style="font-size:14px">"${esc(j.leadNote)}"</div></div>`
+      <div style="font-size:var(--fs-m)">"${esc(j.leadNote)}"</div></div>`
     }
     ${listenNote()}
     ${VS.consentHTML()}
@@ -69,21 +65,22 @@ function stepHTML() {
   if (s.special === 'hh' && window.HH) special = HH.stepHTML(s);
   const hidden = P.steps.filter(x => x.cond && x.cond.length && !vs.includes(x));
   return `<div class="ph-head">
-    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${checks.length ? ` · ${done}/${checks.length} checked` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
+    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${checks.length ? ` · ${done} of ${checks.length} done` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
     <div class="ph-head-row"><h2>${esc(s.title)}</h2></div>
     <div class="prog">${prog}</div></div>
   ${recBarHTML()}
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal"><b>Goal of this step${s.time ? ` · ${esc(s.time)}` : ''}</b>${esc(s.goal)}</div>${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
-    ${s.coach ? `<div class="coachtip"><b>Coach tip.</b> ${esc(s.coach)}</div>` : ''}
+    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${esc(s.goal)}</div>${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    ${s.coach ? `<div class="coachtip"><b>Tip</b>${esc(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields).map(fieldHTML).join('')}
   </div>
   <div class="ph-foot">
-    <button class="btn" data-act="back">${F.idx === 0 ? 'Brief' : 'Back'}</button>
+    <button class="btn backbtn" data-act="back">${F.idx === 0 ? 'Brief' : 'Back'}</button>
+    <button class="coachbtn" data-act="coach" aria-label="Live coach${F.unread ? `, ${F.unread} new` : ''}">Coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button>
     <button class="btn primary" data-act="next">${F.idx === vs.length - 1 ? 'Finish visit' : 'Next'}${stt.missing ? ` <span style="opacity:.8;font-weight:500">(${stt.missing} required left)</span>` : ''}</button>
   </div>`;
 }
@@ -94,6 +91,11 @@ function photosHTML(f, v) {
     <label class="addphoto" style="cursor:pointer" for="file-${f.id}">Upload</label><input class="filehide" type="file" accept="image/*" id="file-${f.id}" data-file="${f.id}"></div>`;
 }
 const AF = (fn, k) => (window.AutoFill ? AutoFill[fn](k) : '');
+function firstOpenCheck() {
+  const s = curStep();
+  const f = s && s.fields.find(x => x.type === 'check' && !(F.data[x.id] || {}).r);
+  return f ? f.id : null;
+}
 function fieldHTML(f) {
   const v = F.data[f.id];
   const star = f.required ? '<span class="star" title="Required">*</span>' : '';
@@ -110,7 +112,11 @@ function fieldHTML(f) {
             ? `min ${f.min} ${f.unit}`
             : ''
       : '';
-    return `<div class="q ${d.r === 'fail' ? 'failed' : d.r === 'pass' ? 'passed' : ''}">
+    // a Pass folds to one line; Fail and N/A stay open for the note (and photo)
+    if (d.r === 'pass' && !(F.openChecks || {})[f.id])
+      return `<button class="q qdone" data-act="chkopen" data-fid="${f.id}" aria-label="${esc(f.label)}: Pass. Tap to change"><span class="qdone-t"><b>${esc(f.label)}</b>${d.v != null && d.v !== '' ? `<span class="muted mono">${esc(d.v)} ${esc(f.unit || '')}</span>` : d.note ? `<span class="muted">${esc(d.note)}</span>` : ''}</span><span class="pill pass">✓ Pass</span></button>`;
+    const cur = !d.r && f.id === firstOpenCheck();
+    return `<div class="q ${d.r === 'fail' ? 'failed' : d.r === 'pass' ? 'passed' : ''}${cur ? ' qcur' : ''}">
       <div class="q-label"><span>${esc(f.label)} ${star}</span><span>${AF('badge', f.id)}${d.r === 'fail' ? '<span class="pill fail">Finding</span>' : ''}</span></div>${AF('sugg', f.id)}${help}
       ${f.unit ? `<div class="reading"><input class="input" inputmode="decimal" id="cv-${f.id}" data-cv="${f.id}" value="${d.v ?? ''}" placeholder="Reading"><span class="mono">${esc(f.unit)}</span><span class="range">${rng ? 'Pass ' + rng : ''}${oor ? ' · <b style="color:var(--fail)">out of range</b>' : ''}</span></div>` : ''}
       <div class="seg"><button data-act="chk" data-fid="${f.id}" data-r="pass" class="${d.r === 'pass' ? 'on-pass' : ''}">Pass</button><button data-act="chk" data-fid="${f.id}" data-r="fail" class="${d.r === 'fail' ? 'on-fail' : ''}">Fail</button><button data-act="chk" data-fid="${f.id}" data-r="na" class="${d.r === 'na' ? 'on-na' : ''}">N/A</button></div>
@@ -166,7 +172,7 @@ function tierHTML(t, inPresent) {
     })()}
     <div class="lines">${t.lines.map(l => `<div><span>${esc(l.name)}</span><span class="mono">${l.price === 0 ? 'Included' : money(l.price)}</span></div>`).join('')}
     ${t.adj.map(a => `<div class="neg"><span>${esc(a.name)}${a.lead ? ` <span class="pill pass">${LEAD} approved</span>` : ''}</span><span class="mono">−${money(-a.amt)}</span></div>`).join('')}</div>
-    <div class="tier-head"><span class="price">${money(t.total)}${t.plusQuote ? '<small style="font-size:13px;font-weight:500"> + items quoted on site</small>' : ''}</span>${t.monthly ? `<span class="muted" style="font-size:12.5px;text-align:right">${t.monthly}</span>` : ''}</div>
+    <div class="tier-head"><span class="price">${money(t.total)}${t.plusQuote ? '<small style="font-size:var(--fs-s);font-weight:500"> + items quoted on site</small>' : ''}</span>${t.monthly ? `<span class="muted" style="font-size:var(--fs-xs);text-align:right">${t.monthly}</span>` : ''}</div>
     <button class="btn ${sel ? 'primary' : ''}" data-act="choose" data-k="${t.key}">${sel ? 'Chosen' : 'Choose this option'}</button>
   </div>`;
 }
@@ -187,7 +193,7 @@ function presentHTML() {
   const pr = proposal();
   const ch = allChecks();
   const p = ch.filter(x => x.d && x.d.r === 'pass').length;
-  return `<div class="present">${statusBar()}<div class="ph-head"><div class="ph-head-row"><h2>Your system check</h2><button class="iconbtn" data-act="present" aria-label="Close">✕</button></div><span class="muted" style="font-size:13px">${esc(J().home.replace(/ residence$/, ''))} home · ${esc(F.data.f_systype || 'System')} · ${F.data.f_age ? esc(F.data.f_age) + ' years old' : ''}</span></div>
+  return `<div class="present">${statusBar()}<div class="ph-head"><div class="ph-head-row"><h2>Your system check</h2><button class="iconbtn" data-act="present" aria-label="Close">✕</button></div><span class="muted" style="font-size:var(--fs-s)">${esc(J().home.replace(/ residence$/, ''))} home · ${esc(F.data.f_systype || 'System')} · ${F.data.f_age ? esc(F.data.f_age) + ' years old' : ''}</span></div>
    <div class="ph-body">
     <div class="scorebig"><div style="background:var(--pass-soft);color:var(--pass)"><b>${p}</b>points passed</div><div style="background:var(--fail-soft);color:var(--fail)"><b>${pr.fs.length}</b>need attention</div></div>
     ${['safety', 'repair', 'efficiency']
@@ -220,7 +226,7 @@ function coachHTML() {
         return `<div class="msg sys"><div class="bubble">${m.safety ? '<b style="color:var(--fail)">Safety · </b>' : '↑ '}${esc(m.text)}</div></div>`;
       if (m.from === 'lead')
         return `<div class="msg lead"><div class="who"><span class="avatar">${leadInitials()}</span><b>${esc(LEAD)}</b><span class="pill info">Pod leader</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span>Saved as a training example</span></div></div>`;
-      return `<div class="msg ai"><div class="who"><span class="avatar ai">AI</span><b>Coach</b><span class="muted" style="font-size:12px">in ${LEAD}'s style</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span class="pill ai">${m.conf}% confident</span><span>Source: ${esc(m.src)}</span></div></div>`;
+      return `<div class="msg ai"><div class="who"><span class="avatar ai">AI</span><b>Coach</b><span class="muted" style="font-size:var(--fs-xs)">in ${LEAD}'s style</span></div><div class="bubble">${esc(m.text)}</div><div class="msgmeta"><span class="pill ai">${m.conf}% confident</span><span>Source: ${esc(m.src)}</span></div></div>`;
     })
     .join('');
   return `<div class="scrim" data-act="coach"></div><div class="sheet" role="dialog" aria-label="Coach">
@@ -347,7 +353,7 @@ function jobNotesHTML() {
   <div class="ph-body">
     <div class="q" id="jobNotes"><div class="q-label"><span>Job notes</span><span class="pill plain">Paste into the job</span></div>
       <div class="q-help">Nothing is sent to your field service system from here. Finish the visit to save it and copy these notes, then paste them into the job.</div>
-      <pre class="notes" id="jobNotesText" style="white-space:pre-wrap;font:13.5px/1.45 inherit;margin:8px 0;max-height:340px;overflow:auto">${esc(jobNotes())}</pre>
+      <pre class="notes" id="jobNotesText" style="white-space:pre-wrap;font:var(--fs-s)/1.45 var(--f-ui);margin:8px 0;max-height:340px;overflow:auto">${esc(jobNotes())}</pre>
       ${
         s && s.copied
           ? `<div class="banner pass" role="status">Visit saved. Notes copied: paste them into the job.</div><button class="btn" data-act="copynotes">Copy the notes again</button>`
@@ -380,7 +386,7 @@ function syncHTML() {
     <div class="q"><div class="q-label"><span>Follow-up</span></div>
       <dl class="kv"><dt>When</dt><dd>${esc(F.data.f_fu || 'Not set')}</dd><dt>Owner</dt><dd>${sold ? 'Install coordinator' : LEAD}</dd><dt>Why</dt><dd>${esc(F.data.f_fnotes || (sold ? 'Confirm install date' : 'Close open option'))}</dd></dl></div>
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
-      <div style="font-size:14px">${esc(summaryText(pr, tested, tier, outcome))}</div></div>
+      <div style="font-size:var(--fs-m)">${esc(summaryText(pr, tested, tier, outcome))}</div></div>
     ${window.FU && s && s.done >= items.length ? FU.cardHTML() : ''}
     <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
@@ -400,7 +406,7 @@ function salesSyncHTML() {
     <div class="q"><div class="q-label"><span>Next step</span></div>
       <dl class="kv"><dt>${sold ? 'Install' : 'Follow-up'}</dt><dd>${esc((sold ? F.data.f_install : F.data.f_fu) || 'Not set')}</dd><dt>Owner</dt><dd>${sold ? 'Install coordinator' : LEAD}</dd></dl></div>
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
-      <div style="font-size:14px">${esc(sales ? salesSummary() : convSummary())}</div></div>
+      <div style="font-size:var(--fs-m)">${esc(sales ? salesSummary() : convSummary())}</div></div>
     ${window.FU && s && s.done >= items.length ? FU.cardHTML() : ''}
     <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>
@@ -441,12 +447,12 @@ function recordHTML() {
   const readings = ch.filter(x => x.d && x.d.v != null && x.d.v !== '');
   const pr = proposal();
   const tier = pr.tiers.find(t => t.key === F.chosen);
-  return `<div class="card"><div class="rec-top"><div><span class="eyebrow">Live appointment record</span><h2>Alvarez · tune-up</h2></div><span class="muted" style="font-size:13px">What ${LEAD} and ServiceTitan see as the tech works</span></div>
+  return `<div class="card"><div class="rec-top"><div><span class="eyebrow">Live appointment record</span><h2>Alvarez · tune-up</h2></div><span class="muted" style="font-size:var(--fs-s)">What ${LEAD} and ServiceTitan see as the tech works</span></div>
     <div class="stats" style="margin-top:12px">
       <div class="stat"><b>${stepsDone}/${vs.length}</b><span>steps complete</span></div>
       <div class="stat"><b>${tested.length}/${ch.length}</b><span>checks recorded</span></div>
       <div class="stat"><b style="color:${fs.length ? 'var(--fail)' : 'inherit'}">${fs.length}</b><span>findings</span></div>
-      <div class="stat"><b>${ai}<span style="font-size:16px;color:var(--muted)"> / ${esc_}</span></b><span>AI answered / sent to lead</span></div>
+      <div class="stat"><b>${ai}<span style="font-size:var(--fs-l);color:var(--muted)"> / ${esc_}</span></b><span>AI answered / sent to lead</span></div>
     </div>
     ${missing ? `<div class="banner fail" style="margin-top:12px">Process adherence: ${missing} required item${missing > 1 ? 's' : ''} skipped on earlier steps. ${LEAD} sees this on his board.</div>` : ''}
     ${F.flags.safety ? `<div class="banner fail" style="margin-top:12px"><b>Safety flag raised.</b>&nbsp;${LEAD} alerted.</div>` : ''}

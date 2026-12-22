@@ -128,7 +128,7 @@ function renderSettings() {
     ${deferredInstall ? '<button class="btn primary" data-act="install">Install Whole-Home Coach</button>' : ''}
    </div>
    <div class="card set">
-    <h3>Demo data</h3>
+    <h3>This device</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" data-act="resetall">Clear visit in progress and history</button></div>
     <div class="tip">App ${esc(CONFIG.APP_VERSION)} · ${Services.mode === 'mock' ? 'mock services' : 'API ' + esc(CONFIG.API_BASE)}</div>
    </div>

@@ -42,6 +42,7 @@ function freshVisit(job) {
     sync: null,
     seenFail: {},
     fired: {},
+    openChecks: {}, // checks the tech reopened to change (answered checks otherwise fold to one line)
   };
 }
 let F = freshVisit();

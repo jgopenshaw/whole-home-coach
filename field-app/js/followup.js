@@ -153,7 +153,7 @@ const FU = (() => {
     if (!sm) return '';
     const urg = { safety: ['fail', 'Safety'], now: ['fail', 'Now'], soon: ['warn', 'Soon'], watch: ['plain', 'Watch'] };
     return `<div class="q fu-summary" id="fuSummary"><div class="q-label"><span>Summary</span><span class="pill ${sm.sample ? 'plain' : 'ai'}">${sm.sample ? 'Sample' : 'AI'}</span></div>
-      <div style="font-size:15px;font-weight:600;margin-bottom:6px">${e_(sm.headline)}</div>
+      <div style="font-size:var(--fs-m);font-weight:600;margin-bottom:6px">${e_(sm.headline)}</div>
       ${(sm.safety_flags || []).length ? `<div class="cue warn" style="margin-bottom:6px"><b>Safety:</b> ${sm.safety_flags.map(e_).join(' · ')}</div>` : ''}
       ${(sm.cares_about || []).length ? `<div class="fu-h">What they cared about</div>${sm.cares_about.map(c => `<div class="fu-li"><b>${e_(c.topic)}</b>: ${e_(c.detail)}${c.quote ? ` <i class="muted">"${e_(c.quote)}"</i>` : ''}</div>`).join('')}` : ''}
       ${
@@ -179,7 +179,7 @@ const FU = (() => {
     const sent = c.status === 'sent';
     return `<div class="q fu-draft" id="fuDraft"><div class="q-label"><span>Follow-up for the customer</span><span class="pill ${sent ? 'pass' : c.sample ? 'plain' : 'ai'}">${sent ? 'Sent' : c.sample ? 'Sample' : 'Draft'}</span></div>
       <div class="tip" style="margin-bottom:6px">Read it, change anything you like, then send it from your phone.</div>
-      <textarea class="input" rows="6" data-fu="${e_(iid)}" aria-label="Follow-up message" style="width:100%;font-size:15px">${e_(s.text != null ? s.text : c.text)}</textarea>
+      <textarea class="input" rows="6" data-fu="${e_(iid)}" aria-label="Follow-up message" style="width:100%;font-size:var(--fs-m)">${e_(s.text != null ? s.text : c.text)}</textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn primary small" data-act="futext" data-iid="${e_(iid)}">Text it</button>
         ${c.email_body ? '' : `<button class="btn small" data-act="fuemail" data-iid="${e_(iid)}">Email it</button>`}
@@ -197,7 +197,7 @@ const FU = (() => {
     return `<div class="q fu-draft" id="fuEmail"><div class="q-label"><span>Follow-up email</span><span class="pill ${sentByEmail ? 'pass' : c.sample ? 'plain' : 'ai'}">${sentByEmail ? 'Sent' : c.sample ? 'Sample' : 'Draft'}</span></div>
       <div class="tip" style="margin-bottom:6px">Built from what mattered most to the customer. Read it, change anything, then send it from your own email.</div>
       <input class="input" data-fus="${e_(iid)}" aria-label="Email subject" value="${e_(s.subject != null ? s.subject : c.email_subject || 'Your visit today')}" style="width:100%;margin-bottom:6px">
-      <textarea class="input" rows="10" data-fue="${e_(iid)}" aria-label="Email" style="width:100%;font-size:15px">${e_(s.email != null ? s.email : c.email_body)}</textarea>
+      <textarea class="input" rows="10" data-fue="${e_(iid)}" aria-label="Email" style="width:100%;font-size:var(--fs-m)">${e_(s.email != null ? s.email : c.email_body)}</textarea>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn primary small" data-act="fuemail" data-iid="${e_(iid)}">Email it</button>
         <button class="btn small" data-act="fucopyemail" data-iid="${e_(iid)}">Copy</button></div>

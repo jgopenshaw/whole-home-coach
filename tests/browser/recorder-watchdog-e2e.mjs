@@ -222,7 +222,7 @@ await ctx.close();
   await p.route(/huggingface|jsdelivr|emqx|hivemq|fonts\.g/, r => r.abort());
   await p.goto(BASE);
   await p.waitForTimeout(1500);
-  check('demo mode runs', /Mock data|Sample/.test(await p.textContent('body')) && !e2.length, e2);
+  check('demo mode runs', /Demo data|Sample/.test(await p.textContent('body')) && !e2.length, e2);
   await p.evaluate(() => setView('settings'));
   await p.waitForTimeout(300);
   check('demo Settings has no Audio not sent', (await p.locator('#audioNotSent').count()) === 0);

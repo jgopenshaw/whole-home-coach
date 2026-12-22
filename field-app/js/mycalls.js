@@ -246,9 +246,9 @@ function renderCalls() {
     const fu = live && window.FU ? FU.state[v.id] || {} : {};
     const sent = v.followup === 'sent' || (fu.comm && fu.comm.status === 'sent');
     return `<div class="card mc-call${open ? ' open' : ''}" data-mc="${esc(v.id)}">
-      <button class="mc-head" data-act="mcopen" data-id="${esc(v.id)}" aria-expanded="${open}"><div><b>${esc(when(v.started_at))}</b><div class="muted" style="font-size:13px">${v.job ? 'Job ' + esc(v.job) + ' · ' : ''}${esc(v.outcome || (v.status === 'in_progress' ? 'In progress' : ''))}</div></div>
+      <button class="mc-head" data-act="mcopen" data-id="${esc(v.id)}" aria-expanded="${open}"><div><b>${esc(when(v.started_at))}</b><div class="muted" style="font-size:var(--fs-s)">${v.job ? 'Job ' + esc(v.job) + ' · ' : ''}${esc(v.outcome || (v.status === 'in_progress' ? 'In progress' : ''))}</div></div>
         <span style="display:flex;gap:6px;align-items:center">${D.sample ? '<span class="pill plain">Sample</span>' : ''}${pill(v.score)}</span></button>
-      ${v.headline ? `<div style="font-size:14px;margin-top:6px">${esc(v.headline)}</div>` : ''}
+      ${v.headline ? `<div style="font-size:var(--fs-m);margin-top:6px">${esc(v.headline)}</div>` : ''}
       ${o.good ? `<div class="mc-line good"><span>✓</span><div><small>Done well</small>${esc(o.good)}</div></div>` : ''}
       ${o.work ? `<div class="mc-line work"><span>→</span><div><small>To work on</small>${esc(o.work)}</div></div>` : ''}
       ${mdVisitHTML(M, v.id)}
@@ -272,8 +272,9 @@ function renderCalls() {
     </div>`;
   };
   $('#app').innerHTML = `<div class="page">
-    <header class="pagehead"><div class="brand"><div class="brand-mark">WH</div><div><b>My calls</b></div></div>${D && D.sample ? '<span class="mockflag">Sample</span>' : ''}</header>
-    <p class="muted" id="mcSame" style="margin:0 0 14px">Your last 30 days. ${esc(lead)} sees the same scores and notes you see here.</p>
+    <header class="pagehead"><span class="eyebrow">Your last 30 days</span>${D && D.sample ? '<span class="mockflag">Sample</span>' : ''}</header>
+    <h1 class="hello" style="margin-bottom:8px">My calls</h1>
+    <p class="muted" id="mcSame" style="margin:0 0 24px">${esc(lead)} sees the same scores and notes you see here.</p>
     ${
       c && c.text
         ? `<div class="card mc-commit" id="mcCommit"><span class="eyebrow">This week's commitment${c.by ? ' · with ' + esc(String(c.by).split(' ')[0]) : ''}</span><h3 style="margin-top:4px">${esc(c.text)}</h3>${c.focus ? `<div class="tip">Focus: ${esc(c.focus)}</div>` : ''}${(c.support || []).length ? `<div class="tip">${esc(lead)} will help: ${c.support.map(esc).join('; ')}</div>` : ''}</div>`
