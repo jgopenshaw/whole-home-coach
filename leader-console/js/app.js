@@ -558,7 +558,9 @@ setInterval(() => {
 })();
 
 /* Signed in, Dashboards and Call insights have no real-data version yet: say so plainly and point to where the real
-   numbers are, instead of showing the demo's sample data (no made-up data on a real account). Demo mode is unchanged. */
+   numbers are, instead of showing the demo's sample data (no made-up data on a real account). Demo mode is unchanged,
+   and so is the hosted pitch demo (CONFIG.DEMO_PITCH, set only by demo/console-demo.js), which is all sample data
+   under a "Sample data" bar. */
 function notOnRealData(v) {
   const t =
     v === 'dash'
@@ -581,7 +583,7 @@ for (const [fn, v] of [
   const orig = window[fn];
   if (typeof orig !== 'function') continue;
   window[fn] = function () {
-    if (typeof signedIn === 'function' && signedIn()) {
+    if (typeof signedIn === 'function' && signedIn() && !(window.CONFIG || {}).DEMO_PITCH) {
       if (V.view === v) notOnRealData(v);
       return;
     }
