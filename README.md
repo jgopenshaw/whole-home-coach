@@ -34,8 +34,154 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
 | `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
 | `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
-| `docs/` | [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
+| `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
+
+## Full test pass and fixes (0.34.1)
+
+- **No sample data on a real account, anywhere.** Signed in:
+  - **Live monitor:** shows only real iPads on the pod code ("No visits live right now" when there are none) and the signed-in leader's own name.
+  - **Dashboards and Call insights:** say they don't run on real data yet and link to Scoreboard and Visits.
+  - **Coaching:** shows a visit's coaching only after a real visit. The console points to each visit page. The objection brainstorm and the sample role-play are demo only.
+  - **Settings:** shows the real company, not the sample business units.
+- **Process builder:** Home Health steps no longer fail to open, and their on/off switches are full size. The Home Health styles now load at start, not only on the iPad's steps.
+- **Bigger tap targets:** Dismiss on coach prompts and Move up/down in the builder.
+- **New tests:**
+  - `tests/browser/ui-sweep-e2e.mjs`: every screen of both apps at iPad portrait, landscape and mini, and two laptop sizes. It checks for covered buttons, anything off the screen, cut-off words and buttons with no handler; `--clicks` also presses every kind of button.
+  - `tests/browser/data-routing-e2e.mjs`: signed in, every screen reads the right tables and functions, opening a screen writes nothing, each save goes to its own table, and no sample data shows.
+
+## Admin console (new in 0.34.0)
+
+- A new **Admin** tab in the leader console. Managers and admins change what is checked on each whole-home screen: show, hide and reorder checks, reword checks and findings, choose who sees each one (technicians, comfort consultants or everyone), change scoring and add new checks. The iPads pick up the changes at sign-in.
+- Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
+- Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
+
+## The learning loop (new in 0.33.0)
+
+- **What it learns:** after each scored call, `rescore` records which library questions were asked and whether each answer opened something (a vivid word, a number, a person, a past event, a worry). Question ids, buyer types and counts only, in `question_uses` (company silo; never the learning store; deleted with the visit).
+- **How it uses it:** every phone and console reads `question_yield()` at sign-in. Once a question has 8 or more answers, the engine ranks it up to 3 points higher if it opens more than the company's average, or up to 3 lower if it rarely does; per buyer type once that type has 8 answers. The six rules, must-asks and hidden questions never change.
+- **Settings > Question library:** "Learn from our calls" with the totals, and on each question what it opened ("working, asked more", "rarely opens, asked less", or "learning"). Managers can switch learning off; it is saved with the library.
+- **Tests:** `backend/tests/question_learning_test.sql`, rescore `score_test.ts`, `tests/questions-unit.mjs`, `tests/browser/learning-e2e.mjs`.
+
+## The discovery score after each call (new in 0.32.0)
+
+- **Scored on the server:** after each full transcript, `rescore` saves a `discovery` scorecard: the conversation replayed through the Question Engine, out of 100: open questions, must-asks covered (for the buyer type), depth on the ladder, openings followed with a question, recap and #1 priority (sales), and habits. It keeps the best question asked (the employee's own words) and up to three missed doors as a moment and a topic, with the question to ask next time. No customer words are kept in the score.
+- **Visit page:** the score by part, the best question and the missed doors ("They said: …", "Ask next time: …"), each with a play button.
+- **My calls (phone):** "Your questions": the average discovery score and the trend against the 30 days before, the share of open questions, the two most frequent habits with the fix, and the must-ask most often missed, each with **Practice this**. Under each visit: its discovery score, best question and a missed opening. Reads `my_discovery()` (own visits only).
+- **Practice this:** opens the practice card with that focus; the result says whether the habit showed up again (or the must-ask was asked).
+- **Scoreboard:** a Discovery score tile (new with the Question Engine, so no baseline) and a weekly column.
+- **Tests:** `backend/tests/discovery_test.sql`, rescore `score_test.ts`, `tests/questions-unit.mjs`, `tests/browser/discovery-e2e.mjs`.
+
+## Questions in the leader console (new in 0.31.0)
+
+- **Settings > Question library:** browse the questions the Question coach picks from, by stage. Hide any that don't sound like your company and add your own wording (stage, topic, ladder rung, sales or tech, best buyer types). Each new question is checked against the six rules as you type; only managers and admins edit. Saved with `set_question_library` (shape-checked and logged); every phone loads it at sign-in and checks each question again. Must-asks stay on every visit. Demo mode keeps it in the browser.
+- **Live monitor > Ask this next:** one tap sends a question to the phone's Question coach: a dig into the homeowner's last words, or a must-ask not asked yet, worded for the buyer. Or write one (it must pass the six rules). On the phone it shows as the next question, marked "From <leader>", until it is asked and answered; one more than 5 minutes late is dropped.
+- **Visit page > Questions:** their #1 priority and pains in their words, the upfront agreement, a ready rehash opener, and the questions asked replayed through the engine (how many, how many open, how deep each must-ask went, habits to work on).
+- **Tests:** `backend/tests/question_library_test.sql`, `tests/questions-unit.mjs` (library checks), `tests/browser/console-questions-e2e.mjs`.
+
+## Their words through the job (new in 0.30.0)
+
+What the homeowner said stays with the job after the visit, in their words, never reworded into ours.
+
+- **Saved with the visit:** their #1 priority, up to five pains in their own words (and who each affects), the upfront agreement (right company, right solution, fair price) and the buyer type, in `interactions.field_data.qe`.
+- **Job notes:** an "In their words" block on every track.
+- **Inspection tips (Home Health):** "You said “like an oven by five.” Can I show you something past the filter?" in place of generic lines.
+- **Summary and follow-up email:** the AI gets their words; the email opens with their #1 priority as they said it, and when they agreed up front it shows with facts how the option meets the right company, the right solution and a fair price. Never pressure.
+- **Rehash and follow-up calls:** the phone asks `earlier_words(job)` (latest earlier visit on the job, same company only, nothing else from it) and the Question coach opens with "When we met, you said “…”. Is that still going on?", then the other pains, then what changed, then which of the three held them back. The card shows what they said at the visit.
+- **Defaults by track:** call center discovery qualifies a new lead, or becomes a follow-up when there are earlier words; inbound (CSR) calls have no Question coach unless a leader turns it on.
+- **Tests:** `backend/tests/earlier_words_test.sql` (same company reads only the words; other companies, strangers: nothing; never in the learning store), followup `summary_test.ts`/`email_test.ts`, `tests/browser/their-words-e2e.mjs`.
+
+## The AI words the next question (new in 0.29.0)
+
+- **When it runs:** signed in, with recording consent and the company allowing outside AI. After each homeowner answer the card asks Claude Haiku (function `questions`, `action=next`, `QUESTIONS_MODEL`) for a better-worded question.
+- **What it sends:** the step, the buyer type, the last 8 lines, the call state (must-asks, ladder, #1 priority, upfront agreement, their words) and the rules engine's pick.
+- **Your rules come along:** your guiding principles, approved facts and don't-say list.
+- **The guard,** on the server and again on the phone:
+  - the same six rules
+  - every quote must be the homeowner's own words
+  - nothing on the don't-say list
+
+  A question that fails is never shown.
+- **On the iPad:** the rules question shows at once, and the AI's replaces it, marked **AI**, only if:
+  - it arrives within 2.5 seconds
+  - the rep hasn't asked anything yet
+  - the homeowner hasn't said more
+
+  At most one call every 6 seconds. Outside AI off, no consent, slow or failed: the rules question stays, with nothing shown. The demo is always rules only.
+- **Nothing said is stored.** Each call leaves a `model_runs` row with no text.
+- **Tests:**
+  - `backend/supabase/functions/questions/next_test.ts`: the prompt, the guard, invented quotes, the don't-say list
+  - `tests/browser/ai-question-e2e.mjs`: the swap, a leading answer kept out, slow, stale, the 6-second limit, blocked, no consent, demo
+
+  See docs/QUESTION_ENGINE.md.
+
+## Live Next question card, and presenting with their words (new in 0.28.0)
+
+- **One next question on the visit screen** (`js/qecard.js`, shared), on every step with the Question coach on. It has:
+  - the question in large type, its rung and a reason
+  - other wording (softer and deeper)
+  - **Asked it**, then "Pause. Count to three." until the homeowner answers
+  - the must-ask dots for the buyer type, and their own words
+  - one quiet habit chip at a time
+  - **Quiet** to hide it
+- **Built for the buyer type all visit.** It reads the Know your buyer pick again on every change.
+- **No audio?** Tap the topic and the kind of answer, and the engine still picks the next question. Nothing is quoted from a tap.
+- **Presenting with their words.** Every option check-in quotes a pain they named, and the #1 priority comes first. Example: "You said "like an oven by five o'clock". How would this be for your daughter?"
+  - **Upfront agreement:** set it in the opening ("right company, right solution, fair price"), and go back to it at the close, one part at a time, with their priority in their words.
+  - **#1 priority:** asked on the recap step and kept in their words.
+  - **Present with their words:** a panel on the recap, options and close steps shows the priority, each pain in their words, who it affects, and the agreement.
+- **Process builder:** a **Question coach** card on each step (on or off, and which questions it picks), published with the process. Built-in steps have defaults, so there is nothing to restore.
+- **Live monitor:** shows each phone's question, dots, #1 priority, agreement and habits.
+- **Practice cards:** card F no longer mentions the mother before the right question, card C no longer gives away the rattle, and card E's warranty answer fits any question that finds it.
+- **Tests:**
+  - `tests/questions-unit.mjs` (377 checks)
+  - `tests/browser/qecard-e2e.mjs`
+
+  See docs/QUESTION_ENGINE.md.
+
+## Practice questions (new in 0.27.0)
+
+- **Practice discovery before the call.** Field app > Coaching > **Practice your questions**, on every Coaching page. Pick a scenario card and the buyer type to practice against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
+  - "It's fine"
+  - The hot bedroom
+  - The tune-up skeptic
+  - The dust
+  - The newer system
+  - Run it till it dies
+
+  Then ask your questions. The homeowner answers only what you ask, and the hidden fact on each card comes out only when a question finds it.
+- **Coach after every question:**
+  - the habit flag with a fix (closed, leading, stacked, trailing "or", move-on, telling, skipped rung)
+  - a better question to try
+  - **Coach, what next?** for the next question for this buyer
+- **Score out of 100** (must-asks, three deep, open questions, one at a time, stayed curious, hidden fact), with the two habits to work on.
+- **The AI plays the homeowner:** function `questions`, Claude Haiku 5.5, `QUESTIONS_MODEL_PRACTICE`. In the demo, with outside AI off, or when the AI is slow or fails, the scripted homeowner from the shared Question Engine plays it by the same rules.
+- **Only the score is kept,** never what was said. Signed in, it goes to `practice_runs` (numbers and fixed labels only, RLS like commitments, never in the learning store). In the demo it stays on the phone.
+- **Where it shows:** My calls shows this week's practice and the most common habit. The console's visit page shows the person's last 30 days of practice.
+- **Setup:** deploy the new function `questions` (the deploy workflow does it) and the migration `20261220000020_practice_runs.sql`. It uses the same `ANTHROPIC_API_KEY`.
+- **Tests:**
+  - `tests/questions-unit.mjs`: the cards, the scripted homeowner and the score
+  - `backend/supabase/functions/questions/practice_test.ts`
+  - `backend/tests/practice_test.sql`
+  - `tests/browser/practice-e2e.mjs`
+
+  See docs/QUESTION_ENGINE.md.
+
+## Question Engine core (new in 0.26.0)
+
+- **One next question at a time, from the homeowner's own words.** `js/questions.js` (shared, identical in both apps) is the rules engine behind the coming live question card. It tags each homeowner answer: a surface answer ("it's fine"), a vivid word, a number, a person, a past breakdown, a workaround, a plan to wait, a self-link, a skeptic, a worry, a buying signal, an objection. It keeps their exact words as quotes, tracks the ladder (facts, effect, future) on each topic, and picks the next question. Pushback comes first, then the door they just opened, then an open ladder on a pain they named, then the must-asks (system, comfort, dust, bills, household), then outcome and a recap in their words.
+- **Built for the buyer type, all visit long.** The Know your buyer read (`f_bstyle`) changes which wording wins, the word limit, whether permission comes first, and how far ladders climb. For example:
+  - Driver: short and results-first.
+  - Analytical: numbers and history.
+  - Relater: gentle, permission first, each person.
+  - Ready buyer: fewer must-asks.
+  - Disengaged buyer: no future-cost push unless they raise a worry.
+
+  It follows the read when it changes mid-visit. The rules never change.
+- **The six rules on every question:** open, one at a time, neutral, three deep, their words, permission. Also: 20 words at most, no telling, no budget outside a sales visit's qualify step, nothing sensitive.
+- **The rep's habits are flagged with a one-line fix:** stacked, trailing "or", closed, leading ("are you happy with"), move-on ("got it" after an open door), telling, skipped rung.
+- **The same rules on the server:** copied into `rules.gen.ts` by `scripts/gen-server-rules.mjs`, for later live AI checks and discovery scores.
+- **Nothing on screen yet.** The live card, practice mode, the AI layer and the console come in the next upgrades. Tests: `node tests/questions-unit.mjs` (in CI) replays real role-play lines. See docs/QUESTION_ENGINE.md.
 
 ## Know your buyer (new in 0.25.0)
 
@@ -330,7 +476,7 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
-- Shared files are identical in both apps: `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`. Change one, copy to the other.
+- Shared files are identical in both apps (`js/practice.js` is field app only): `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`, `js/qecard.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.
 - Bump `APP_VERSION` in both `js/config.js` and `VERSION` in `field-app/sw.js` on each release.

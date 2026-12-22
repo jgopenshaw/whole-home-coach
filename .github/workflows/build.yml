@@ -1,7 +1,9 @@
 # Builds and checks everything on GitHub's machines (no Mac needed on our side).
 #  - backend: applies the database migration to a real Postgres and runs the security tests; tests the recording function
-#  - android: builds a debug APK you can install on a test phone (download it from the run's Artifacts)
-#  - ios: compiles the iPhone app for the simulator (signing for real iPhones needs the Apple Developer account)
+#  - android: builds a debug APK you can install on a test phone (download it from the run's Artifacts); mobile changes only
+#  - ios: compiles the iPhone app for the simulator (signing for real iPhones needs the Apple Developer account); mobile changes only
+#  - apps: the code is formatted; the shared files are identical in both apps; the Netlify build step works
+#  - browser: every screen test (tests/browser) in Chrome, split across 4 machines
 name: build
 on:
   push:
@@ -10,6 +12,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  # The iPhone and Android builds are slow and Mac minutes cost ten times as much, so they run only when the mobile
+  # app changes (mobile/, or this file). A manual run (Actions > build > Run workflow) always builds them.
+  changes:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            mobile:
+              - 'mobile/**'
+              - '.github/workflows/build.yml'
+
   backend:
     runs-on: ubuntu-latest
     services:
@@ -61,6 +80,18 @@ jobs:
           grep -q "ALL JOB NOTES TESTS PASSED" jobnotes.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/buyer_reads_test.sql | tee buyer.out
           grep -q "ALL BUYER READ TESTS PASSED" buyer.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/practice_test.sql | tee practice.out
+          grep -q "ALL PRACTICE TESTS PASSED" practice.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/earlier_words_test.sql | tee earlier.out
+          grep -q "ALL EARLIER WORDS TESTS PASSED" earlier.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/question_library_test.sql | tee qlib.out
+          grep -q "ALL QUESTION LIBRARY TESTS PASSED" qlib.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/discovery_test.sql | tee discovery.out
+          grep -q "ALL DISCOVERY TESTS PASSED" discovery.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/question_learning_test.sql | tee qlearn.out
+          grep -q "ALL QUESTION LEARNING TESTS PASSED" qlearn.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/admin_console_test.sql | tee admin.out
+          grep -q "ALL ADMIN CONSOLE TESTS PASSED" admin.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check
@@ -70,6 +101,8 @@ jobs:
           deno check index.ts
       - name: Server scoring rules are generated from the apps (fails if out of date)
         run: node scripts/gen-server-rules.mjs --check
+      - name: Question Engine tests (role plays, the six rules, buyer types)
+        run: node tests/questions-unit.mjs
       - name: Re-scoring function tests and type check
         working-directory: backend/supabase/functions/rescore
         run: |
@@ -78,12 +111,17 @@ jobs:
       - name: Post-call summary function tests and type check
         working-directory: backend/supabase/functions/followup
         run: |
-          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts buyer_test.ts
+          deno test --allow-env --allow-read summary_test.ts analyze_test.ts models_test.ts email_test.ts buyer_test.ts platform_test.ts
           deno check index.ts
       - name: Coach draft function tests and type check
         working-directory: backend/supabase/functions/copilot
         run: |
           deno test --allow-env draft_test.ts
+          deno check index.ts
+      - name: Question Engine function tests and type check (practice homeowner)
+        working-directory: backend/supabase/functions/questions
+        run: |
+          deno test --allow-env practice_test.ts next_test.ts
           deno check index.ts
       - name: Daily review email function tests and type check
         working-directory: backend/supabase/functions/digest
@@ -96,7 +134,50 @@ jobs:
           deno test report_test.ts
           deno check index.ts
 
+  apps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Code is formatted (Prettier; fix with npx prettier@3.10.3 --write "**/*.{js,mjs,ts}")
+        run: npx --yes prettier@3.10.3 --check "**/*.{js,mjs,ts}"
+      - name: Shared files are identical in both apps
+        run: node scripts/check-shared.mjs
+      - name: Netlify build step (keys go into config.js at deploy time)
+        run: node tests/netlify-config-test.mjs
+
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Playwright (where the tests import it) and Chrome
+        run: |
+          sudo mkdir -p /opt/node22/lib && sudo chown -R "$USER" /opt/node22
+          npm install --prefix /opt/node22/lib --no-save --no-audit --no-fund playwright@1.66.1
+          which google-chrome && google-chrome --version
+      - name: Keep the tests to this machine (no public live-link relays, fonts or model downloads)
+        # The four test machines run at once. Through the public MQTT relays, one machine's console would reach
+        # another's demo phone (same demo pod code) and change its process mid-test.
+        run: echo "0.0.0.0 broker.emqx.io broker.hivemq.com fonts.googleapis.com fonts.gstatic.com cdn.jsdelivr.net huggingface.co cdn-lfs.huggingface.co" | sudo tee -a /etc/hosts
+      - name: Serve the field app (:8765) and the leader console (:8766)
+        run: |
+          nohup python3 -m http.server 8765 -d field-app > /tmp/field.log 2>&1 &
+          nohup python3 -m http.server 8766 -d leader-console > /tmp/console.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf localhost:8765 >/dev/null && curl -sf localhost:8766 >/dev/null && break; sleep 0.5; done
+      - name: Browser tests (shard ${{ matrix.shard }} of 4)
+        env: { SHARD: "${{ matrix.shard }}/4", CHROME: /usr/bin/google-chrome }
+        run: node tests/browser/run.mjs
+
   android:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,7 +209,10 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

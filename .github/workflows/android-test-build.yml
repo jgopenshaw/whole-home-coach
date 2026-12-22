@@ -18,7 +18,9 @@ on:
     branches: [main]
     paths: ["field-app/**", "mobile/**", ".github/workflows/android-test-build.yml"]
   pull_request:          # builds the APK for review (download from the run's Artifacts); publishes only from main
-    paths: ["field-app/**", "mobile/**", ".github/workflows/android-test-build.yml"]
+    # on pull requests only when the mobile app changes; on main also when the field app changes, because the
+    # test APK carries the field app and testers should get each update
+    paths: ["mobile/**", ".github/workflows/android-test-build.yml"]
   workflow_dispatch:
 
 permissions:

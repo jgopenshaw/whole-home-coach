@@ -13,21 +13,27 @@
 // never exported to the AI learning store. A follow-up already sent is never rewritten; if this call fails, the
 // summary's own shorter email stays as the draft.
 
-import Anthropic from "npm:@anthropic-ai/sdk";
-import { buildPrompt, type VisitInput } from "./summary.ts";
-import { avoidHits, principlesBlock, type AiCompany } from "../_shared/principles.ts";
-import { buyerOf, buyerWriting } from "../_shared/buyer.ts";
+import Anthropic from 'npm:@anthropic-ai/sdk';
+import { buildPrompt, type VisitInput } from './summary.ts';
+import { avoidHits, principlesBlock, type AiCompany } from '../_shared/principles.ts';
+import { buyerOf, buyerWriting } from '../_shared/buyer.ts';
 
 // Sonnet 5.5: careful customer-facing writing for a few cents a visit. EMAIL_MODEL to change it.
-export const EMAIL_MODEL = Deno.env.get("EMAIL_MODEL") || Deno.env.get("SUMMARY_MODEL") || "claude-sonnet-5-5";
+export const EMAIL_MODEL = Deno.env.get('EMAIL_MODEL') || Deno.env.get('SUMMARY_MODEL') || 'claude-sonnet-5-5';
 export const PRICES: Record<string, [number, number]> = {
-  "claude-sonnet-5-5": [2, 10], "claude-opus-5-5": [4, 20], "claude-haiku-5-5": [0.1, 0.5],
+  'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20],
+  'claude-haiku-5-5': [0.1, 0.5],
 };
-const FALLBACK_OK = (m: string) => /sonnet|opus/i.test(m);   // the refusal fallback setting is sent only to Sonnet or Opus
-export const SUBJECT_MAX = 59, WORDS_MIN = 120, WORDS_MAX = 250;
+const FALLBACK_OK = (m: string) => /sonnet|opus/i.test(m); // the refusal fallback setting is sent only to Sonnet or Opus
+export const SUBJECT_MAX = 59,
+  WORDS_MIN = 120,
+  WORDS_MAX = 250;
 
 export type SummaryPart = {
-  headline?: string; decision?: string; safety_flags?: string[];
+  headline?: string;
+  decision?: string;
+  safety_flags?: string[];
   cares_about?: { topic: string; detail: string; quote: string }[];
   findings?: { item: string; detail: string; urgency: string }[];
   options_shown?: { name: string; price_text: string; chosen: boolean }[];
@@ -49,17 +55,39 @@ export type Email = {
   check_before_sending: string[];
 };
 
-const s = { type: "string" } as const;
+const s = { type: 'string' } as const;
 export const SCHEMA = {
-  type: "object", additionalProperties: false,
-  required: ["subject", "body", "built_on", "three_questions", "back_pocket", "check_before_sending"],
+  type: 'object',
+  additionalProperties: false,
+  required: ['subject', 'body', 'built_on', 'three_questions', 'back_pocket', 'check_before_sending'],
   properties: {
     subject: s,
     body: s,
-    built_on: { type: "array", items: { type: "object", additionalProperties: false, required: ["customer_need", "our_answer"], properties: { customer_need: s, our_answer: s } } },
-    three_questions: { type: "object", additionalProperties: false, required: ["right_company", "right_solution", "fair_price"], properties: { right_company: s, right_solution: s, fair_price: s } },
-    back_pocket: { type: "array", items: { type: "object", additionalProperties: false, required: ["concern", "guiding_question", "answer"], properties: { concern: s, guiding_question: s, answer: s } } },
-    check_before_sending: { type: "array", items: s },
+    built_on: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['customer_need', 'our_answer'],
+        properties: { customer_need: s, our_answer: s },
+      },
+    },
+    three_questions: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['right_company', 'right_solution', 'fair_price'],
+      properties: { right_company: s, right_solution: s, fair_price: s },
+    },
+    back_pocket: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['concern', 'guiding_question', 'answer'],
+        properties: { concern: s, guiding_question: s, answer: s },
+      },
+    },
+    check_before_sending: { type: 'array', items: s },
   },
 };
 
@@ -90,73 +118,175 @@ Rules:
 - A safety finding is stated plainly (what it is, why it matters, what to do) without alarm.
 - If the record is thin, write a shorter email from what is known and list what to check.`;
 
-const fmtList = <T,>(xs: T[] | undefined, f: (x: T) => string) => (xs || []).map((x) => "- " + f(x)).join("\n");
+const fmtList = <T>(xs: T[] | undefined, f: (x: T) => string) => (xs || []).map(x => '- ' + f(x)).join('\n');
 
 /** The user message: the visit (record + transcript), then the summary and the review it builds on. */
 export function buildEmailPrompt(v: EmailInput): string {
-  const out = [buildPrompt(v), ""];
+  const out = [buildPrompt(v), ''];
   const sm = v.summary;
   if (sm) {
-    out.push("Summary already written for this visit:");
+    out.push('Summary already written for this visit:');
     if (sm.headline) out.push(`Headline: ${sm.headline}`);
-    if (sm.cares_about?.length) out.push("What the customer cared about:", fmtList(sm.cares_about, (c) => `${c.topic}: ${c.detail}${c.quote ? ` ("${c.quote}")` : ""}`));
-    if (sm.findings?.length) out.push("Findings (urgency):", fmtList(sm.findings, (f) => `${f.item} (${f.urgency}): ${f.detail}`));
-    if (sm.safety_flags?.length) out.push("Safety:", fmtList(sm.safety_flags, (x) => x));
-    if (sm.options_shown?.length) out.push("Options as presented:", fmtList(sm.options_shown, (o) => `${o.name}: ${o.price_text}${o.chosen ? " (chosen)" : ""}`));
+    if (sm.cares_about?.length)
+      out.push(
+        'What the customer cared about:',
+        fmtList(sm.cares_about, c => `${c.topic}: ${c.detail}${c.quote ? ` ("${c.quote}")` : ''}`)
+      );
+    if (sm.findings?.length)
+      out.push(
+        'Findings (urgency):',
+        fmtList(sm.findings, f => `${f.item} (${f.urgency}): ${f.detail}`)
+      );
+    if (sm.safety_flags?.length)
+      out.push(
+        'Safety:',
+        fmtList(sm.safety_flags, x => x)
+      );
+    if (sm.options_shown?.length)
+      out.push(
+        'Options as presented:',
+        fmtList(sm.options_shown, o => `${o.name}: ${o.price_text}${o.chosen ? ' (chosen)' : ''}`)
+      );
     if (sm.decision) out.push(`Decision: ${sm.decision}`);
     if (sm.next_step) out.push(`Next step: ${sm.next_step.what} · ${sm.next_step.who} · ${sm.next_step.when}`);
-  } else out.push("No summary yet: work from the record and the transcript.");
+  } else out.push('No summary yet: work from the record and the transcript.');
   const r = v.review;
-  if (r.priorities.length) out.push("", "Customer priorities, most important first (from what they repeated and stressed):", fmtList(r.priorities, (p) => `${p.topic}${p.why ? ` (${p.why})` : ""}`));
-  if (r.objections.length) out.push("", "Concerns the customer raised:", fmtList(r.objections, (o) => `${o.objection} · ${o.resolved ? "resolved" : "still open"}${o.response ? ` · answered with: ${o.response}` : ""}`));
-  if (r.followup_actions.length) out.push("", "Agreed follow-up actions:", fmtList(r.followup_actions, (a) => `${a.what} · ${a.who} · ${a.when}`));
-  const fit = buyerWriting(buyerOf(v.checklist), "email");   // know your buyer: write it the way this customer decides
-  if (fit) out.push("", fit, "Keep the email inside the usual length either way.");
-  return out.join("\n");
+  if (r.priorities.length)
+    out.push(
+      '',
+      'Customer priorities, most important first (from what they repeated and stressed):',
+      fmtList(r.priorities, p => `${p.topic}${p.why ? ` (${p.why})` : ''}`)
+    );
+  if (r.objections.length)
+    out.push(
+      '',
+      'Concerns the customer raised:',
+      fmtList(
+        r.objections,
+        o =>
+          `${o.objection} · ${o.resolved ? 'resolved' : 'still open'}${o.response ? ` · answered with: ${o.response}` : ''}`
+      )
+    );
+  if (r.followup_actions.length)
+    out.push(
+      '',
+      'Agreed follow-up actions:',
+      fmtList(r.followup_actions, a => `${a.what} · ${a.who} · ${a.when}`)
+    );
+  // their own words: lead with their #1 priority as they said it; tie the options back to the upfront agreement, without pressure
+  if (v.words?.priority)
+    out.push(
+      '',
+      `Open the playback with their #1 priority in their own words: "${v.words.priority}". Quote it; do not paraphrase it.`
+    );
+  if (v.words?.contract === 'agreed')
+    out.push(
+      'They agreed up front that the right company, the right solution and a fair price would earn the work. Show, with facts from the record, how the option they chose (or the options shown) meets each of the three. Never pressure, never invent urgency.'
+    );
+  const fit = buyerWriting(buyerOf(v.checklist), 'email'); // know your buyer: write it the way this customer decides
+  if (fit) out.push('', fit, 'Keep the email inside the usual length either way.');
+  return out.join('\n');
 }
 
 export function systemPrompt(principles: string | null | undefined, company?: AiCompany): string {
-  return SYSTEM + "\n\n" + principlesBlock(principles,
-    "In this email: let them shape what you choose to say and how. Answer the customer's unspoken questions (right company, right solution, fair price) through facts and care, not claims. Use them again for the back-pocket concerns.", company);
+  return (
+    SYSTEM +
+    '\n\n' +
+    principlesBlock(
+      principles,
+      "In this email: let them shape what you choose to say and how. Answer the customer's unspoken questions (right company, right solution, fair price) through facts and care, not claims. Use them again for the back-pocket concerns.",
+      company
+    )
+  );
 }
 
 /** Keeps the answer inside what the apps expect: subject under 60 characters, plain text, no exclamation marks,
  *  and a note to check when the body is outside 120 to 250 words. */
 export function tidyEmail(e: Email, avoid?: string[] | null): Email {
-  const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "").replace(/[\s,;:.-]+$/, "") : t);
-  const body = String(e.body || "").replace(/\r/g, "").replace(/\*\*|__|^#+\s*/gm, "").replace(/!+/g, ".").replace(/\.\.+/g, ".").replace(/\n{3,}/g, "\n\n").trim();
+  const cut = (t: string, n: number) =>
+    t.length > n
+      ? t
+          .slice(0, n)
+          .replace(/\s+\S*$/, '')
+          .replace(/[\s,;:.-]+$/, '')
+      : t;
+  const body = String(e.body || '')
+    .replace(/\r/g, '')
+    .replace(/\*\*|__|^#+\s*/gm, '')
+    .replace(/!+/g, '.')
+    .replace(/\.\.+/g, '.')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   const words = body.split(/\s+/).filter(Boolean).length;
-  const checks = (e.check_before_sending || []).filter((x) => x && x.trim()).slice(0, 6);
-  if (body && (words < WORDS_MIN || words > WORDS_MAX)) checks.push(`The email is ${words} words; aim for ${WORDS_MIN} to ${WORDS_MAX}.`);
+  const checks = (e.check_before_sending || []).filter(x => x && x.trim()).slice(0, 6);
+  if (body && (words < WORDS_MIN || words > WORDS_MAX))
+    checks.push(`The email is ${words} words; aim for ${WORDS_MIN} to ${WORDS_MAX}.`);
   return {
-    subject: cut(String(e.subject || "").replace(/[\r\n]+/g, " ").replace(/!/g, "").trim(), SUBJECT_MAX) || "Your visit today",
+    subject:
+      cut(
+        String(e.subject || '')
+          .replace(/[\r\n]+/g, ' ')
+          .replace(/!/g, '')
+          .trim(),
+        SUBJECT_MAX
+      ) || 'Your visit today',
     body,
-    built_on: (e.built_on || []).filter((x) => x && x.customer_need).slice(0, 4),
-    three_questions: { right_company: e.three_questions?.right_company || "", right_solution: e.three_questions?.right_solution || "", fair_price: e.three_questions?.fair_price || "" },
-    back_pocket: (e.back_pocket || []).filter((x) => x && x.concern).slice(0, 4),
+    built_on: (e.built_on || []).filter(x => x && x.customer_need).slice(0, 4),
+    three_questions: {
+      right_company: e.three_questions?.right_company || '',
+      right_solution: e.three_questions?.right_solution || '',
+      fair_price: e.three_questions?.fair_price || '',
+    },
+    back_pocket: (e.back_pocket || []).filter(x => x && x.concern).slice(0, 4),
     // the company's "don't say" phrases are checked here too, whatever the model wrote, and go first
-    check_before_sending: [...avoidHits(body + " " + String(e.subject || ""), avoid).map((p) => `Take out "${p}": it is on your company's don't-say list`), ...checks].slice(0, 10),
+    check_before_sending: [
+      ...avoidHits(body + ' ' + String(e.subject || ''), avoid).map(
+        p => `Take out "${p}": it is on your company's don't-say list`
+      ),
+      ...checks,
+    ].slice(0, 10),
   };
 }
 
-export async function composeEmail(v: EmailInput, apiKey: string): Promise<{ email: Email | null; refused: boolean; model: string; inputTokens: number; outputTokens: number; costUsd: number }> {
+export async function composeEmail(
+  v: EmailInput,
+  apiKey: string
+): Promise<{
+  email: Email | null;
+  refused: boolean;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}> {
   const client = new Anthropic({ apiKey });
   const params = {
     model: EMAIL_MODEL,
     max_tokens: 6000,
-    output_config: { effort: "low" as const, format: { type: "json_schema" as const, schema: SCHEMA } },
+    output_config: { effort: 'low' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
     system: systemPrompt(v.principles, v),
-    messages: [{ role: "user" as const, content: buildEmailPrompt(v) }],
+    messages: [{ role: 'user' as const, content: buildEmailPrompt(v) }],
   };
   // deno-lint-ignore no-explicit-any
-  const req: any = FALLBACK_OK(EMAIL_MODEL) ? { ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : params;
+  const req: any = FALLBACK_OK(EMAIL_MODEL)
+    ? { ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }
+    : params;
   const response = await client.beta.messages.create(req);
   const p = PRICES[response.model] || PRICES[EMAIL_MODEL] || [4, 20];
-  const inputTokens = response.usage.input_tokens, outputTokens = response.usage.output_tokens;
-  const base = { model: response.model, inputTokens, outputTokens, costUsd: +((inputTokens * p[0] + outputTokens * p[1]) / 1e6).toFixed(5) };
-  if (response.stop_reason === "refusal") return { email: null, refused: true, ...base };
+  const inputTokens = response.usage.input_tokens,
+    outputTokens = response.usage.output_tokens;
+  const base = {
+    model: response.model,
+    inputTokens,
+    outputTokens,
+    costUsd: +((inputTokens * p[0] + outputTokens * p[1]) / 1e6).toFixed(5),
+  };
+  if (response.stop_reason === 'refusal') return { email: null, refused: true, ...base };
   // deno-lint-ignore no-explicit-any
-  const text = (response.content as any[]).flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-  try { return { email: tidyEmail(JSON.parse(text) as Email, v.avoid), refused: false, ...base } }
-  catch { throw new Error("email: the model's answer was not valid JSON (stop: " + response.stop_reason + ")") }
+  const text = (response.content as any[]).flatMap(b => (b.type === 'text' ? [b.text] : [])).join('');
+  try {
+    return { email: tidyEmail(JSON.parse(text) as Email, v.avoid), refused: false, ...base };
+  } catch {
+    throw new Error("email: the model's answer was not valid JSON (stop: " + response.stop_reason + ')');
+  }
 }

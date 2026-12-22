@@ -12,5 +12,11 @@ const skip = new Set(['netlify.toml', 'README.md', 'manifest.webmanifest', 'sw.j
 cpSync(src, out, { recursive: true, filter: p => !skip.has(p.split(/[\\/]/).pop()) });
 // mark the build as native so the app uses the native recorder and skips the service worker
 const idx = join(out, 'index.html');
-writeFileSync(idx, readFileSync(idx, 'utf8').replace('<script src="js/config.js"></script>', '<script>window.POD_NATIVE_BUILD=true</script>\n<script src="js/config.js"></script>'));
+writeFileSync(
+  idx,
+  readFileSync(idx, 'utf8').replace(
+    '<script src="js/config.js"></script>',
+    '<script>window.POD_NATIVE_BUILD=true</script>\n<script src="js/config.js"></script>'
+  )
+);
 console.log('Copied field app to www/');
