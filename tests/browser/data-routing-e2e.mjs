@@ -108,8 +108,8 @@ check(
   (await con.textContent('#app')).slice(0, 300)
 );
 check(
-  'console: signed in (no Mock data tag)',
-  !(await con.textContent('body')).includes('Mock data') || (await con.evaluate(() => Backend.status().signedIn)),
+  'console: signed in (no Demo data tag)',
+  !(await con.textContent('body')).includes('Demo data') || (await con.evaluate(() => Backend.status().signedIn)),
   await con.evaluate(() => Backend.status())
 );
 for (const v of Object.keys(CON_EXPECT)) {

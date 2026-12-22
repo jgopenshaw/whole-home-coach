@@ -116,7 +116,7 @@ function qlibHTML() {
     <div class="ql-list" id="qlList">${rows.map(q => qlRowHTML(q, hid.has(q.id), can)).join('') || '<div class="tip">No questions for this stage yet.</div>'}</div>
     ${
       can
-        ? `<div class="ql-add"><h3 style="font-size:16px">Add a question</h3>
+        ? `<div class="ql-add"><h3 style="font-size:var(--fs-l)">Add a question</h3>
       <input class="input" id="qlText" maxlength="160" placeholder="Example: What does a hot afternoon look like for {person}?" value="${esc(d.text)}">
       <div class="ql-sel"><select class="input" id="qlStage">${Object.keys(QL_STAGE_LABEL)
         .map(s => opt(s, d.stage, QL_STAGE_LABEL[s]))

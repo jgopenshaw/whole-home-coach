@@ -160,7 +160,7 @@ function renderBuilder() {
           ${CONFIG.FIELD_APP_URL ? `<a class="btn small" href="${esc(CONFIG.FIELD_APP_URL)}" target="_blank" rel="noopener">Open field app ↗</a>` : ''}</div></div>
       ${typeof buyerBuilderNote === 'function' ? buyerBuilderNote(s) : ''}
       <div class="grid2" style="grid-template-columns:minmax(0,3fr) minmax(0,1fr)">
-        <label class="lbl"><span>Step name</span><input class="input" id="st-title" data-b="title" value="${esc(s.title)}" style="font-size:18px;font-weight:600"></label>
+        <label class="lbl"><span>Step name</span><input class="input" id="st-title" data-b="title" value="${esc(s.title)}" style="font-size:var(--fs-xl);font-weight:600"></label>
         <label class="lbl"><span>Time guide</span><input class="input" id="st-time" data-b="time" value="${esc(s.time || '')}" placeholder="e.g. 10–15 min"></label></div>
       <div class="grid2">
         <label class="lbl"><span>What must be accomplished</span><textarea class="textarea" id="st-goal" data-b="goal" rows="3">${esc(s.goal)}</textarea></label>
@@ -616,8 +616,8 @@ function renderInsights() {
   const src = t => `<span class="src">${esc(t)}</span>`;
   const quote = pr[0] && pr[0].quotes[0];
   $('#app').innerHTML = `
-  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">Alvarez residence · tune-up · parsed by Coach</span><h2 style="font-size:28px">Call insights</h2></div>
-   <span class="muted" style="font-size:13px;max-width:460px">${live ? "Built from this visit's live transcript and checklist." : 'Example parse of the demo visit. Run the visit from Live monitor to watch it build.'} Every item shows where it came from.</span></div>
+  <div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">Alvarez residence · tune-up · parsed by Coach</span><h2 style="font-size:var(--fs-3xl)">Call insights</h2></div>
+   <span class="muted" style="font-size:var(--fs-s);max-width:460px">${live ? "Built from this visit's live transcript and checklist." : 'Example parse of the demo visit. Run the visit from Live monitor to watch it build.'} Every item shows where it came from.</span></div>
   <div class="ins">
    <div class="card"><h3>What matters to them</h3><div class="tip">Ranked by repetition and tone of voice.</div><div class="prio" style="margin-top:12px">${pr.length ? prioRows(pr) : '<div class="empty">Builds as the homeowner talks.</div>'}</div>
     ${quote ? `<div class="quote" style="margin-top:14px">"${esc(quote.text)}"<div class="tip">${esc(quote.who)}${quote.at ? ' · ' + quote.at : ''}</div></div>` : ''}</div>

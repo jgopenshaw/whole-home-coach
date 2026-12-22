@@ -197,7 +197,7 @@ const RECL = {
 };
 function recPill(r, big) {
   const [cls, t] = RECL[r] || RECL.off;
-  return `<span class="pill ${cls}" ${big ? 'style="font-size:14px;padding:5px 12px"' : ''}>${r === 'on' ? '<span class="rec" style="display:inline-block;margin-right:6px"></span>' : ''}${t}</span>`;
+  return `<span class="pill ${cls}" ${big ? 'style="font-size:var(--fs-m);padding:5px 12px"' : ''}>${r === 'on' ? '<span class="rec" style="display:inline-block;margin-right:6px"></span>' : ''}${t}</span>`;
 }
 function cards() {
   const rs = Object.keys(REMOTE)
@@ -239,7 +239,7 @@ function remoteDetailHTML(c) {
     .map(x => {
       const m = c.miss.find(y => y.sid === x.id);
       const cls = x.st;
-      return `<li class="${cls}"><span class="dot ${cls}">${cls === 'm' ? '!' : cls === 'd' ? '✓' : ''}</span><span>${esc(x.t)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:12px">${cls === 'c' ? 'now' : ''}</span></li>`;
+      return `<li class="${cls}"><span class="dot ${cls}">${cls === 'm' ? '!' : cls === 'd' ? '✓' : ''}</span><span>${esc(x.t)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:var(--fs-xs)">${cls === 'c' ? 'now' : ''}</span></li>`;
     })
     .join('');
   const al = (s.miss || []).length
@@ -257,7 +257,7 @@ function remoteDetailHTML(c) {
     ? (s.coach || [])
         .map(
           m =>
-            `<div class="tx ${m.from === 'me' ? '' : 'ho'}"><span class="sp" style="${m.from === 'lead' ? 'color:var(--accent)' : ''}">${who(m)}${m.esc ? ' <span class="pill fail" style="font-size:10.5px">Sent to you</span>' : ''}</span><span>${esc(m.text)}</span></div>`
+            `<div class="tx ${m.from === 'me' ? '' : 'ho'}"><span class="sp" style="${m.from === 'lead' ? 'color:var(--accent)' : ''}">${who(m)}${m.esc ? ' <span class="pill fail" style="font-size:var(--fs-xs)">Sent to you</span>' : ''}</span><span>${esc(m.text)}</span></div>`
         )
         .join('')
     : '<div class="empty">No questions yet.</div>';
@@ -464,13 +464,10 @@ function renderMonitor() {
   if (!cs.length) {
     // signed in and no phone on the live link yet
     $('#app').innerHTML =
-      `<div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${esc(LEAD)}'s pod · live</span><h2 style="font-size:28px">Live monitor</h2></div></div>
+      `<div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${esc(LEAD)}'s pod · live</span><h2 style="font-size:var(--fs-3xl)">Live monitor</h2></div></div>
     <div class="card" style="display:grid;gap:8px;max-width:720px"><h3>No visits live right now</h3><p class="muted" style="margin:0">Each visit shows here as soon as a tech starts it on an iPad linked to your pod code${window.Relay && Relay.code && Relay.code() ? ` (<span class="mono">${esc(Relay.code())}</span>)` : ''}: the live conversation, the step they are on, missed-step alerts and questions waiting on you.</p><p class="muted" style="margin:0">Nothing showing during a visit? Check the iPad's pod code in Settings matches yours.</p></div>`;
     return;
   }
-  const sel = V.mon || (cs[0] && cs[0].remote ? cs[0].id : 'dylan');
-  const c = cs.find(x => x.id === sel) || cs[0];
-  V.monShown = c.id;
   const need = cs.filter(x => x.status === 'need').length;
   const missN = cs.reduce((t, x) => t + x.miss.length, 0);
   const real = typeof signedIn === 'function' && signedIn();
@@ -480,14 +477,24 @@ function renderMonitor() {
   const escN = real
     ? cs.reduce((t, x) => t + ((x.s && x.s.coach) || []).filter(m => m.from === 'me').length, 0)
     : 2 + F.coach.filter(m => m.from === 'sys').length;
+  const stats = { live: cs.filter(x => x.started).length, need, missN, aiN, escN };
+  // No tech chosen: the calm overview. Choosing one opens the full, denser view of that visit.
+  if (!V.mon || !cs.some(x => x.id === V.mon)) {
+    V.mon = null;
+    V.monShown = null;
+    keepFocus(() => ($('#app').innerHTML = monOverviewHTML(cs, stats)));
+    return;
+  }
+  const c = cs.find(x => x.id === V.mon);
+  V.monShown = c.id;
   keepFocus(() => {
     $('#app').innerHTML = `
-  <div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${LEAD}'s pod · live</span><h2 style="font-size:28px">Live monitor</h2></div><span class="muted" style="font-size:13px">Every tech's conversation and process step, updating as they talk</span></div>
+  <div class="rec-top" style="margin-bottom:12px"><div><button class="btn ghost backlink" data-act="monback">‹ Live monitor</button><h2 style="font-size:var(--fs-2xl)">${esc(c.name)} · ${esc(c.home)}</h2></div><span class="muted" style="font-size:var(--fs-s)">Every tech's conversation and process step, updating as they talk</span></div>
   <div class="mon-stats">
     <div class="stat"><b>${cs.filter(x => x.started).length}</b><span>visits live now</span></div>
     <div class="stat"><b style="color:${need ? 'var(--fail)' : 'inherit'}">${need}</b><span>need you</span></div>
     <div class="stat"><b style="color:${missN ? 'var(--warn)' : 'inherit'}">${missN}</b><span>missed-step alerts</span></div>
-    <div class="stat"><b>${aiN}<span style="font-size:16px;color:var(--muted)"> / ${escN}</span></b><span>Coach answered / sent to you today</span></div>
+    <div class="stat"><b>${aiN}<span style="font-size:var(--fs-l);color:var(--muted)"> / ${escN}</span></b><span>Coach answered / sent to you today</span></div>
   </div>
   <div class="mon">
     <div class="techs">${cs
@@ -512,7 +519,7 @@ function renderMonitor() {
           .map(w => w[0])
           .join(
             ''
-          )}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="muted">· ${esc(x.home)}</span><div class="muted" style="font-size:12.5px">${esc(x.job)}</div></div>${x.started ? `<span class="mono muted" style="font-size:12px">${x.clock}</span>` : ''}</div>
+          )}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b> <span class="muted">· ${esc(x.home)}</span><div class="muted" style="font-size:var(--fs-xs)">${esc(x.job)}</div></div>${x.started ? `<span class="mono muted" style="font-size:var(--fs-xs)">${x.clock}</span>` : ''}</div>
         <div class="row"><span style="font-weight:600">${esc(x.stepLabel)}</span>${x.started && x.stepN ? `<span class="muted">· step ${x.stepN} of ${x.of}</span>` : ''}</div>
         <div class="steps-mini">${dots}</div>
         ${last ? `<div class="last">${(x.live && F.consent === 'yes') || (x.remote && x.rec === 'on') ? '<span class="rec" style="display:inline-block;margin-right:6px"></span>' : ''}"${esc(last.text)}"</div>` : ''}
@@ -526,6 +533,51 @@ function renderMonitor() {
   const tb = $('.txbox');
   if (tb) tb.scrollTop = tb.scrollHeight;
 }
+/* ---------- The calm overview: who needs you, who is on a visit, today so far ---------- */
+function monOverviewHTML(cs, st) {
+  const needs = cs.filter(x => x.status === 'need');
+  const dylan = cs.find(x => x.id === 'dylan');
+  const demoInvite =
+    dylan && !dylan.started
+      ? `<section class="mon-sec"><h2 class="sect">Watch a demo visit</h2><div class="card mon-demo"><p>Dylan hasn't started a visit. Run a demo to watch one play out here: the live conversation, Coach's cues, what matters to the homeowner, and missed-step alerts.</p><div class="mon-actions"><button class="btn primary" data-act="autoplaysales">Run sales consult demo (rep track)</button><button class="btn" data-act="autoplaytech">Run tune-up demo (technician)</button></div></div></section>`
+      : '';
+  const summary = `${st.live} ${st.live === 1 ? 'tech' : 'techs'} on a visit · ${st.need ? `${st.need} ${st.need === 1 ? 'needs' : 'need'} you` : 'nobody needs you right now'}`;
+  return `<div class="mon-over">
+    <div class="mon-main">
+      <div class="pagetitle"><div><h1>Live monitor</h1><p>${summary}</p></div></div>
+      ${needs.length ? `<section class="mon-sec"><h2 class="sect">Needs you</h2>${needs.map(monNeedHTML).join('')}</section>` : ''}
+      ${demoInvite}
+      <section class="mon-sec"><h2 class="sect">On a visit now</h2><div class="mon-list">${cs.map(monRowHTML).join('')}</div></section>
+    </div>
+    <aside class="mon-aside"><h2 class="sect">So far today</h2><div class="card mon-today">
+      ${monStat('Visits live now', st.live)}${monStat('Need you', st.need, st.need ? 'fail' : '')}${monStat('Missed-step alerts', st.missN, st.missN ? 'warn' : '')}${monStat('Coach answered', st.aiN)}${monStat('Sent to you', st.escN)}
+    </div><p class="muted mon-note">Coach answers techs' questions itself and sends you only the ones that need a leader.</p></aside>
+  </div>`;
+}
+function monStat(label, n, tone) {
+  return `<div class="mon-stat"><span>${label}</span><b${tone ? ` style="color:var(--${tone})"` : ''}>${n}</b></div>`;
+}
+function monNeedHTML(x) {
+  const last = x.txs[x.txs.length - 1];
+  const buyer = x.remote && typeof buyerChipHTML === 'function' ? buyerChipHTML(x.s) : '';
+  return `<div class="card mon-need"><div class="mon-need-h"><div><h3>${esc(x.name)}: ${esc(x.statusText)}</h3><p class="muted">${esc(x.home)} · ${esc(x.job)}${x.value ? ` · ${money(x.value)}` : ''}</p></div>${buyer}</div>${last ? `<blockquote>“${esc(last.text)}”</blockquote>` : ''}<div class="mon-actions"><button class="btn primary" data-act="selt" data-t="${esc(x.id)}">Open visit</button></div></div>`;
+}
+function monRowHTML(x) {
+  const pct = x.started && x.of ? Math.round((100 * Math.max(0, x.stepN - (x.stepN < x.of ? 1 : 0))) / x.of) : 0;
+  const step = x.started
+    ? `${esc(x.stepLabel)}${x.stepN ? `<span class="muted"> · ${x.stepN} of ${x.of}</span>` : ''}`
+    : 'Not started';
+  const flags = [
+    x.remote ? recPill(x.rec) : '',
+    x.status === 'need' ? '<span class="pill fail">Needs you</span>' : '',
+    x.miss.length ? `<span class="pill warn">${x.miss.length} missed</span>` : '',
+  ].join('');
+  return `<button class="mon-row" data-act="selt" data-t="${esc(x.id)}"><span class="mon-who"><b>${esc(x.name)}</b><span class="muted">${esc(x.home)}</span></span><span class="mon-step"><span>${step}</span>${x.started ? `<span class="mon-bar"><i style="width:${pct}%"></i></span>` : ''}</span><span class="mon-flags">${flags}</span><span class="mon-clock muted mono">${x.started ? esc(x.clock) : ''}</span></button>`;
+}
+ACT.monback = () => {
+  V.mon = null;
+  renderMonitor();
+};
 function detailHTML(c) {
   const head = `<div class="card"><div class="rec-top"><div><span class="eyebrow">${esc(c.job)}</span><h2>${esc(c.name)} · ${esc(c.home)}</h2></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${c.live && c.started ? (F.auto ? '<button class="btn small" data-act="stopauto">Pause demo</button>' : F.screen === 'sync' ? '<button class="btn small" data-act="autoplaysales">Run sales demo again</button><button class="btn small" data-act="autoplaytech">Run tune-up demo</button><button class="btn small" data-act="coachview">Score and coach</button>' : '') : ''}</div></div>
@@ -546,14 +598,14 @@ function detailHTML(c) {
         const cur = F.screen === 'step' && i === F.idx;
         const done = F.screen === 'sync' || i < F.idx || stepStatus(s).done;
         const cls = m ? 'm' : cur ? 'c' : done ? 'd' : '';
-        return `<li class="${cls}"><span class="dot ${cls}">${m ? '!' : done && !cur ? '✓' : ''}</span><span>${esc(s.title)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:12px">${cur ? 'now' : F.guided[s.id] === 'fixed' ? 'fixed' : ''}</span></li>`;
+        return `<li class="${cls}"><span class="dot ${cls}">${m ? '!' : done && !cur ? '✓' : ''}</span><span>${esc(s.title)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:var(--fs-xs)">${cur ? 'now' : F.guided[s.id] === 'fixed' ? 'fixed' : ''}</span></li>`;
       })
       .join('');
   } else {
     timeline = STEPNAMES.map((n, i) => {
       const m = c.miss.find(x => x.step === n);
       const cls = m ? 'm' : i === c.stepN - 1 ? 'c' : i < c.stepN - 1 ? 'd' : '';
-      return `<li class="${cls}"><span class="dot ${cls}">${m ? '!' : i < c.stepN - 1 ? '✓' : ''}</span><span>${esc(n)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:12px">${i === c.stepN - 1 ? 'now' : ''}</span></li>`;
+      return `<li class="${cls}"><span class="dot ${cls}">${m ? '!' : i < c.stepN - 1 ? '✓' : ''}</span><span>${esc(n)}${m ? `<div class="tip" style="color:var(--fail)">${esc(m.what)}</div>` : ''}</span><span class="muted" style="font-size:var(--fs-xs)">${i === c.stepN - 1 ? 'now' : ''}</span></li>`;
     }).join('');
   }
   const alerts = c.live ? c.miss : c.allMiss || [];

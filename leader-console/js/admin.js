@@ -177,7 +177,7 @@ function renderAdmin() {
         .join('')}</div>`
     : '';
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${ADM.scope === 'platform' ? 'Platform defaults' : 'Your company'}</span><h2 style="font-size:28px">Admin</h2></div>${scope}</div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${ADM.scope === 'platform' ? 'Platform defaults' : 'Your company'}</span><h2 style="font-size:var(--fs-3xl)">Admin</h2></div>${scope}</div>
     ${
       !admVisible()
         ? '<div class="card"><div class="tip">Admin is for pod leaders, managers and admins.</div></div>'

@@ -123,7 +123,7 @@ function buyerBuilderButton(steps) {
 function buyerBuilderNote(s) {
   if (!window.BUYER || !BUYER.isStep(s)) return '';
   return `<div class="cue" style="margin-bottom:10px"><div class="cue-h"><span>Know your buyer step</span><span class="pill ai">Coach reads it</span></div>
-    <div style="font-size:13.5px">Coach listens to the answers to these questions and suggests a buyer type (Driver, Socializer, Relater, Analytical, Ready or Disengaged); the tech confirms it, and the steps after it show how to present to that buyer. Keep the item ids (k_bq1 to k_bq5, k_bc1, k_bc2, f_bstyle) so Coach and the learning still work; you can reword, reorder or add items. The order of the five questions on the iPad follows your company's results once there are 20 visits with a recorded type.</div></div>`;
+    <div style="font-size:var(--fs-s)">Coach listens to the answers to these questions and suggests a buyer type (Driver, Socializer, Relater, Analytical, Ready or Disengaged); the tech confirms it, and the steps after it show how to present to that buyer. Keep the item ids (k_bq1 to k_bq5, k_bc1, k_bc2, f_bstyle) so Coach and the learning still work; you can reword, reorder or add items. The order of the five questions on the iPad follows your company's results once there are 20 visits with a recorded type.</div></div>`;
 }
 if (typeof ACT !== 'undefined')
   ACT.addbuyer = () => {

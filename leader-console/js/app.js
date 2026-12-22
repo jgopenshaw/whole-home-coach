@@ -125,7 +125,7 @@ function renderSettings() {
     ['Slack and Rilla history', 'Training data for the coach (the service company owns the raw data).'],
   ];
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${LEAD}'s pod</span><h2 style="font-size:28px">Settings</h2></div></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${LEAD}'s pod</span><h2 style="font-size:var(--fs-3xl)">Settings</h2></div></div>
   <div class="ins">
    ${accountHTML()}
    ${typeof vocabHTML === 'function' ? vocabHTML() : ''}
@@ -350,7 +350,7 @@ document.addEventListener('change', e => {
 function linkHTML() {
   const st = LINK.state;
   const n = Object.keys(REMOTE).length;
-  return `<dl class="kv" style="grid-template-columns:110px minmax(0,1fr)"><dt>Status</dt><dd>${!Relay.code() ? '<span class="pill warn">No pod code</span>' : st.connected ? `<span class="pill pass">Connected (${st.connected} of ${st.of} relays)</span>` : '<span class="pill warn">Connecting…</span>'}</dd><dt>Pod code</dt><dd class="mono" style="font-size:18px">${esc(Relay.code() || '—')}</dd><dt>Phones seen</dt><dd>${n || 'None yet'}</dd></dl>`;
+  return `<dl class="kv" style="grid-template-columns:110px minmax(0,1fr)"><dt>Status</dt><dd>${!Relay.code() ? '<span class="pill warn">No pod code</span>' : st.connected ? `<span class="pill pass">Connected (${st.connected} of ${st.of} relays)</span>` : '<span class="pill warn">Connecting…</span>'}</dd><dt>Pod code</dt><dd class="mono" style="font-size:var(--fs-xl)">${esc(Relay.code() || '—')}</dd><dt>Phones seen</dt><dd>${n || 'None yet'}</dd></dl>`;
 }
 Object.assign(ACT, {
   cretrysave: () => {
@@ -571,7 +571,7 @@ function notOnRealData(v) {
           'Call insights for a real call are on its visit page: what mattered to the homeowner in their words, the questions asked, the summary, the follow-up and the call review.',
         ];
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><h2 style="font-size:28px">${t[0]}</h2></div></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><h2 style="font-size:var(--fs-3xl)">${t[0]}</h2></div></div>
   <div class="card" style="display:grid;gap:10px;max-width:720px"><p class="muted" style="margin:0">${t[1]}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${v === 'dash' ? '<button class="btn primary" data-act="view" data-v="scoreboard">Open Scoreboard</button>' : ''}<button class="btn${v === 'dash' ? '' : ' primary'}" data-act="view" data-v="visits">Open Visits</button></div></div>`;
 }
 for (const [fn, v] of [

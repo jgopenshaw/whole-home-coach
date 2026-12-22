@@ -156,7 +156,7 @@ function renderVisits() {
       ? '<span class="pill plain">No audio</span>'
       : `<span class="pill ${r.recording_status === 'transcribed' ? 'pass' : r.recording_status === 'failed' ? 'fail' : 'warn'}">${esc({ recording: 'Recording', uploading: 'Uploading', uploaded: 'Audio saved', processing: 'Transcribing', transcribed: 'Transcript ready', failed: 'Audio problem', deleted: 'Deleted' }[r.recording_status] || r.recording_status)}</span>`;
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((Backend.me().team || {}).name || (Backend.me().tenant && Backend.me().tenant.name) || '')}</span><h2 style="font-size:28px">Visits</h2></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((Backend.me().team || {}).name || (Backend.me().tenant && Backend.me().tenant.name) || '')}</span><h2 style="font-size:var(--fs-3xl)">Visits</h2></div>
     <div style="display:flex;gap:8px;align-items:center"><select class="input" id="recMember" style="max-width:220px"><option value="">Everyone</option>${ppl.map(m => `<option value="${m.id}" ${RECS.member === m.id ? 'selected' : ''}>${esc(m.full_name)}</option>`).join('')}</select><button class="btn" data-act="recreload">Refresh</button></div></div>
     ${RECS.err ? `<div class="cue warn">${esc(RECS.err)}</div>` : ''}
     ${typeof queueHTML === 'function' ? queueHTML() : ''}
@@ -283,7 +283,7 @@ function renderVisit() {
     )
     .join('');
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:26px">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><button class="btn small" data-act="recback">‹ All visits</button> <span class="eyebrow">${esc(emp.name || '')} · ${fmtWhen(i.started_at)}</span><h2 style="font-size:var(--fs-2xl)">${esc((b.customer && b.customer.name) || job.home || i.external_job_id || 'Visit')}</h2></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="recjson">Download record (JSON)</button></div></div>
     <div class="ins">
      <div class="card" style="display:grid;gap:10px;grid-column:1/-1"><h3>Recording</h3>
@@ -450,7 +450,7 @@ function renderTeam() {
     m => `<tr><td>${esc(m.full_name)}${m.id === me.id ? ' (you)' : ''}</td><td>${esc(m.email)}</td><td>${esc((ROLES[m.role] || {}).name || m.role)}</td><td>${m.user_id ? '<span class="pill pass">Signed in</span>' : '<span class="pill plain">Not yet</span>'}</td>
     <td>${m.id !== me.id && (admin || ['tech', 'sales', 'csr', 'agent'].includes(m.role)) ? `<button class="btn small ${m.active ? '' : 'primary'}" data-act="teamtoggle" data-id="${m.id}">${m.active ? 'Switch off' : 'Switch on'}</button>` : ''}</td></tr>`;
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}</span><h2 style="font-size:28px">Team</h2></div></div>
+    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}</span><h2 style="font-size:var(--fs-3xl)">Team</h2></div></div>
     ${T.err ? `<div class="cue warn">${esc(T.err)}</div>` : ''}
     <div class="ins">
     ${teams
@@ -657,7 +657,7 @@ function consoleMember() {
   if (m.tenant)
     Services.store.set('whcoach_tenant', Object.assign({}, TENANT_DEMO, { id: m.tenant.id, name: m.tenant.name }));
   const b = document.querySelector('.brand span');
-  if (b) b.textContent = '· leader console · ' + (m.tenant ? m.tenant.name : '');
+  if (b) b.textContent = m.tenant ? m.tenant.name : '';
   const f = document.querySelector('.mockflag');
   if (f) {
     f.textContent = 'Signed in: ' + m.full_name;
@@ -816,13 +816,13 @@ function reviewHTML(b) {
   const said = m => {
     if (!m || m.ms == null) return '';
     const l = lineAt(b, m.ms, m.rid);
-    return l ? `<div class="muted" style="font-size:12.5px">"${esc(String(l.text).slice(0, 160))}"</div>` : '';
+    return l ? `<div class="muted" style="font-size:var(--fs-xs)">"${esc(String(l.text).slice(0, 160))}"</div>` : '';
   };
   return `<div class="card" id="reviewCard" style="display:grid;gap:12px;grid-column:1/-1">
     <div class="rec-top"><h3>Review</h3><div style="display:flex;gap:8px;align-items:center">${REVIEW.msg ? `<span class="muted" role="status">${esc(REVIEW.msg)}</span>` : ''}<button class="btn" data-act="rescore" ${REVIEW.busy ? 'disabled' : ''}>${REVIEW.busy ? 'Scoring…' : 'Score again'}</button></div></div>
     ${
       sc
-        ? `<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="price" style="font-size:40px;color:${col(sc.total)}">${Math.round(sc.total)}<span style="font-size:18px;color:var(--muted)"> / ${sc.max || 100}</span></span>
+        ? `<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="price" style="font-size:var(--fs-3xl);color:${col(sc.total)}">${Math.round(sc.total)}<span style="font-size:var(--fs-xl);color:var(--muted)"> / ${sc.max || 100}</span></span>
       <span class="pill ${sc.total >= 85 ? 'pass' : sc.total >= 70 ? 'warn' : 'fail'}">${esc(sc.tier || (sc.total >= 85 ? 'Strong' : sc.total >= 70 ? 'Developing' : 'At risk'))}</span>
       <span class="muted">${esc({ tech_visit: 'Technician visit score', sales_100: 'Sales call score', compliance: 'Process compliance' }[sc.scorecard] || sc.scorecard)} · ${esc(SCORED_BY[sc.scored_by] || sc.scored_by)}</span></div>`
         : '<div class="muted">No score yet. The visit is scored when the phone finishes it and again when the full recording arrives.</div>'
@@ -835,7 +835,7 @@ function reviewHTML(b) {
          .slice(0, 3)
          .map(p => {
            const q = (p.evidence || [])[0];
-           return `<div class="ins-item" data-topic="${esc(p.topic)}"><span><b>${esc((topics[p.topic] || {}).label || p.topic)}</b> · said ${(p.evidence || []).length}×${(p.evidence || []).some(e => e.loud || e.tone) ? ', with emphasis' : ''}${q && q.text ? `<div class="muted" style="font-size:12.5px">"${esc(String(q.text).slice(0, 160))}"</div>` : ''}</span>${playBtn(q, (topics[p.topic] || {}).short)}</div>`;
+           return `<div class="ins-item" data-topic="${esc(p.topic)}"><span><b>${esc((topics[p.topic] || {}).label || p.topic)}</b> · said ${(p.evidence || []).length}×${(p.evidence || []).some(e => e.loud || e.tone) ? ', with emphasis' : ''}${q && q.text ? `<div class="muted" style="font-size:var(--fs-xs)">"${esc(String(q.text).slice(0, 160))}"</div>` : ''}</span>${playBtn(q, (topics[p.topic] || {}).short)}</div>`;
          })
          .join('') || '<div class="muted">No customer priorities heard yet.</div>'
      }</div>
@@ -907,7 +907,7 @@ function summaryCardHTML(b) {
      <div style="display:grid;gap:4px"><span class="eyebrow">Options shown</span>${(sm.options_shown || []).map(o => li(`${o.chosen ? '✓ ' : ''}${esc(o.name)} · ${esc(o.price_text)}`)).join('') || '<div class="muted">None.</div>'}
       <span class="eyebrow" style="margin-top:6px">Decision and next step</span>${li(esc(sm.decision || ''))}${sm.next_step ? li(`${esc(sm.next_step.what)} · ${esc(sm.next_step.who)} · ${esc(sm.next_step.when)}`) : ''}</div>
      <div style="display:grid;gap:4px"><span class="eyebrow">Follow-up ${fu && fu.status === 'sent' ? `<span class="pill pass">Sent by ${esc(fu.channel === 'copied' ? 'copy and paste' : fu.channel)}${fu.edited ? ', edited' : ''}</span>` : '<span class="pill plain">Not sent yet</span>'}</span>
-      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details ${fu.email_notes ? 'open' : ''} id="sumEmail"><summary class="tip">Email: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:14px">${esc(fu.email_body || '')}</div>${emailNotesHTML(fu.email_notes)}</details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
+      ${fu ? `<div class="tx me" style="white-space:pre-wrap">${esc(fu.sent_text || fu.text || '')}</div>${fu.email_subject ? `<details ${fu.email_notes ? 'open' : ''} id="sumEmail"><summary class="tip">Email: ${esc(fu.email_subject)}</summary><div style="white-space:pre-wrap;font-size:var(--fs-m)">${esc(fu.email_body || '')}</div>${emailNotesHTML(fu.email_notes)}</details>` : ''}` : '<div class="muted">No draft.</div>'}</div>
     </div>
     <div class="tip">${sm.transcript_source === 'server_final' ? 'From the full recording.' : 'From the live text on the phone; written again once the full recording is transcribed.'} ${RECS.sumMsg ? esc(RECS.sumMsg) : ''}</div></div>`;
 }
@@ -1034,7 +1034,7 @@ function principlesHTML() {
     <div class="tip">The foundation for everything the AI writes for your company: the follow-up text and email, the call review and coaching, and the coach's draft answers. The AI builds on these without reciting them to customers. Write your values, the questions your customers ask themselves, how you want your people to lead customers to a decision, and your own proof points (years in business, licenses, certifications). Leave it empty to use the built-in principles, which name no company. The ethics rules (no false urgency, no scare talk, no fake reviews or claims) always apply.</div>
     ${
       PRIN.open || own
-        ? `<textarea class="input" id="prinText" rows="14" ${can ? '' : 'disabled'} style="font-size:14px">${esc(PRIN.text || PRIN.def)}</textarea>
+        ? `<textarea class="input" id="prinText" rows="14" ${can ? '' : 'disabled'} style="font-size:var(--fs-m)">${esc(PRIN.text || PRIN.def)}</textarea>
     <div class="tip">${(PRIN.text || PRIN.def).length.toLocaleString()} of 12,000 characters.</div>`
         : `<div><button class="btn" data-act="prinopen">Show the principles</button></div>`
     }
@@ -1042,10 +1042,10 @@ function principlesHTML() {
     ${can && (PRIN.open || own) ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="prinsave" ${PRIN.busy ? 'disabled' : ''}>Save principles</button>${own ? `<button class="btn" data-act="prinreset" ${PRIN.busy ? 'disabled' : ''}>Go back to the built-in principles</button>` : ''}</div>` : !can ? '<div class="tip">Your manager or admin sets these.</div>' : ''}
     <h3 style="margin-top:8px" id="factsHead">Approved facts about your company</h3>
     <div class="tip">The only things the AI may say about your company to a customer: years in business, reviews, partners, licenses, certifications, guarantees and offers. Paste only facts approved for customers. Leave out internal rules such as discount limits, pay or sales numbers. If this is empty, the AI makes no claims about your company.</div>
-    <textarea class="input" id="factsText" rows="8" maxlength="8000" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: Locally owned since [year]&#10;Licensed for heating and cooling, plumbing and electrical (license numbers)&#10;[number] five-star reviews on [review site]&#10;[warranty or guarantee, exactly as written in your terms]">${esc(PRIN.facts)}</textarea>
+    <textarea class="input" id="factsText" rows="8" maxlength="8000" ${can ? '' : 'disabled'} style="font-size:var(--fs-m)" placeholder="Example: Locally owned since [year]&#10;Licensed for heating and cooling, plumbing and electrical (license numbers)&#10;[number] five-star reviews on [review site]&#10;[warranty or guarantee, exactly as written in your terms]">${esc(PRIN.facts)}</textarea>
     <h3 style="margin-top:8px">Phrases we never use</h3>
     <div class="tip">One per line, up to 50, each up to 120 characters. The AI never writes these, and the follow-up email check flags them.</div>
-    <textarea class="input" id="avoidText" rows="4" ${can ? '' : 'disabled'} style="font-size:14px" placeholder="Example: What can we do to earn your business?&#10;This price is only good today&#10;We'll beat anyone's price">${esc((PRIN.avoid || []).join('\n'))}</textarea>
+    <textarea class="input" id="avoidText" rows="4" ${can ? '' : 'disabled'} style="font-size:var(--fs-m)" placeholder="Example: What can we do to earn your business?&#10;This price is only good today&#10;We'll beat anyone's price">${esc((PRIN.avoid || []).join('\n'))}</textarea>
     ${PRIN.fmsg ? `<div class="tip" id="factsMsg">${esc(PRIN.fmsg)}</div>` : ''}
     ${can ? `<div><button class="btn primary" data-act="factsave" ${PRIN.busy ? 'disabled' : ''}>Save facts and phrases</button></div>` : ''}</div>`;
 }

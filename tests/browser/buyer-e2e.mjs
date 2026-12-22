@@ -479,7 +479,19 @@ const signedIn = async (page, fake) => {
       },
     };
     V.view = 'monitor';
-    V.techSel = 'p1';
+    V.mon = null;
+    renderMonitor();
+  });
+  await p.waitForTimeout(800);
+  // the overview's Needs you card shows the type before the leader opens the visit
+  const over = await p.textContent('#app');
+  check(
+    'live monitor overview: the buyer type on the Needs you card',
+    /Buyer: Analytical · recommendation first/.test(over),
+    over.slice(0, 300)
+  );
+  await p.evaluate(() => {
+    V.mon = 'r:p1';
     renderMonitor();
   });
   await p.waitForTimeout(1500);
