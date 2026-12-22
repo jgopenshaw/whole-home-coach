@@ -24,6 +24,12 @@
   const ago = ms => new Date(now - ms).toISOString();
   const TENANT = 't-sample',
     POD = 'pod-north';
+  // Each demo console gets its own private pod codes, so no two people's demos ever share a live link.
+  const freshCode = () => {
+    const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const c = [...crypto.getRandomValues(new Uint8Array(12))].map(x => A[x % A.length]).join('');
+    return c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8);
+  };
   const me = {
     id: 'm-morgan',
     tenant_id: TENANT,
@@ -55,8 +61,8 @@
     }))
   );
   const teams = [
-    { id: POD, name: 'North Pod', pod_code: 'SFBD-H8SJ-Y37H', tracks: ['tech', 'sales'] },
-    { id: 'pod-south', name: 'South Pod', pod_code: 'KQWX-7M2P-RT4N', tracks: ['tech', 'sales'] },
+    { id: POD, name: 'North Pod', pod_code: freshCode(), tracks: ['tech', 'sales'] },
+    { id: 'pod-south', name: 'South Pod', pod_code: freshCode(), tracks: ['tech', 'sales'] },
   ];
 
   const V = (id, mid, emp, home, track, out, hrs, score, extra) =>
