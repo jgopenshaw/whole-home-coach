@@ -97,6 +97,7 @@ function renderSettings() {
    <div class="card set">
     <h3>Live link to your pod leader</h3>
     <div class="tip">Sends your step, the live transcript and missed steps to ${LEAD}'s console as you go, and shows his messages and approvals here right away. Encrypted with your pod code. Works on any signal; nothing to sign in to.</div>
+    ${window.Backend && Backend.status().on ? '' : `<div class="tip" id="demoPair">Demo: this device made its own code, so no one else's demo can reach it. To pair it with a demo console, type the code shown in the console's Settings here and tap Save.</div>`}
     <div id="linkBox">${linkHTML()}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><input class="input mono" id="podCode" placeholder="Pod code from the console" value="${esc(window.Relay ? Relay.code() : '')}" autocomplete="off" autocapitalize="characters" style="max-width:220px"><button class="btn" data-act="savecode">Save code</button></div>
    </div>

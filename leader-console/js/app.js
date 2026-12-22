@@ -141,7 +141,8 @@ function renderSettings() {
      <div class="tip">Phones with the same pod code show up on the live monitor as soon as a visit starts. Everything is encrypted with this code before it leaves the phone or this computer, and goes through two free public relays at once. No account needed.</div>
      <div id="linkBox">${linkHTML()}</div>
      <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input mono" id="podCode" value="${esc(Relay.code())}" autocomplete="off" style="max-width:220px"><button class="btn" data-act="savecode">Save code</button><button class="btn" data-act="newcode">Make a new code</button></div>
-     <div class="tip">If you change the code, enter the same code on each phone: field app, Settings, Live link to your pod leader.</div></div>
+     <div class="tip">If you change the code, enter the same code on each phone: field app, Settings, Live link to your pod leader.</div>
+     ${window.Backend && Backend.status().on ? '' : `<div class="tip" id="demoPair">Demo: this computer made its own code, so no one else's demo can reach it. To pair a demo phone, type this code in its Settings (Live link to your pod leader).</div>`}</div>
     <div class="card" style="display:grid;gap:10px"><h3>Field app</h3>
      <div class="tip">Techs install the field app on their phone or iPad from Safari: Share, then Add to Home Screen.</div>
      ${CONFIG.FIELD_APP_URL ? `<div><a class="btn primary" href="${esc(CONFIG.FIELD_APP_URL)}" target="_blank" rel="noopener">Open field app ↗</a></div>` : '<div class="tip">Set <span class="mono">FIELD_APP_URL</span> in <span class="mono">js/config.js</span> to link it here.</div>'}</div>
@@ -224,6 +225,7 @@ const LINK = {
       } else if (V.view === 'insights' && srcId() === id) renderInsights();
     });
     BSYNC.start();
+    if (!(window.Backend && Backend.status().on)) Relay.ensureOwnCode(); // demo mode: a private code of its own
     Relay.start(st => {
       this.state = st;
       const el = document.getElementById('linkBox');
