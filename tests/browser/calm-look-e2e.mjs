@@ -1,7 +1,7 @@
 // The calm look on an iPad (demo mode):
 //  - text is large (19 px body) in Inter, served with the app and kept for offline use
 //  - Today shows the next job as one big card and the rest in a short list
-//  - an answered Pass or N/A check folds to one line; tapping it opens it again; a Fail stays open
+//  - an answered Pass folds to one line; tapping it opens it again; Fail and N/A stay open for the note
 //  - the first unanswered check is marked as the one to do next
 //  - the coach button sits in the footer, not over the checklist
 //  - a visit saved before this change (no openChecks) still opens
@@ -112,8 +112,20 @@ check(
 await p.click(`[data-act=chk][data-fid="${firstId}"][data-r=na]`);
 await p.waitForTimeout(150);
 check(
-  'N/A folds too',
-  await p.evaluate(id => /N\/A/.test((document.querySelector(`.qdone[data-fid="${id}"]`) || {}).textContent), firstId)
+  'N/A stays open with its reason box',
+  await p.evaluate(
+    id =>
+      !!document.querySelector(`[data-act=chk][data-fid="${id}"].on-na`) &&
+      /not applicable/i.test((document.querySelector(`[data-cn="${id}"]`) || {}).placeholder || ''),
+    firstId
+  )
+);
+await p.fill(`[data-cn="${firstId}"]`, 'No surge protector installed');
+await p.evaluate(() => renderField());
+await p.waitForTimeout(150);
+check(
+  'a redraw while typing the reason keeps the box open',
+  await p.evaluate(id => !!document.querySelector(`[data-cn="${id}"]`), firstId)
 );
 
 // coach button in the footer
@@ -132,6 +144,10 @@ check(
 // a visit saved before openChecks existed
 await p.evaluate(() => {
   F.coachOpen = false;
+  renderField();
+});
+await p.click(`[data-act=chk][data-fid="${nextId}"][data-r=pass]`);
+await p.evaluate(() => {
   delete F.openChecks;
   renderField();
 });

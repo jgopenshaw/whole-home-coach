@@ -112,8 +112,9 @@ function fieldHTML(f) {
             ? `min ${f.min} ${f.unit}`
             : ''
       : '';
-    if ((d.r === 'pass' || d.r === 'na') && !(F.openChecks || {})[f.id])
-      return `<button class="q qdone" data-act="chkopen" data-fid="${f.id}" aria-label="${esc(f.label)}: ${d.r === 'pass' ? 'Pass' : 'N/A'}. Tap to change"><span class="qdone-t"><b>${esc(f.label)}</b>${d.v != null && d.v !== '' ? `<span class="muted mono">${esc(d.v)} ${esc(f.unit || '')}</span>` : d.note ? `<span class="muted">${esc(d.note)}</span>` : ''}</span><span class="pill ${d.r === 'pass' ? 'pass' : 'plain'}">${d.r === 'pass' ? '✓ Pass' : 'N/A'}</span></button>`;
+    // a Pass folds to one line; Fail and N/A stay open for the note (and photo)
+    if (d.r === 'pass' && !(F.openChecks || {})[f.id])
+      return `<button class="q qdone" data-act="chkopen" data-fid="${f.id}" aria-label="${esc(f.label)}: Pass. Tap to change"><span class="qdone-t"><b>${esc(f.label)}</b>${d.v != null && d.v !== '' ? `<span class="muted mono">${esc(d.v)} ${esc(f.unit || '')}</span>` : d.note ? `<span class="muted">${esc(d.note)}</span>` : ''}</span><span class="pill pass">✓ Pass</span></button>`;
     const cur = !d.r && f.id === firstOpenCheck();
     return `<div class="q ${d.r === 'fail' ? 'failed' : d.r === 'pass' ? 'passed' : ''}${cur ? ' qcur' : ''}">
       <div class="q-label"><span>${esc(f.label)} ${star}</span><span>${AF('badge', f.id)}${d.r === 'fail' ? '<span class="pill fail">Finding</span>' : ''}</span></div>${AF('sugg', f.id)}${help}

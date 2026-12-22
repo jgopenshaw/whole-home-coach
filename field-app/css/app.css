@@ -56,7 +56,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .btn:hover{filter:brightness(.97)}
 .btn.primary{background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:none;color:var(--accent);padding-inline:10px}
-.btn.small{padding:8px 14px;min-height:44px;font-size:var(--fs-s);border-radius:10px}
+.btn.small{padding:8px 14px;min-height:var(--tap);font-size:var(--fs-s);border-radius:10px}
 .btn.danger{color:var(--fail)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .input,.select,.textarea{width:100%;border:2px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:12px 14px;min-width:0;min-height:var(--tap)}
