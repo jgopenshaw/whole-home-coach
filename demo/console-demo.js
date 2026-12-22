@@ -876,11 +876,11 @@
         rec: 'on',
         miss: [],
         tx: [
-          { at: at(60), sp: 'T', text: 'What made today the day you called us?' },
-          { at: at(70), sp: 'H', text: 'The bedrooms upstairs never cool down, and the bill was $412.' },
-          { at: at(1500), sp: 'T', text: 'Here are the three options, starting with what fixes the upstairs.' },
-          { at: at(1700), sp: 'H', text: 'The other company was almost two thousand less.' },
-          { at: at(1720), sp: 'H', text: 'Can you do ten percent off if we sign today?' },
+          { at: '01:00', sp: 'T', text: 'What made today the day you called us?' },
+          { at: '01:10', sp: 'H', text: 'The bedrooms upstairs never cool down, and the bill was $412.' },
+          { at: '25:00', sp: 'T', text: 'Here are the three options, starting with what fixes the upstairs.' },
+          { at: '28:20', sp: 'H', text: 'The other company was almost two thousand less.' },
+          { at: '28:40', sp: 'H', text: 'Can you do ten percent off if we sign today?' },
         ],
         coach: [
           {
