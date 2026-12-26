@@ -178,7 +178,7 @@ const Backend = (() => {
     if (me) {
       const t = await sb
         .from('tenants')
-        .select('id,name,slug,states,ai_tenant_coach,ai_shared_learning,question_library')
+        .select('id,name,slug,states,ai_tenant_coach,ai_shared_learning,question_library,company_profile')
         .eq('id', me.tenant_id)
         .maybeSingle();
       me.tenant = t.data || null;

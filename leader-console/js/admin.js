@@ -9,7 +9,7 @@
    Signed out (demo), edits stay on this computer and reach demo phones over the pod code.
    ========================================================= */
 const ADM = {
-  tab: 'checks',
+  tab: 'company',
   scope: 'company',
   plat: null,
   loaded: false,
@@ -22,6 +22,7 @@ const ADM = {
   dirty: false,
   add: false,
   pp: { loaded: false, principles: '', avoid: [], builtin: '', msg: '' },
+  co: { draft: null, asks: null, msg: '', busy: false, dirty: false },
 };
 const ADM_SECS = ['hvac', 'air', 'wh', 'water', 'ins', 'load', 'elec'];
 const ADM_ROLES = [
@@ -160,6 +161,7 @@ function renderAdmin() {
     admLoad();
   }
   const tabs = [
+    ['company', 'Company details'],
     ['checks', 'Home Health checks'],
     ['values', 'Values and phrases'],
     ['questions', 'Question library'],
@@ -193,6 +195,7 @@ function renderAdmin() {
     }`;
 }
 function admBodyHTML() {
+  if (ADM.tab === 'company' && ADM.scope === 'company') return admCompanyHTML();
   if (ADM.tab === 'values') return admValuesHTML();
   if (ADM.tab === 'questions') return `<div class="ins">${typeof qlibHTML === 'function' ? qlibHTML() : ''}</div>`;
   if (ADM.tab === 'pricing') return `<div class="ins">${window.HH ? HH.adminHTML() : ''}</div>`;
@@ -520,8 +523,133 @@ async function admSavePP() {
   renderAdmin();
 }
 
+/* ---------- company details for templates (Expert in the Room, PR 2) ---------- */
+function admCoCanEdit() {
+  return !signedIn() || ['manager', 'admin'].includes((Backend.me() || {}).role);
+}
+function admCoDraft() {
+  if (!ADM.co.draft) ADM.co.draft = CompanyProfile.clean(CompanyProfile.get());
+  if (ADM.co.asks === null) {
+    ADM.co.asks = {};
+    CompanyProfile.asks().then(a => {
+      ADM.co.asks = a || {};
+      if (typeof V !== 'undefined' && V.view === 'admin' && ADM.tab === 'company') renderAdmin();
+    });
+  }
+  return ADM.co.draft;
+}
+function admCompanyHTML() {
+  const d = admCoDraft(),
+    can = admCoCanEdit(),
+    c = CompanyProfile.count(d),
+    asks = ADM.co.asks || {};
+  const dis = can ? '' : 'disabled';
+  const tag = f =>
+    `${CompanyProfile.isFilled(f.key, d) ? '' : '<span class="pill warn">Fill this in</span>'}${asks[f.key] ? `<span class="pill info">Asked for by your team${asks[f.key] > 1 ? ' · ' + asks[f.key] : ''}</span>` : ''}`;
+  const used = f => (f.used ? `<span class="co-used">Used in ${esc(f.used.replace(/^Step/, 'step'))}</span>` : '');
+  const fieldHTML = f => {
+    const empty = !CompanyProfile.isFilled(f.key, d) ? ' empty' : '';
+    const head = `<span class="co-l">${esc(f.label)} ${tag(f)}</span>${f.help ? `<span class="co-help">${esc(f.help)}</span>` : ''}`;
+    if (f.kind === 'long')
+      return `<label class="co-f wide">${head}<textarea class="input${empty}" rows="3" maxlength="${f.max}" data-co="${f.key}" placeholder="${esc(f.placeholder || '')}" ${dis}>${esc(d[f.key] || '')}</textarea>${used(f)}</label>`;
+    if (f.kind === 'list' || f.kind === 'sources') {
+      const items = d[f.key] || [];
+      return `<div class="co-f wide">${head}<div class="co-chips">${items
+        .map(
+          (x, i) =>
+            `<span class="co-chip">${esc(f.kind === 'sources' ? x.name : x)}${f.kind === 'sources' ? `<button type="button" class="co-partner${x.partner ? ' on' : ''}" data-act="copartner" data-k="${f.key}" data-i="${i}" aria-pressed="${!!x.partner}" ${dis}>Partner</button>` : ''}${can ? `<button type="button" class="co-x" data-act="codel" data-k="${f.key}" data-i="${i}" aria-label="Remove ${esc(f.kind === 'sources' ? x.name : x)}">✕</button>` : ''}</span>`
+        )
+        .join('')}</div>${
+        can && items.length < 12
+          ? `<div class="co-add"><input class="input" id="coadd-${f.key}" maxlength="${f.max}" placeholder="Add ${esc(f.label.toLowerCase().replace(/s$/, ''))}" aria-label="Add to ${esc(f.label)}"><button type="button" class="btn" data-act="coadd" data-k="${f.key}">Add</button></div>`
+          : ''
+      }${used(f)}</div>`;
+    }
+    const wide = f.key === 'office_call_label' ? ' wide' : '';
+    const preview =
+      f.key === 'office_call_label'
+        ? `<span class="co-used">Shows as “Mind if I ${esc(d.office_call_label || 'call the office')} to see what else we might be able to do?”</span>`
+        : used(f);
+    return `<label class="co-f${wide}">${head}<input class="input${empty}" maxlength="${f.max}" data-co="${f.key}" value="${esc(d[f.key] || '')}" placeholder="${esc(f.placeholder || (f.kind === 'price' ? '$' : ''))}" ${dis}>${preview}</label>`;
+  };
+  const groups = CompanyProfile.GROUPS.map(
+    ([g, title]) =>
+      `<div class="card co-card"><h3>${esc(title)}</h3><div class="co-grid${g === 'price' ? ' three' : ''}">${CompanyProfile.FIELDS.filter(
+        f => f.group === g
+      )
+        .map(fieldHTML)
+        .join('')}</div></div>`
+  ).join('');
+  return `<div class="co-wrap">
+    <div class="card co-sum"><div style="flex:1"><h3>Company details for templates</h3><div class="tip">Fill these in once. Templates like The Expert in the Room use them in what reps say. Anything left empty shows on the iPad as “Fill this in”.</div></div>
+      <div class="co-count"><b class="num">${c.filled} of ${c.total}</b>${c.missing ? `<span class="pill warn">${c.missing} to fill in</span>` : '<span class="pill pass">All filled in</span>'}</div></div>
+    ${groups}
+    <div class="co-foot"><span class="tip">${signedIn() ? 'Managers and admins can edit. Everyone in the company can read.' : 'Demo: saved on this computer only.'}</span>${ADM.co.msg ? `<span class="tip" id="coMsg">${esc(ADM.co.msg)}</span>` : ''}${can ? `<button class="btn primary" data-act="cosave" ${ADM.co.busy || !ADM.co.dirty ? 'disabled' : ''}>Save</button>` : ''}</div></div>`;
+}
+async function admCoSave() {
+  ADM.co.busy = true;
+  renderAdmin();
+  const { data, error } = await CompanyProfile.save(ADM.co.draft);
+  ADM.co.busy = false;
+  if (error) ADM.co.msg = 'Not saved: ' + (error.message || error);
+  else {
+    ADM.co.draft = CompanyProfile.clean(data);
+    ADM.co.dirty = false;
+    ADM.co.asks = signedIn() ? null : ADM.co.asks;
+    ADM.co.msg = signedIn() ? 'Saved. Phones use it from their next visit.' : 'Saved on this computer.';
+  }
+  renderAdmin();
+}
+function admCoTouch() {
+  ADM.co.dirty = true;
+  ADM.co.msg = '';
+}
+// typing in a company detail: change the draft without redrawing (keeps the cursor where it is)
+document.addEventListener('input', e => {
+  const el = e.target.closest && e.target.closest('[data-co]');
+  if (!el || !ADM.co.draft) return;
+  ADM.co.draft[el.dataset.co] = el.value;
+  admCoTouch();
+  el.classList.toggle('empty', !el.value.trim());
+  const b = document.querySelector('[data-act=cosave]');
+  if (b) b.disabled = false;
+});
+document.addEventListener('keydown', e => {
+  const el = e.target;
+  if (e.key === 'Enter' && el && el.id && el.id.startsWith('coadd-')) {
+    e.preventDefault();
+    ACT.coadd({ dataset: { k: el.id.slice(6) } });
+  }
+});
+
 /* ---------- events ---------- */
 Object.assign(ACT, {
+  coadd: b => {
+    const k = b.dataset.k,
+      f = CompanyProfile.field(k),
+      el = document.getElementById('coadd-' + k);
+    const v = el ? el.value.trim().slice(0, f.max) : '';
+    if (!v) return;
+    const list = (ADM.co.draft[k] = ADM.co.draft[k] || []);
+    if (list.length >= 12) return;
+    list.push(f.kind === 'sources' ? { name: v, partner: false } : v);
+    admCoTouch();
+    renderAdmin();
+    const again = document.getElementById('coadd-' + k);
+    if (again) again.focus();
+  },
+  codel: b => {
+    ADM.co.draft[b.dataset.k].splice(+b.dataset.i, 1);
+    admCoTouch();
+    renderAdmin();
+  },
+  copartner: b => {
+    const x = ADM.co.draft[b.dataset.k][+b.dataset.i];
+    x.partner = !x.partner;
+    admCoTouch();
+    renderAdmin();
+  },
+  cosave: () => admCoSave(),
   admtab: b => {
     ADM.tab = b.dataset.v;
     renderAdmin();
@@ -529,7 +657,7 @@ Object.assign(ACT, {
   admscope: b => {
     if (ADM.dirty && !confirmDiscard()) return;
     ADM.scope = b.dataset.v;
-    if (!['checks', 'values'].includes(ADM.tab)) ADM.tab = 'checks';
+    if (ADM.scope === 'platform' && !['checks', 'values'].includes(ADM.tab)) ADM.tab = 'checks';
     admStartDraft();
     ADM.msg = '';
     renderAdmin();

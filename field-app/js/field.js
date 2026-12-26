@@ -72,8 +72,8 @@ function stepHTML() {
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${esc(s.goal)}</div>${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
-    ${s.coach ? `<div class="coachtip"><b>Tip</b>${esc(s.coach)}</div>` : ''}
+    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}</div>${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields).map(fieldHTML).join('')}
@@ -83,6 +83,15 @@ function stepHTML() {
     <button class="coachbtn" data-act="coach" aria-label="Live coach${F.unread ? `, ${F.unread} new` : ''}">Coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button>
     <button class="btn primary" data-act="next">${F.idx === vs.length - 1 ? 'Finish visit' : 'Next'}${stt.missing ? ` <span style="opacity:.8;font-weight:500">(${stt.missing} required left)</span>` : ''}</button>
   </div>`;
+}
+// Step text may use company details like {{company_name}}: the value, or an amber "Fill this in" marker if empty.
+const CT = t => (window.CompanyProfile ? CompanyProfile.html(t) : esc(t));
+function fillinHTML() {
+  const f = F.fillin && window.CompanyProfile ? CompanyProfile.field(F.fillin) : null;
+  if (!f) return '';
+  return `<div class="fillcard" role="status"><b>Your company hasn’t filled this in yet</b>
+    <span>“${esc(f.marker.charAt(0).toUpperCase() + f.marker.slice(1))}” comes from Admin › Company details in the console. Ask your manager to add it. For now, say it in your own words.</span>
+    <div class="fillcard-acts"><button class="btn primary" data-act="fillinok">Got it</button><button class="btn" data-act="fillinremind" data-k="${esc(f.key)}">Remind my manager</button></div></div>`;
 }
 function photosHTML(f, v) {
   const arr = Array.isArray(v) ? v : [];
@@ -99,7 +108,7 @@ function firstOpenCheck() {
 function fieldHTML(f) {
   const v = F.data[f.id];
   const star = f.required ? '<span class="star" title="Required">*</span>' : '';
-  const help = f.help ? `<div class="q-help">${esc(f.help)}</div>` : '';
+  const help = f.help ? `<div class="q-help">${CT(f.help)}</div>` : '';
   if (f.type === 'check') {
     const d = v || {};
     const oor = f.unit && outOfRange(f, d.v);
@@ -149,7 +158,7 @@ function fieldHTML(f) {
   if (f.type === 'multi')
     ctl = `<div class="chips">${(f.options || []).map(o => `<button data-act="multi" data-fid="${f.id}" data-o="${esc(o)}" class="${Array.isArray(v) && v.includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`;
   if (f.type === 'photo') ctl = photosHTML(f, v);
-  return `<div class="q"><div class="q-label"><span>${esc(f.label)} ${star}</span>${AF('badge', f.id)}</div>${AF('sugg', f.id)}${help}${ctl}</div>`;
+  return `<div class="q"><div class="q-label"><span>${CT(f.label)} ${star}</span>${AF('badge', f.id)}</div>${AF('sugg', f.id)}${help}${ctl}</div>`;
 }
 function findingsHTML() {
   const ch = allChecks();

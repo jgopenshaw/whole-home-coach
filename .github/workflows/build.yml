@@ -92,6 +92,8 @@ jobs:
           grep -q "ALL QUESTION LEARNING TESTS PASSED" qlearn.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/admin_console_test.sql | tee admin.out
           grep -q "ALL ADMIN CONSOLE TESTS PASSED" admin.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/company_profile_test.sql | tee company.out
+          grep -q "ALL COMPANY PROFILE TESTS PASSED" company.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check

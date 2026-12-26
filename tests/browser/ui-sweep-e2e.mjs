@@ -84,7 +84,7 @@ async function consoleScreens(page, tag, small) {
   // admin sub-tabs and sections
   await page.click('#tab-admin');
   await page.waitForTimeout(300);
-  for (const t of ['checks', 'values', 'questions', 'pricing']) {
+  for (const t of ['company', 'checks', 'values', 'questions', 'pricing']) {
     await page.click(`[data-act=admtab][data-v=${t}]`).catch(() => {});
     await page.waitForTimeout(300);
     await audit(page, `console ${tag} admin/${t}`, small);
