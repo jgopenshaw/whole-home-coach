@@ -537,9 +537,30 @@ Object.assign(ACT, {
       stopListening();
     }
     F.coachOpen = false;
+    F.fillin = null;
     renderField();
     const b = $('.ph-body');
     if (b) b.scrollTop = 0;
+  },
+  fillin: a => {
+    F.fillin = a.dataset.k; // explain where this company detail comes from
+    renderField._keep = true;
+    renderField();
+  },
+  fillinok: () => {
+    F.fillin = null;
+    renderField._keep = true;
+    renderField();
+  },
+  fillinremind: async a => {
+    const k = a.dataset.k;
+    F.fillin = null;
+    renderField._keep = true;
+    renderField();
+    const r = window.CompanyProfile ? await CompanyProfile.remind(k) : { error: 'off' };
+    toast(
+      r.error ? 'Could not send the reminder. Try again later.' : 'Your manager will see it in Admin › Company details.'
+    );
   },
   demofill: () => {
     demoFill(curStep());

@@ -4,12 +4,27 @@ The **Admin** tab in the leader console holds everything a company sets up once 
 
 | Tab | What it changes | Who |
 |---|---|---|
+| Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, and what reps call the office call | Company managers and admins edit; everyone in the company reads |
 | Home Health checks | The checks on each whole-home screen (Cooling & heating, Air quality, Water heater, Water, Insulation, Electrical load, Electrical panel) | Company managers and admins; platform admins for every company's defaults |
 | Values and phrases | Company values (guiding principles), approved facts, the don't-say list | Company managers and admins; platform admins for the defaults |
 | Question library | The questions the Question Engine can ask | Company managers and admins |
 | Home Health pricing | Bundle prices | Company managers and admins |
 
 Settings keeps people, devices and connections. It points to Admin for the items above.
+
+## Company details
+
+Template text can use a company detail as a placeholder, written with double braces, like `{{company_name}}` or
+`{{price_range_typical}}`. On the phone a filled-in detail shows its value. One that is empty shows as an amber
+**Fill this in** marker, never as the raw placeholder; tapping it tells the rep where the detail comes from, and
+**Remind my manager** adds an "Asked for by your team" tag next to that detail here (once a day per person, cleared
+when the details are saved). A signed-in company starts with every detail empty; demo mode shows the sample
+company's details, with three left empty so the markers can be seen.
+
+The placeholders: `company_name`, `company_story_facts`, `company_story_effect`, `company_promise`, `proof_points`,
+`lead_sources`, `typical_appointment_length`, `price_range_low`, `price_range_typical`, `price_range_high`,
+`office_call_label`. Saved with `set_company_profile` (managers and admins, checked and logged); a direct edit of the
+`tenants` row is refused.
 
 ## Two levels
 

@@ -214,6 +214,8 @@ if (await con.locator('[data-act=teamadd],[data-act=addperson],[data-act=memadd]
 // Admin: saving checks goes to set_hh_catalog (company), values to the company principles functions
 await con.click('#tab-admin');
 await con.waitForTimeout(600);
+await con.click('[data-act=admtab][data-v=checks]');
+await con.waitForTimeout(200);
 await con.click('[data-act=admsel][data-k=age]');
 await con.fill('[data-adm="f.l"][data-k=age]', 'Outdoor unit age');
 await con.dispatchEvent('[data-adm="f.l"][data-k=age]', 'change');
@@ -240,9 +242,14 @@ await con.context().close();
 const lead = await open(CON, fakeCon, { width: 1366, height: 900 }, () => localStorage.setItem('fake_role', 'lead'));
 await lead.click('#tab-admin');
 await lead.waitForTimeout(700);
+const leadCompanySave = await lead.locator('[data-act=cosave]').count();
+await lead.click('[data-act=admtab][data-v=checks]');
+await lead.waitForTimeout(200);
 check(
   'Admin as pod leader: view only (no Save, Hide or Add)',
-  (await lead.locator('[data-act=admsave],[data-act=admhide],[data-act=admaddopen]').count()) === 0,
+  leadCompanySave === 0 &&
+    (await lead.locator('[data-act=admsel]').count()) > 0 &&
+    (await lead.locator('[data-act=admsave],[data-act=admhide],[data-act=admaddopen]').count()) === 0,
   await lead.textContent('#app').then(t => t.slice(0, 200))
 );
 await lead.context().close();

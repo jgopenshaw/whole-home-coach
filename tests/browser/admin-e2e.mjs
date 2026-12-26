@@ -30,10 +30,10 @@ async function open(url, size) {
 const c = await open('http://localhost:8766/', { width: 1360, height: 900 });
 await c.click('#tab-admin');
 await c.waitForTimeout(600);
-check(
-  'admin tab opens on the Home Health checks',
-  (await c.textContent('#app')).includes('Checks, in the order the iPad shows them')
-);
+check('admin opens on Company details', (await c.textContent('#app')).includes('Company details for templates'));
+await c.click('[data-act=admtab][data-v=checks]');
+await c.waitForTimeout(300);
+check('the Home Health checks tab', (await c.textContent('#app')).includes('Checks, in the order the iPad shows them'));
 check('all seven sections listed', (await c.locator('[data-act=admsec]').count()) === 7);
 check('demo: platform scope switch shown', (await c.locator('[data-act=admscope]').count()) === 2);
 // hide the compressor RLA (a calculation uses it: the warning shows)
