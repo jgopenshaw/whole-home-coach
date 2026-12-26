@@ -38,10 +38,17 @@ function libInit() {
     const pub = Services.process.currentPublished('tech');
     if (pub && pub.publishedAt && d) tune.publishedAt = pub.publishedAt;
     lib = {
-      list: [tune, salesSeed(), csrSeed(), outboundSeed()],
+      list: [tune, salesSeed(), expertSeed(), csrSeed(), outboundSeed()],
+      seen: [EXPERT_ID],
       active: { tech: 'tpl_tune', sales: 'tpl_sales', csr: 'tpl_csr', outbound: 'tpl_outbound' },
       editing: 'tpl_tune',
     };
+  }
+  // a built-in template added after this library was made shows up once; deleting it keeps it gone
+  lib.seen = Array.isArray(lib.seen) ? lib.seen : [];
+  if (!lib.seen.includes(EXPERT_ID)) {
+    if (!lib.list.some(t => t.id === EXPERT_ID)) lib.list.push(expertSeed());
+    lib.seen.push(EXPERT_ID);
   }
   lib.list.forEach(t => {
     t.id = t.id || nid('tpl');
@@ -61,6 +68,10 @@ function libInit() {
   B = tplById(lib.editing) || lib.list[0];
   LIB.editing = B.id;
   libSave();
+}
+/** The built-in a template came from: the Expert in the Room by its id, else its track's built-in. */
+function builtinSeed(t) {
+  return t && t.id === EXPERT_ID ? expertSeed() : seedFor(trackOf(t));
 }
 function tplState(t) {
   const live = LIB.active[t.track] === t.id;
@@ -94,7 +105,7 @@ function templatesHTML() {
       <button class="btn small" data-act="tdup">Save a copy as a new template</button>
       ${B.builtin ? `<button class="btn small ghost" data-act="reset">Restore built-in version</button>` : ''}
       <button class="btn small ghost danger" data-act="tdel" ${LIB.active[B.track] === B.id ? 'disabled title="Switch the phones to another template first"' : ''}>Delete template</button></div>
-    ${B.builtin && (B.rev || 1) < (seedFor(B.track).rev || 1) ? `<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>` : ''}
+    ${B.builtin && (B.rev || 1) < (builtinSeed(B).rev || 1) ? `<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>` : ''}
   </div>`;
 }
 /* Question coach on this step (upgrade 28): on or off, and which kind of questions it picks. Saved on the step as qe {on, stage}
@@ -570,7 +581,7 @@ Object.assign(ACT, {
   },
   reset: () => {
     if (!B.builtin) return;
-    const fresh = seedFor(B.track);
+    const fresh = builtinSeed(B);
     const keep = { id: B.id, publishedAt: B.publishedAt, version: Math.max(B.version, fresh.version) };
     Object.keys(B).forEach(k => delete B[k]);
     Object.assign(B, fresh, keep);
