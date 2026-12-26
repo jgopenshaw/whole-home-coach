@@ -613,6 +613,7 @@ setInterval(() => {
     try {
       await Backend.init();
       if (signedIn()) consoleMember();
+      if (window.DRAFTS) DRAFTS.pull(true); // the company's template drafts (leaders, managers, admins)
     } catch (e) {
       console.warn('backend', e);
     }
