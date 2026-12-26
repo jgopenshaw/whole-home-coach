@@ -341,7 +341,21 @@ renderCoaching = function () {
   withVisit(_renderCoaching);
   srcBar();
 };
+/* Step guidance (PR 4): remember where the caret is in a key line, so "Insert" puts the placeholder there. */
+['focusin', 'keyup', 'click'].forEach(ev =>
+  document.addEventListener(ev, e => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.gkl != null && V.sel)
+      V.gkl = { sid: V.sel, i: +t.dataset.gkl, pos: t.selectionStart };
+  })
+);
 document.addEventListener('change', e => {
+  if (e.target && e.target.dataset && e.target.dataset.gins) {
+    const k = e.target.value;
+    e.target.value = '';
+    gInsert(k);
+    return;
+  }
   if (e.target.id === 'srcSel') {
     V.src = e.target.value;
     render();
@@ -500,6 +514,19 @@ document.addEventListener('input', e => {
       const el = document.getElementById('lt-' + s.id);
       if (el) el.textContent = t.value;
     }
+    return;
+  }
+  if (t.dataset.g || t.dataset.gkl != null || t.dataset.gci || t.dataset.gl) {
+    const s = bStep(V.sel); // step guidance (PR 4)
+    if (!s) return;
+    if (t.dataset.g) s[t.dataset.g] = t.value;
+    else if (t.dataset.gkl != null) {
+      if (!Array.isArray(s.keyLines)) s.keyLines = [];
+      s.keyLines[+t.dataset.gkl] = t.value;
+      V.gkl = { sid: s.id, i: +t.dataset.gkl, pos: t.selectionStart };
+    } else if (t.dataset.gci) s.checkIn = Object.assign({}, s.checkIn, { [t.dataset.gci]: t.value });
+    else s[t.dataset.gl] = GUIDE.fromText(t.value);
+    bsave();
     return;
   }
   if (t.id === 'tplName') {

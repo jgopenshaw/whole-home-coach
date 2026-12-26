@@ -278,7 +278,9 @@ async function consolePage(role, own) {
   // Part 22: approved facts and the don't-say list
   check(
     'console: empty facts say the AI makes no company claims; examples are placeholders only',
-    /If this is empty, the AI makes no claims about your company/.test(await p.textContent('#prinCard')) &&
+    /If this and Company details are empty, the AI makes no claims about your company/.test(
+      await p.textContent('#prinCard')
+    ) &&
       (await p.inputValue('#factsText')) === '' &&
       /\[year\]/.test(await p.getAttribute('#factsText', 'placeholder'))
   );

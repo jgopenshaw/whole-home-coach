@@ -148,7 +148,7 @@ export async function writeSummary(iid: string): Promise<{ ok: boolean; status: 
   const [ten, mem, cust, chk, opts, pri, tx, prev] = await Promise.all([
     admin
       .from('tenants')
-      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases')
+      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases, company_profile')
       .eq('id', i.tenant_id)
       .maybeSingle(),
     admin.from('members').select('full_name').eq('id', i.member_id).maybeSingle(),
@@ -331,7 +331,7 @@ export async function writeReview(iid: string): Promise<{ ok: boolean; status: s
   const [ten, mem, cust, chk, opts, pri, tx, pv] = await Promise.all([
     admin
       .from('tenants')
-      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases')
+      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases, company_profile')
       .eq('id', i.tenant_id)
       .maybeSingle(),
     admin.from('members').select('full_name').eq('id', i.member_id).maybeSingle(),
@@ -525,7 +525,7 @@ export async function writeEmail(iid: string): Promise<{ ok: boolean; status: st
   const [ten, mem, cust, chk, opts, pri, tx, ins] = await Promise.all([
     admin
       .from('tenants')
-      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases')
+      .select('name, outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases, company_profile')
       .eq('id', i.tenant_id)
       .maybeSingle(),
     admin.from('members').select('full_name').eq('id', i.member_id).maybeSingle(),

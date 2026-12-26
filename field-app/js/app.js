@@ -547,6 +547,11 @@ Object.assign(ACT, {
     renderField._keep = true;
     renderField();
   },
+  whytoggle: () => {
+    F.whyOpen = !F.whyOpen; // "Why this step works": stays open or closed for the rest of the visit
+    renderField._keep = true;
+    renderField();
+  },
   fillinok: () => {
     F.fillin = null;
     renderField._keep = true;

@@ -3,7 +3,7 @@ const assertEquals = (a: unknown, b: unknown, m = '') => {
   if (JSON.stringify(a) !== JSON.stringify(b))
     throw new Error(m + ' ' + JSON.stringify(a) + ' != ' + JSON.stringify(b));
 };
-import { clearPlatformCache, mergeAI, platformAI } from '../_shared/platform.ts';
+import { clearPlatformCache, companyFacts, mergeAI, platformAI } from '../_shared/platform.ts';
 
 Deno.test('company principles win; without them the platform default; without that null (built-in)', () => {
   const plat = { principles: 'Platform way.', avoid: [] };
@@ -47,4 +47,32 @@ Deno.test('platformAI reads the defaults table, ignores bad rows, and survives a
   };
   assertEquals(await platformAI(broken), { principles: null, avoid: [] });
   clearPlatformCache();
+});
+
+Deno.test('Company details that state facts join the approved facts; prices and the rest never do', () => {
+  const ten = {
+    ai_company_facts: 'Licensed and insured.',
+    company_profile: {
+      company_name: 'Demo Home Services',
+      company_story_facts: 'Family owned since 1998',
+      company_story_effect: '',
+      company_promise: 'We do it right the first time',
+      proof_points: ['Techs are our own employees', ' ', 'A+ rating'],
+      price_range_low: '$7,000',
+      price_range_typical: '$11,000',
+      office_call_label: 'the office',
+      lead_sources: [{ name: 'Neighbor referral', partner: false }],
+      typical_appointment_length: '90 minutes',
+    },
+  };
+  const f = mergeAI(ten, { principles: null, avoid: [] }).facts as string;
+  assertEquals(
+    f,
+    'Company name: Demo Home Services\nOur story: Family owned since 1998\nOur promise: We do it right the first time\n' +
+      'Proof points:\n- Techs are our own employees\n- A+ rating\nLicensed and insured.'
+  );
+  for (const no of ['$7,000', '$11,000', 'the office', 'Neighbor referral', '90 minutes'])
+    if (f.includes(no)) throw new Error('should not reach the AI: ' + no);
+  assertEquals(mergeAI({ company_profile: { company_name: '  ' } }, { principles: null, avoid: [] }).facts, null);
+  assertEquals(companyFacts({ company_profile: { company_name: 'Pilot Co' } }), 'Company name: Pilot Co');
 });

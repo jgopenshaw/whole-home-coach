@@ -72,11 +72,12 @@ function stepHTML() {
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}</div>${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
     ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields).map(fieldHTML).join('')}
+    ${whyHTML(s)}
   </div>
   <div class="ph-foot">
     <button class="btn backbtn" data-act="back">${F.idx === 0 ? 'Brief' : 'Back'}</button>
@@ -85,7 +86,41 @@ function stepHTML() {
   </div>`;
 }
 // Step text may use company details like {{company_name}}: the value, or an amber "Fill this in" marker if empty.
-const CT = t => (window.CompanyProfile ? CompanyProfile.html(t) : esc(t));
+// Live placeholders like {{reason_1}} show the homeowner's words once captured (step guidance, PR 4).
+const CT = t => (window.CompanyProfile ? CompanyProfile.html(t, liveNow()) : esc(t));
+const liveNow = () => (window.GUIDE ? GUIDE.live(P.steps, F.data) : {});
+/* Step guidance (PR 4): which of the three questions the step builds, its key lines, and "Why this step works". */
+function earnsHTML(s) {
+  const earns = window.GUIDE && Array.isArray(s.earns) ? s.earns : [];
+  if (!earns.length) return '';
+  const qs = GUIDE.questions(P);
+  return `<div class="earns"><span>Builds</span>${qs.map(q => `<span class="earn ${earns.includes(q.id) ? 'on' : ''}">${esc(q.short || q.text)}</span>`).join('')}</div>`;
+}
+function keyLinesHTML(s) {
+  if (!window.GUIDE) return '';
+  const live = liveNow(),
+    r = GUIDE.lines(s, live);
+  if (!r.show.length && !r.held.length) return '';
+  const line = l =>
+    `<li>${l.when ? `<span class="kl-when">If they say “${esc(l.when)}”</span>` : ''}${CompanyProfile.html(l.text, live)}</li>`;
+  return `<section class="keylines" aria-label="Key lines"><div class="kl-head"><h3>Key lines</h3><span>In your own words</span></div>
+    ${r.show.length ? `<ol>${r.show.map(line).join('')}</ol>` : ''}
+    ${r.held.length ? `<div class="kl-held">${esc(GUIDE.heldNote(r.held))}</div>` : ''}</section>`;
+}
+function whyHTML(s) {
+  if (!window.GUIDE || !GUIDE.hasWhy(s)) return '';
+  const open = !!F.whyOpen,
+    c = s.checkIn || {},
+    qs = GUIDE.questions(P).filter(q => String(c[q.id] || '').trim()),
+    watch = GUIDE.list(s.watchOuts);
+  const part = (h, body) => `<div class="why-part"><b>${h}</b>${body}</div>`;
+  return `<section class="why"><button class="why-toggle" data-act="whytoggle" aria-expanded="${open}"><span>Why this step works</span><span class="why-act">${open ? 'Hide' : 'Show'}</span></button>
+    ${
+      open
+        ? `${String(s.purpose || '').trim() ? part('Purpose', `<p>${CT(s.purpose)}</p>`) : ''}${String(s.psychology || '').trim() ? part('Why it works', `<p>${CT(s.psychology)}</p>`) : ''}${watch.length ? part('Watch out for', `<ul>${watch.map(w => `<li>${CT(w)}</li>`).join('')}</ul>`) : ''}${qs.length ? part('Check-in: what a yes looks like here', `<dl>${qs.map(q => `<dt>${esc(q.short || q.text)}</dt><dd>${CT(c[q.id])}</dd>`).join('')}</dl>`) : ''}`
+        : ''
+    }</section>`;
+}
 function fillinHTML() {
   const f = F.fillin && window.CompanyProfile ? CompanyProfile.field(F.fillin) : null;
   if (!f) return '';

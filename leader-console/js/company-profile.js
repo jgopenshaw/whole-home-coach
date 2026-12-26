@@ -222,12 +222,18 @@ const CompanyProfile = (() => {
   function plain(text, live, p) {
     return String(text == null ? '' : text).replace(PH, (m, k) => {
       if (live && live[k] != null && String(live[k]).trim()) return String(live[k]);
+      if (isLiveKey(k)) return `[${liveLabel(k)}]`;
       const v = valueText(k, p);
       return v || `[fill in: ${markerLabel(k)}]`;
     });
   }
+  /* A live placeholder (the homeowner's words) not captured yet: named, never invented. */
+  const liveLabel = k => (isLiveKey(k) ? GUIDE_LIVE[k] : prettify(k));
+  const isLiveKey = k =>
+    !field(k) && typeof GUIDE_LIVE !== 'undefined' && Object.prototype.hasOwnProperty.call(GUIDE_LIVE, k);
   /** Safe HTML for the phone: the text escaped, the customer's words (live) in blue, company details in place,
-      and an amber "Fill this in" marker for anything not filled in. Never the raw {{...}}. */
+      and an amber "Fill this in" marker for a company detail not filled in; a live placeholder not captured yet shows
+      its name in grey ("their top pain"). Never the raw {{...}}. */
   function html(text, live, p) {
     const s = String(text == null ? '' : text);
     let out = '',
@@ -239,6 +245,7 @@ const CompanyProfile = (() => {
       const k = m[1];
       if (live && live[k] != null && String(live[k]).trim()) out += `<b class="theirwords">${escH(live[k])}</b>`;
       else if (isFilled(k, p)) out += escH(valueText(k, p));
+      else if (isLiveKey(k)) out += `<span class="ph-wait">${escH(liveLabel(k))}</span>`;
       else
         out += `<button type="button" class="fillin" data-act="fillin" data-k="${escH(k)}">Fill this in: ${escH(markerLabel(k))}</button>`;
       last = m.index + m[0].length;
