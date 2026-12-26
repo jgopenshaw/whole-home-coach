@@ -65,7 +65,7 @@ function evalTriggers(proc, v) {
     if (si < 0) continue;
     for (const t of s.triggers || []) {
       if (t.on === false) continue;
-      if (t.style && String(data.f_bstyle || '').toLowerCase() !== t.style) continue; // a buyer-type trigger fires only for that buyer type
+      if (t.style && qeBuyerKey(data.f_bstyle) !== t.style) continue; // a buyer-type trigger fires only for that buyer type
       if ((t.unlessDone || []).length && t.unlessDone.every(id => isDoneVal(data[id]))) continue;
       if (t.kind === 'leave') {
         if (curI > si) push({ key: t.id, t, s, at: null });
@@ -998,7 +998,7 @@ const QE_BUYERS = {
   },
   driver: {
     key: 'driver',
-    name: 'Driver',
+    name: 'Get to the point',
     prefer: ['results', 'short'],
     maxWords: 12,
     permission: false,
@@ -1008,7 +1008,7 @@ const QE_BUYERS = {
   },
   socializer: {
     key: 'socializer',
-    name: 'Socializer',
+    name: 'Paint the picture',
     prefer: ['people', 'story'],
     maxWords: 20,
     permission: false,
@@ -1018,7 +1018,7 @@ const QE_BUYERS = {
   },
   relater: {
     key: 'relater',
-    name: 'Relater',
+    name: 'Step by step',
     prefer: ['people', 'gentle'],
     maxWords: 20,
     permission: true,
@@ -1028,7 +1028,7 @@ const QE_BUYERS = {
   },
   analytical: {
     key: 'analytical',
-    name: 'Analytical',
+    name: 'Show the work',
     prefer: ['numbers', 'facts'],
     maxWords: 20,
     permission: false,
@@ -1057,14 +1057,23 @@ const QE_BUYERS = {
     how: 'Low pressure: permission first, light curious questions, no future-cost push unless they open it.',
   },
 };
-/** Buyer key from a label or the visit data ("Driver", "Ready buyer", {f_bstyle:'Relater'}), or 'neutral'. */
+/** Buyer key from a label or the visit data ("Get to the point", "Ready buyer", {f_bstyle:'Step by step'}), or 'neutral'.
+    Visits saved before the plain labels hold an older one-word name, which is the same word as the key. */
 function qeBuyerKey(v) {
   if (v && typeof v === 'object') v = v.f_bstyle || v.style || v.key || '';
-  const k = String(v || '')
+  const s = String(v || '')
     .trim()
-    .toLowerCase()
-    .split(/\s+/)[0];
+    .toLowerCase();
+  if (QE_BUYERS[s]) return s;
+  const named = Object.keys(QE_BUYERS).find(k => QE_BUYERS[k].name.toLowerCase() === s);
+  if (named) return named;
+  const k = s.split(/\s+/)[0];
   return QE_BUYERS[k] ? k : 'neutral';
+}
+/** The label people see for a recorded buyer type (maps an older saved name to today's label). */
+function qeBuyerLabel(v) {
+  const k = qeBuyerKey(v);
+  return k === 'neutral' ? String(v || '') : QE_BUYERS[k].name;
 }
 
 /* ---- the library ----
@@ -2411,7 +2420,7 @@ function qeNewState(opts) {
   qeSetBuyer(s, o.buyer);
   return s;
 }
-/** Set or change the buyer type mid-visit ("Driver", "Ready buyer", the visit data {f_bstyle}, or a key). */
+/** Set or change the buyer type mid-visit ("Get to the point", "Ready buyer", the visit data {f_bstyle}, or a key). */
 function qeSetBuyer(state, v) {
   state.buyer = qeBuyerKey(v);
   return state;

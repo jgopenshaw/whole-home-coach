@@ -230,8 +230,8 @@
   // know your buyer: what each sample visit recorded, and the AI's second opinion
   const BUY = {
     'v-1': {
-      name: 'Relater',
-      backup: 'Analytical',
+      name: 'Step by step',
+      backup: 'Show the work',
       pace: 'Measured',
       focus: 'People',
       order: 'How I got there first',
@@ -248,8 +248,8 @@
       note: 'Fits what was said. Starting from what each of them told him and going one step at a time worked; keep it.',
     },
     'v-2': {
-      name: 'Analytical',
-      backup: 'Driver',
+      name: 'Show the work',
+      backup: 'Get to the point',
       pace: 'Measured',
       focus: 'Results',
       order: 'How I got there first',
@@ -263,8 +263,8 @@
       note: 'Fits. The price was rounded ("about twelve") instead of itemized; show the numbers in writing on the follow-up.',
     },
     'v-4': {
-      name: 'Driver',
-      backup: 'Analytical',
+      name: 'Get to the point',
+      backup: 'Show the work',
       pace: 'Fast',
       focus: 'Results',
       order: 'Recommendation first',
@@ -278,8 +278,8 @@
       note: 'Fits. Recommendation, price and date up front, brisk: a clean close.',
     },
     'v-7': {
-      name: 'Socializer',
-      backup: 'Relater',
+      name: 'Paint the picture',
+      backup: 'Step by step',
       pace: 'Fast',
       focus: 'People',
       order: 'Recommendation first',
@@ -901,8 +901,8 @@
         discount: 0,
         proc: { track: 'sales' },
         data: {
-          f_bstyle: 'Analytical',
-          f_bbackup: 'Driver',
+          f_bstyle: 'Show the work',
+          f_bbackup: 'Get to the point',
           f_border: 'How I got there first',
           f_bdetail: 'All of it',
         },

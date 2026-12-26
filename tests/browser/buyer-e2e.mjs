@@ -1,9 +1,9 @@
 // Know your buyer: the buyer-type discovery step and the presentation that adapts to it.
-//  - field (demo, sales track): step 2 is "Know your buyer"; Coach reads the demo conversation as a Relater from what
+//  - field (demo, sales track): step 2 is "Know your buyer"; Coach reads the demo conversation as a step-by-step buyer from what
 //    was said, follows the check answers, ticks the questions it heard, suggests the next question; "Use Coach's read"
-//    fills the picks; the options step shows how to present to a Relater; the technician template is unchanged
-//  - engine: a fast, results-focused answer reads as a Driver; a buyer-type trigger fires only for its type;
-//    fast + mixed starts with Socializer; nothing is called before two signals on each read; urgency warns
+//    fills the picks; the options step shows how to present to a step-by-step buyer; the technician template is unchanged
+//  - engine: a fast, results-focused answer reads as a get-to-the-point buyer; a buyer-type trigger fires only for its type;
+//    fast + mixed starts with Paint the picture; nothing is called before two signals on each read; urgency warns
 //  - field (signed in): the read saved for learning holds labels, question ids and counts, never anyone's words
 //  - console: the type on the live monitor and in the coach draft request; the visit page card with the AI's second
 //    opinion; the builder can add the step to any template; the scoreboard shows what the company's visits teach
@@ -77,8 +77,8 @@ const signedIn = async (page, fake) => {
   await p.waitForTimeout(25000);
   const card = await p.textContent('.bcard');
   check(
-    'Coach reads the demo homeowner as a Relater (measured, people), from what she said',
-    /Coach suggests\s*Relater/.test(card) && /Measured/.test(card) && /People/.test(card),
+    'Coach reads the demo homeowner as a step-by-step buyer (measured, people), from what she said',
+    /Coach suggests\s*Step by step/.test(card) && /Measured/.test(card) && /People/.test(card),
     card.slice(0, 500)
   );
   check(
@@ -109,12 +109,71 @@ const signedIn = async (page, fake) => {
   }));
   check(
     '"Use Coach\'s read" fills the picks; the tech can still change them',
-    picks.s === 'Relater' &&
+    picks.s === 'Step by step' &&
       picks.o === 'How I got there first' &&
       picks.d === 'All of it' &&
       picks.p === 'Measured' &&
       picks.f === 'People',
     picks
+  );
+  // plain labels: two-line buttons for the four types, no outside names, and older saved steps show today's labels
+  const pickUi = await p.evaluate(() => {
+    const hp = document.querySelector('.hintpick');
+    const btns = hp
+      ? [...hp.querySelectorAll('button')].map(
+          b => b.querySelector('b').textContent + ' ' + b.querySelector('small').textContent
+        )
+      : [];
+    const on = hp && hp.querySelector('button.on');
+    return { btns, on: on ? on.textContent : '', body: document.body.innerText };
+  });
+  check(
+    'the four types are two-line buttons with how they decide underneath',
+    pickUi.btns.join('|') ===
+      'Get to the point Fast · results|Paint the picture Fast · people|Step by step Measured · people|Show the work Measured · results' &&
+      /Step by step/.test(pickUi.on) &&
+      /How they decide/.test(pickUi.body) &&
+      /Backup/.test(pickUi.body),
+    { btns: pickUi.btns, on: pickUi.on, title: /How they decide/.test(pickUi.body), backup: /Backup/.test(pickUi.body) }
+  );
+  check('no outside personality-system names on the step', !/Driver|Socializer|Relater|Analytical/.test(pickUi.body));
+  const older = await p.evaluate(() => {
+    const s = curStep();
+    const saved = s.fields.map(f => ({ ...f }));
+    const keep = { st: F.data.f_bstyle, bk: F.data.f_bbackup };
+    s.fields.forEach(f => {
+      if (f.id === 'f_bstyle')
+        Object.assign(f, {
+          label: 'Buyer type (lead style)',
+          options: ['Driver', 'Socializer', 'Relater', 'Analytical', 'Ready buyer', 'Disengaged buyer'],
+          hints: undefined,
+        });
+      if (f.id === 'f_bbackup')
+        Object.assign(f, { label: 'Backup style', options: ['Driver', 'Socializer', 'Relater', 'Analytical', 'None'] });
+    });
+    F.data.f_bstyle = 'Relater';
+    F.data.f_bbackup = 'Socializer';
+    renderField();
+    const hp = document.querySelector('.hintpick');
+    const out = {
+      text: document.body.innerText,
+      on: [...document.querySelectorAll('[data-fid=f_bstyle].on, [data-fid=f_bbackup].on')].map(b => b.dataset.o),
+      data: [F.data.f_bstyle, F.data.f_bbackup],
+      hints: hp ? hp.querySelectorAll('button').length : 0,
+    };
+    s.fields = saved;
+    F.data.f_bstyle = keep.st;
+    F.data.f_bbackup = keep.bk;
+    renderField();
+    return out;
+  });
+  check(
+    "a step and a visit saved before the plain labels show today's titles, types and picks",
+    !/Driver|Socializer|Relater|Analytical|lead style/.test(older.text) &&
+      older.hints === 4 &&
+      older.on.join() === 'Step by step,Paint the picture' &&
+      older.data.join() === 'Step by step,Paint the picture',
+    older
   );
   check(
     'the type is required before moving on',
@@ -140,8 +199,8 @@ const signedIn = async (page, fake) => {
   await p.waitForTimeout(500);
   const plan = await p.textContent('.bcard');
   check(
-    'options step: how to present to this Relater',
-    /Present for a Relater/.test(plan) &&
+    'options step: how to present to this Step by step',
+    /How to present: Step by step/.test(plan) &&
       /What each person told you/.test(plan) &&
       /One at a time, compared gently/.test(plan) &&
       /Pressure for a quick yes/.test(plan),
@@ -151,7 +210,7 @@ const signedIn = async (page, fake) => {
     'the recommendation, price and disclosures never change (said where they present)',
     /recommendation, price and disclosures stay the same/.test(plan)
   );
-  check('an opener for this home, in the Relater way', /Try:.*one step at a time/.test(plan));
+  check('an opener for this home, in the Step by step way', /Try:.*one step at a time/.test(plan));
   await p.screenshot({ path: '/tmp/shots/buyer-plan.png' });
   // the technician template is unchanged
   const tech = await p.evaluate(() => seed().steps.some(s => BUYER.isStep(s)));
@@ -194,15 +253,23 @@ const signedIn = async (page, fake) => {
       fmFocus: fastMixed.focus.pick,
       thin: thin.style,
       urgentWarn: urgent.warn.map(w => w.key),
-      anal: fires('Analytical'),
-      rel: fires('Relater'),
+      anal: fires('Show the work'),
+      rel: fires('Step by step'),
       none: fires(undefined),
     };
   });
-  check('a fast, results-focused homeowner reads as a Driver', eng.driver === 'Driver', eng);
-  check('fast and mixed focus starts with Socializer', eng.fastMixed === 'Socializer' && eng.fmFocus === 'mixed', eng);
+  check('a fast, results-focused homeowner reads as a get-to-the-point buyer', eng.driver === 'Get to the point', eng);
+  check(
+    'fast and mixed focus starts with Paint the picture',
+    eng.fastMixed === 'Paint the picture' && eng.fmFocus === 'mixed',
+    eng
+  );
   check('one short answer is not enough to call a type', eng.thin === null, eng);
-  check('short answers during a breakdown warn: stress, not a Driver', eng.urgentWarn.includes('urgency'), eng);
+  check(
+    'short answers during a breakdown warn: stress, not a get-to-the-point buyer',
+    eng.urgentWarn.includes('urgency'),
+    eng
+  );
   check(
     'a buyer-type trigger fires only for that type',
     eng.anal.includes('t_s_anal_round') && !eng.rel.includes('t_s_anal_round') && !eng.none.length,
@@ -331,8 +398,8 @@ const signedIn = async (page, fake) => {
     checklist: [
       { item_id: 'k_bq1', label: 'Ask Q1', value: 'done' },
       { item_id: 'k_bq3', label: 'Ask Q3', value: 'done' },
-      { item_id: 'f_bstyle', label: 'Buyer type', value: 'Relater' },
-      { item_id: 'f_bbackup', label: 'Backup', value: 'Analytical' },
+      { item_id: 'f_bstyle', label: 'Buyer type', value: 'Step by step' },
+      { item_id: 'f_bbackup', label: 'Backup', value: 'Show the work' },
       { item_id: 'f_border', label: 'They want', value: 'How I got there first' },
     ],
     insights: [
@@ -343,11 +410,11 @@ const signedIn = async (page, fake) => {
           ...v,
           pace: 'measured',
           focus: 'people',
-          style: 'Relater',
+          style: 'Step by step',
           readiness: 'none',
-          backup: 'Analytical',
+          backup: 'Show the work',
           evidence: [{ text: 'We need to talk first.', at: '4:10' }],
-          recorded: 'Relater',
+          recorded: 'Step by step',
           delivery_matched: false,
           note: 'Fits. Slow down on the options and check in with both of them.',
         },
@@ -432,12 +499,12 @@ const signedIn = async (page, fake) => {
   const c = await p.textContent('#buyerCard');
   check(
     'visit page: the type recorded, the backup and what they asked for',
-    /Relater · backup Analytical/.test(c) && /They asked for: How I got there first/.test(c),
+    /Step by step · backup Show the work/.test(c) && /They asked for: How I got there first/.test(c),
     c
   );
   check(
     "visit page: Coach's suggestion, kept; the questions in order and the one that settled the read",
-    /Coach suggested Relater \(88% sure\) · kept/.test(c) &&
+    /Coach suggested Step by step \(88% sure\) · kept/.test(c) &&
       /Q1 → Q3\s*settled the read/.test(c) &&
       /2 people in the room/.test(c),
     c
@@ -475,7 +542,7 @@ const signedIn = async (page, fake) => {
         coach: [{ from: 'me', text: 'Can I take 10% off?', t: Date.now() }],
         waiting: true,
         proc: { track: 'sales' },
-        data: { f_bstyle: 'Analytical', f_border: 'Recommendation first' },
+        data: { f_bstyle: 'Show the work', f_border: 'Recommendation first' },
       },
     };
     V.view = 'monitor';
@@ -487,7 +554,7 @@ const signedIn = async (page, fake) => {
   const over = await p.textContent('#app');
   check(
     'live monitor overview: the buyer type on the Needs you card',
-    /Buyer: Analytical · recommendation first/.test(over),
+    /Buyer: Show the work · recommendation first/.test(over),
     over.slice(0, 300)
   );
   await p.evaluate(() => {
@@ -498,7 +565,7 @@ const signedIn = async (page, fake) => {
   const mon = await p.textContent('#app');
   check(
     'live monitor: the buyer type on the visit',
-    /Buyer: Analytical · recommendation first/.test(mon),
+    /Buyer: Show the work · recommendation first/.test(mon),
     mon.slice(0, 300)
   );
   const call = await p.evaluate(() =>
@@ -511,7 +578,7 @@ const signedIn = async (page, fake) => {
     "coach draft request carries the tech's picks only",
     call &&
       call.buyer &&
-      call.buyer.f_bstyle === 'Analytical' &&
+      call.buyer.f_bstyle === 'Show the work' &&
       call.buyer.f_border === 'Recommendation first' &&
       Object.keys(call.buyer).length === 4,
     call && call.buyer
@@ -525,7 +592,7 @@ const signedIn = async (page, fake) => {
   const L = await p.textContent('#buyerLearn');
   check(
     'scoreboard: close rate and Coach kept, per buyer type',
-    /Relater\s*20\s*55%\s*85%/.test(L) && /Analytical\s*12\s*58%/.test(L),
+    /Step by step\s*20\s*55%\s*85%/.test(L) && /Show the work\s*12\s*58%/.test(L),
     L.slice(0, 500)
   );
   check(

@@ -61,13 +61,13 @@ export const SCHEMA = {
 const BUYER_PLAY: Record<string, string> = {
   neutral: 'An ordinary homeowner: friendly, answers plainly.',
   driver:
-    'A Driver: brisk, short answers, cares about results, cost and time. Impatient with small talk or long questions.',
+    'A get-to-the-point buyer: brisk, short answers, cares about results, cost and time. Impatient with small talk or long questions.',
   socializer:
-    'A Socializer: chatty and warm, tells little stories about the family and the house, drifts off topic and needs steering.',
+    'A paint-the-picture buyer: chatty and warm, tells little stories about the family and the house, drifts off topic and needs steering.',
   relater:
-    'A Relater: gentle and careful, talks about how each person in the house feels, wants to be asked before things happen, dislikes pressure.',
+    'A step-by-step buyer: gentle and careful, talks about how each person in the house feels, wants to be asked before things happen, dislikes pressure.',
   analytical:
-    'An Analytical: precise and factual, gives numbers, dates and patterns when asked precisely, distrusts vague claims.',
+    'A show-the-work buyer: precise and factual, gives numbers, dates and patterns when asked precisely, distrusts vague claims.',
   ready: 'A Ready buyer: knows what they want and why, short and clear, wants to get to the point.',
   disengaged:
     'A Disengaged buyer: not looking to buy, guarded, short answers, warms up only if the person is curious and not pushy.',

@@ -201,7 +201,7 @@ const DISC = {
   const bundle = {
     interaction: { id: IID, started_at: '2026-07-14T20:00:00Z', track: 'sales', status: 'completed' },
     employee: { id: 'm-t', name: 'Tech A' },
-    field_data: { job: { home: 'Job 7' }, data: { f_bstyle: 'Relater' } },
+    field_data: { job: { home: 'Job 7' }, data: { f_bstyle: 'Step by step' } },
     recordings: [],
     consent: [],
     coach: [],

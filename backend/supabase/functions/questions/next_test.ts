@@ -52,13 +52,13 @@ Deno.test("the system prompt: the six rules, this buyer, the company's principle
       s.includes('Never state facts'),
     'rules'
   );
-  ok(s.includes('as a Driver') && s.includes('Short and results-first'), 'buyer');
+  ok(s.includes('as: Get to the point') && s.includes('Short and results-first'), 'buyer');
   ok(s.includes('guiding principles') && s.includes('"trust me"'), 'principles and avoid list');
   ok(nextSystem(base({ buyer: 'neutral' })).includes('Not read yet'), 'no buyer read');
   ok(
     nextSystem(
-      base({ buyerData: { style: 'Relater', backup: null, first: 'How I got there first', detail: null } })
-    ).includes('How this customer decides: Relater'),
+      base({ buyerData: { style: 'Step by step', backup: null, first: 'How I got there first', detail: null } })
+    ).includes('How this customer decides: Step by step'),
     'buyer picks'
   );
 });

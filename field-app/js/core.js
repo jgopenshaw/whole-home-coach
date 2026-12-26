@@ -343,8 +343,8 @@ const SCRIPTS = {
   ],
   buyer: [
     {
-      q: 'How do I tell a Relater from an Analytical?',
-      a: 'Both are measured: they pause and want things in order. Listen to what they talk about. A Relater talks about people ("Emma can\'t sleep", "we decide together"). An Analytical talks about results and numbers (temperatures, dates, past repairs). Ask question 3, what has to be true for it to be the right call, and note what comes back first.',
+      q: 'How do I tell a step-by-step buyer from a show-the-work buyer?',
+      a: 'Both are measured: they pause and want things in order. Listen to what they talk about. A step-by-step buyer talks about people ("Emma can\'t sleep", "we decide together"). A show-the-work buyer talks about results and numbers (temperatures, dates, past repairs). Ask question 3, what has to be true for it to be the right call, and note what comes back first.',
       conf: 90,
       src: 'Know your buyer training',
     },

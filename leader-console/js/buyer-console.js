@@ -23,7 +23,7 @@ function buyerChipHTML(s) {
   if (!s || !window.BUYER) return '';
   const d = s.data || {};
   if (d.f_bstyle)
-    return `<span class="pill ai" title="Recorded by the tech on Know your buyer">Buyer: ${esc(d.f_bstyle)}${d.f_border ? ' · ' + esc(d.f_border.toLowerCase()) : ''}</span>`;
+    return `<span class="pill ai" title="Recorded by the tech on Know your buyer">Buyer: ${esc(qeBuyerLabel(d.f_bstyle))}${d.f_border ? ' · ' + esc(d.f_border.toLowerCase()) : ''}</span>`;
   const steps = (s.proc && s.proc.track === 'sales') || (s.steps || []).some(x => /know your buyer/i.test(x.t || ''));
   if (!steps) return '';
   const r = BUYER.read(s.tx || [], { data: d }),
@@ -84,7 +84,7 @@ function buyerVisitCardHTML(b) {
   return `<div class="card" id="buyerCard" data-id="${esc(id)}" style="display:grid;gap:8px;grid-column:1/-1"><h3>Know your buyer</h3>
     <div class="ins" style="gap:12px">
      <div style="display:grid;gap:4px"><span class="eyebrow">Recorded by ${esc(((b.employee || {}).name || 'the tech').split(' ')[0])}</span>
-      ${li(style ? `<b>${esc(style)}</b>${v('f_bbackup') && v('f_bbackup') !== 'None' ? ' · backup ' + esc(v('f_bbackup')) : ''}` : '<span class="muted">No buyer type recorded.</span>')}
+      ${li(style ? `<b>${esc(qeBuyerLabel(style))}</b>${v('f_bbackup') && v('f_bbackup') !== 'None' ? ' · backup ' + esc(qeBuyerLabel(v('f_bbackup'))) : ''}` : '<span class="muted">No buyer type recorded.</span>')}
       ${v('f_bpace') || v('f_bfocus') ? li(`Pace ${esc(v('f_bpace') || '–')} · focus ${esc(v('f_bfocus') || '–')}`) : ''}
       ${v('f_border') || v('f_bdetail') ? li(`They asked for: ${[v('f_border'), v('f_bdetail')].filter(Boolean).map(esc).join(' · ')}`) : ''}
       ${row && row.suggested_style ? li(`Coach suggested <b>${esc(bcName(row.suggested_style))}</b>${row.confidence != null ? ` (${row.confidence}% sure)` : ''}${row.confirmed_style ? (row.suggested_style === row.confirmed_style ? ' · kept' : ' · changed by the tech') : ''}`) : ''}
@@ -105,7 +105,7 @@ function buyerVisitCardHTML(b) {
      <div style="display:grid;gap:4px"><span class="eyebrow">Second opinion <span class="pill ai">AI</span></span>
       ${
         p
-          ? `${li(`<b>${esc(p.style === 'unclear' ? 'Not clear from the call' : p.style)}</b>${p.backup && p.backup !== 'none' ? ' · backup ' + esc(p.backup) : ''} · pace ${esc(p.pace)} · focus ${esc(p.focus)}${p.readiness && p.readiness !== 'none' ? ' · ' + esc(p.readiness) + ' buyer' : ''}`)}
+          ? `${li(`<b>${esc(p.style === 'unclear' ? 'Not clear from the call' : qeBuyerLabel(p.style))}</b>${p.backup && p.backup !== 'none' ? ' · backup ' + esc(qeBuyerLabel(p.backup)) : ''} · pace ${esc(p.pace)} · focus ${esc(p.focus)}${p.readiness && p.readiness !== 'none' ? ' · ' + esc(p.readiness) + ' buyer' : ''}`)}
         ${p.delivery_matched != null ? li(`<span class="pill ${p.delivery_matched ? 'pass' : 'warn'}">${p.delivery_matched ? 'Presented the way they decide' : 'Presentation did not fit the buyer'}</span>`) : ''}
         ${p.note ? li(esc(p.note)) : ''}
         ${(p.evidence || []).map(e => li(`<i class="muted">"${esc(e.text)}"${e.at ? ' ' + esc(e.at) : ''}</i>`)).join('')}`
@@ -123,7 +123,7 @@ function buyerBuilderButton(steps) {
 function buyerBuilderNote(s) {
   if (!window.BUYER || !BUYER.isStep(s)) return '';
   return `<div class="cue" style="margin-bottom:10px"><div class="cue-h"><span>Know your buyer step</span><span class="pill ai">Coach reads it</span></div>
-    <div style="font-size:var(--fs-s)">Coach listens to the answers to these questions and suggests a buyer type (Driver, Socializer, Relater, Analytical, Ready or Disengaged); the tech confirms it, and the steps after it show how to present to that buyer. Keep the item ids (k_bq1 to k_bq5, k_bc1, k_bc2, f_bstyle) so Coach and the learning still work; you can reword, reorder or add items. The order of the five questions on the iPad follows your company's results once there are 20 visits with a recorded type.</div></div>`;
+    <div style="font-size:var(--fs-s)">Coach listens to the answers to these questions and suggests a buyer type (Get to the point, Paint the picture, Step by step, Show the work, Ready or Disengaged); the tech confirms it, and the steps after it show how to present to that buyer. Keep the item ids (k_bq1 to k_bq5, k_bc1, k_bc2, f_bstyle) so Coach and the learning still work; you can reword, reorder or add items. The order of the five questions on the iPad follows your company's results once there are 20 visits with a recorded type.</div></div>`;
 }
 if (typeof ACT !== 'undefined')
   ACT.addbuyer = () => {

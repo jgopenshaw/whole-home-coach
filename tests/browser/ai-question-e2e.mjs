@@ -99,7 +99,7 @@ const start = (consent = 'yes') =>
     F.consent = c;
     F.screen = 'step';
     F.iid = Backend.uuid();
-    F.data.f_bstyle = 'Relater';
+    F.data.f_bstyle = 'Step by step';
     F.idx = visibleSteps().findIndex(s => s.key === 'discovery');
     V.view = 'visit';
     render();
@@ -134,7 +134,7 @@ check(
     body.state.quotes.some(x => /mom/.test(x)) &&
     body.rules &&
     /your mom/i.test(body.rules.question) &&
-    body.buyer_data.f_bstyle === 'Relater' &&
+    body.buyer_data.f_bstyle === 'Step by step' &&
     body.interaction_id,
   body
 );

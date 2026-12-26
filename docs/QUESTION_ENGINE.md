@@ -64,18 +64,18 @@ The buyer read from Know your buyer (`f_bstyle`) goes into the engine with `qeSe
 | Buyer | How the questions change | Word limit | Permission first | Ladders off their top pain |
 |---|---|---|---|---|
 | Not read yet | One open question, then let them talk | 20 | no | to future |
-| Driver | Short and results-first: what it costs them, what it fixes | 12 | no | to future |
-| Socializer | Warm and about people and moments; invite the story, then steer | 20 | no | to future |
-| Relater | Gentle and unhurried; ask about each person; leave room | 20 | yes | to future |
-| Analytical | Precise: numbers, dates, patterns, history | 20 | no | to future |
+| Get to the point | Short and results-first: what it costs them, what it fixes | 12 | no | to future |
+| Paint the picture | Warm and about people and moments; invite the story, then steer | 20 | no | to future |
+| Step by step | Gentle and unhurried; ask about each person; leave room | 20 | yes | to future |
+| Show the work | Precise: numbers, dates, patterns, history | 20 | no | to future |
 | Ready buyer | Confirm the why behind what they want; fewer must-asks (comfort, bills, household) | 14 | no | facts and effect only |
 | Disengaged buyer | Low pressure, light and curious; no future-cost push unless they raise a worry | 14 | yes | facts only |
 
 For example, the same must-ask comes out differently for each buyer:
 
-- **Driver:** "Which room is the worst?"
-- **Analytical:** "Which rooms run warmest compared to the thermostat?"
-- **Socializer:** "Which room does everyone avoid on hot afternoons?"
+- **Get to the point:** "Which room is the worst?"
+- **Show the work:** "Which rooms run warmest compared to the thermostat?"
+- **Paint the picture:** "Which room does everyone avoid on hot afternoons?"
 
 Some things hold for every buyer:
 
@@ -123,7 +123,7 @@ Some things hold for every buyer:
 1. An objection or pushback was just raised → a question for that objection.
 2. A buying signal → stop digging: the recap in their words, then what matters most.
 3. A step that isn't discovery (frame, inspect, present, commit, turnover, follow-up) → that step's questions.
-4. A Relater or Disengaged buyer, at the start → ask permission first.
+4. A step-by-step buyer or Disengaged buyer, at the start → ask permission first.
 5. A surface answer → dig on the same topic.
 6. The answer opened a door → climb that topic's ladder.
 7. An open ladder on a pain they named → go back to it.
@@ -187,12 +187,12 @@ Field app > Coaching > **Practice your questions**. It is on every Coaching page
 
 | Card | Situation | Buyer type | The hidden fact comes out with |
 |---|---|---|---|
-| A "It's fine" | 14 years old, still runs | Analytical | A question about repairs, service or what was spent ($900 in two years) |
-| B The hot bedroom | 11 years old, the daughter's room 5–6 degrees warmer | Socializer | A question about how it affects her (couch half the summer, exams next year) |
+| A "It's fine" | 14 years old, still runs | Show the work | A question about repairs, service or what was spent ($900 in two years) |
+| B The hot bedroom | 11 years old, the daughter's room 5–6 degrees warmer | Paint the picture | A question about how it affects her (couch half the summer, exams next year) |
 | C The tune-up skeptic | 16 years old, cheap tune-up, expects an upsell | Disengaged | A curious question about what it does or sounds like (a new rattle) |
-| D The dust | 9 years old, dust back in days | Relater | A question about who in the house is affected (husband sneezing, youngest stuffy) |
+| D The dust | 9 years old, dust back in days | Step by step | A question about who in the house is affected (husband sneezing, youngest stuffy) |
 | E The newer system | 4 years old, runs great, no plan; the office runs warm | Ready | A question about protecting it or the future (the warranty worry) |
-| F Run it till it dies | 18 years old, run it into the ground | Driver | A question about who lives there or who would struggle (82-year-old mother, urgent care) |
+| F Run it till it dies | 18 years old, run it into the ground | Get to the point | A question about who lives there or who would struggle (82-year-old mother, urgent care) |
 
 ### The practice score
 
@@ -268,9 +268,9 @@ The last part of the visit is built from what the homeowner said:
 
   | Buyer | Check-in |
   |---|---|
-  | Driver, Ready | Does this fix "…"? |
-  | Analytical | You said "…". How does this option handle that? |
-  | Relater, Socializer, with a person named | You said "…". How would this be for your daughter? |
+  | Get to the point, Ready | Does this fix "…"? |
+  | Show the work | You said "…". How does this option handle that? |
+  | Step by step, Paint the picture, with a person named | You said "…". How would this be for your daughter? |
   | Others | You said "…". How would this change that for you? |
 
   The other pains are the alternates. Then: "Which of these takes care of "…" best?"
