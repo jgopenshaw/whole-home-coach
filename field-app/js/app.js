@@ -26,6 +26,30 @@ const ROLE_DESC = {
 };
 
 /* ---- keep the visit if the phone kills the app (iOS does this often) ---- */
+/* Leave the current step for the next one (or the end of the visit). */
+function advanceStep() {
+  const vs = visibleSteps();
+  aiCatchMissed(vs[F.idx]);
+  if (F.idx < vs.length - 1) F.idx++;
+  else {
+    F.screen = 'sync';
+    stopListening();
+  }
+  F.coachOpen = false;
+  F.fillin = null;
+  renderField();
+  const b = $('.ph-body');
+  if (b) b.scrollTop = 0;
+}
+/* Note the step's finish line with the visit (field_data.exits): reached, moved on with a reason, or sent back. */
+function exitNote(s, extra) {
+  if (!window.EXIT || !EXIT.isOn(s)) return;
+  const prev = (F.exits || {})[s.id] || {};
+  F.exits = Object.assign({}, F.exits, {
+    [s.id]: EXIT.record(s, visibleSteps().indexOf(s) + 1, F.data, Object.assign({ sentBack: prev.sentBack }, extra)),
+  });
+  persistVisit();
+}
 function persistVisit() {
   if (!F.job || (F.screen === 'brief' && !F.t0)) {
     return;
@@ -529,18 +553,76 @@ Object.assign(ACT, {
     renderField();
   },
   next: () => {
-    const vs = visibleSteps();
-    aiCatchMissed(vs[F.idx]);
-    if (F.idx < vs.length - 1) F.idx++;
-    else {
-      F.screen = 'sync';
-      stopListening();
+    const vs = visibleSteps(),
+      s = vs[F.idx];
+    // the finish line (PR 5): not reached, ask first; reached, note it with the visit
+    if (window.EXIT && s && EXIT.isOn(s)) {
+      if (!EXIT.met(s, F.data)) {
+        F.gate = { sid: s.id, mode: 'check', reason: null, note: '' };
+        renderField._keep = true;
+        renderField();
+        return;
+      }
+      exitNote(s, {});
     }
-    F.coachOpen = false;
+    advanceStep();
+  },
+  gatefinish: () => {
+    const s = curStep(),
+      first = window.EXIT && s ? EXIT.open(s, F.data)[0] : null;
+    F.gate = null;
+    renderField._keep = true;
+    renderField();
+    const el = first && document.querySelector(`[data-fv="${first.id}"], [data-fid="${first.id}"]`);
+    if (el) el.scrollIntoView({ block: 'center' });
+  },
+  gatemove: () => {
+    if (!F.gate) return;
+    F.gate.mode = 'reason';
+    renderField._keep = true;
+    renderField();
+  },
+  gatereason: a => {
+    if (!F.gate) return;
+    F.gate.reason = a.dataset.r;
+    renderField._keep = true;
+    renderField();
+  },
+  gateback: () => {
+    if (!F.gate) return;
+    F.gate.mode = 'check';
+    renderField._keep = true;
+    renderField();
+  },
+  gatego: () => {
+    const g = F.gate,
+      s = curStep();
+    if (!g || !s || g.sid !== s.id || !EXIT.reasonOk(g.reason, g.note)) return;
+    exitNote(s, { reason: g.reason, reasonLabel: EXIT.reason(g.reason).label, note: String(g.note || '').trim() });
+    F.gate = null;
+    advanceStep();
+  },
+  sendback: a => {
+    const s = curStep(),
+      sb = window.EXIT && s ? EXIT.sendBack(s, F.data) : null,
+      vs = visibleSteps(),
+      i = vs.findIndex(x => x.id === a.dataset.to);
+    if (!sb || i < 0) return;
+    const prev = (F.exits || {})[s.id] || {};
+    exitNote(s, { sentBack: (prev.sentBack || []).concat({ to: vs[i].title, answer: sb.answer }) });
+    delete F.data[sb.field]; // they are asked again when the rep comes back
+    F.idx = i;
     F.fillin = null;
     renderField();
     const b = $('.ph-body');
     if (b) b.scrollTop = 0;
+  },
+  sbstay: () => {
+    const s = curStep(),
+      sb = window.EXIT && s ? EXIT.sendBack(s, F.data) : null;
+    if (sb) F.sbStay = s.id + '|' + sb.field + '|' + sb.answer;
+    renderField._keep = true;
+    renderField();
   },
   fillin: a => {
     F.fillin = a.dataset.k; // explain where this company detail comes from
@@ -901,6 +983,12 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'coachIn') {
     F.draft = t.value;
+    return;
+  }
+  if (t.dataset.gnote && F.gate) {
+    F.gate.note = t.value; // the reason sheet's few words; Move on wakes up once "Something else" has some
+    const go = document.querySelector('[data-act=gatego]');
+    if (go) go.disabled = !EXIT.reasonOk(F.gate.reason, F.gate.note);
     return;
   }
   if (t.dataset.fv) {

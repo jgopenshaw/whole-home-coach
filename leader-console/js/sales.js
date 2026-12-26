@@ -592,6 +592,7 @@ function salesSeed() {
     name: 'Whole-home consultative sales',
     version: 3,
     rev: 3,
+    whatsNew: 'new optional psychology items and coach prompts',
     steps,
   };
 }

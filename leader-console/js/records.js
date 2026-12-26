@@ -303,6 +303,7 @@ function renderVisit() {
      ${reviewCardHTML(b)}
      ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
      ${visitQuestionsHTML(b)}
+     ${finishLinesHTML(b)}
      ${reviewHTML(b)}
      <div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>Transcript</h3>
        <select class="input" id="recSrc" style="max-width:340px"><option value="">Best available</option>${Object.keys(
@@ -792,6 +793,36 @@ function bestScore(b) {
     (b.scores || []).filter(s => s.scorecard === 'compliance').sort((x, y) => ord[x.scored_by] - ord[y.scored_by])[0] ||
     null
   );
+}
+/* Finish lines (PR 5): which steps the rep finished, where they moved on early and why, and step 9 send-backs.
+   Saved by the phone in field_data.exits; nothing shows for a visit without finish lines. */
+function finishLinesHTML(b) {
+  if (!window.EXIT) return '';
+  const r = EXIT.review((b.field_data || {}).exits);
+  if (!r.rows.length) return '';
+  const num = x => String(x.n || '').padStart(2, '0');
+  const notable = r.rows.filter(x => !x.met || (x.sentBack || []).length);
+  const row = x => {
+    const moved = !x.met && x.reason;
+    const back = x.sentBack || [];
+    const tag = moved
+      ? 'Moved on anyway'
+      : back.length
+        ? `Sent back ${back.length === 1 ? 'once' : back.length + ' times'}`
+        : x.met
+          ? 'Reached'
+          : 'Not reached';
+    return `<div class="fl-row ${moved ? 'moved' : ''}"><div class="fl-top"><b>${esc(num(x))} ${esc(x.title)}</b><span class="fl-tag">${esc(tag)}</span></div>
+      <span class="muted">Finish line: ${esc(x.text)}${(x.open || []).length && !x.met ? ` Still open: ${esc(x.open.join(', '))}.` : ''}</span>
+      ${moved ? `<span>Reason: <b>${esc(x.reasonLabel || x.reason)}</b>${x.note ? ` · “${esc(x.note)}”` : ''}</span>` : ''}
+      ${back.length ? `<span class="muted">${back.map(y => `“${esc(y.answer)}” → ${esc(y.to)}`).join('; ')}</span>` : ''}</div>`;
+  };
+  const metOnly = r.rows.filter(x => x.met && !(x.sentBack || []).length);
+  return `<div class="card" id="finishLines" style="display:grid;gap:12px;grid-column:1/-1">
+    <div class="rec-top"><h3>Finish lines</h3><span class="muted">${esc(r.summary)}</span></div>
+    ${notable.length ? `<div class="fl-rows">${notable.map(row).join('')}</div>` : '<div class="muted">Every step reached its finish line.</div>'}
+    ${metOnly.length ? `<div class="fl-met" aria-label="Reached">${metOnly.map(x => `<span>${esc(num(x))} ✓</span>`).join('')}</div>` : ''}
+  </div>`;
 }
 function reviewHTML(b) {
   const sc = bestScore(b);

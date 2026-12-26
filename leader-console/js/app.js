@@ -349,6 +349,42 @@ renderCoaching = function () {
       V.gkl = { sid: V.sel, i: +t.dataset.gkl, pos: t.selectionStart };
   })
 );
+/* Finish line (PR 5): which items the app checks, what a pick must be, and where another answer sends the rep. */
+document.addEventListener('change', e => {
+  const t = e.target,
+    d = (t && t.dataset) || {};
+  if (!(d.xf || d.xeq || d.xsb)) return;
+  const s = bStep(V.sel);
+  if (!s) return;
+  const x = bExit(s),
+    without = (a, id) => (a || []).filter(v => v !== id);
+  x.done = x.done || [];
+  x.filled = x.filled || [];
+  x.equals = x.equals || {};
+  if (d.xf) {
+    const f = s.fields.find(v => v.id === d.xf);
+    if (!f) return;
+    x.done = without(x.done, f.id);
+    x.filled = without(x.filled, f.id);
+    delete x.equals[f.id];
+    if (x.sendBack) delete x.sendBack[f.id];
+    if (t.checked) (f.type === 'task' ? x.done : x.filled).push(f.id);
+  } else if (d.xeq) {
+    x.filled = without(x.filled, d.xeq);
+    delete x.equals[d.xeq];
+    if (x.sendBack) delete x.sendBack[d.xeq];
+    if (t.value) x.equals[d.xeq] = t.value;
+    else x.filled.push(d.xeq);
+  } else {
+    x.sendBack = x.sendBack || {};
+    const m = Object.assign({}, x.sendBack[d.xsb]);
+    if (t.value) m[d.o] = t.value;
+    else delete m[d.o];
+    x.sendBack[d.xsb] = m;
+  }
+  bsave();
+  renderBuilder();
+});
 document.addEventListener('change', e => {
   if (e.target && e.target.dataset && e.target.dataset.gins) {
     const k = e.target.value;
@@ -514,6 +550,13 @@ document.addEventListener('input', e => {
       const el = document.getElementById('lt-' + s.id);
       if (el) el.textContent = t.value;
     }
+    return;
+  }
+  if (t.dataset.x === 'text') {
+    const s = bStep(V.sel); // finish line (PR 5)
+    if (!s) return;
+    bExit(s).text = t.value;
+    bsave();
     return;
   }
   if (t.dataset.g || t.dataset.gkl != null || t.dataset.gci || t.dataset.gl) {

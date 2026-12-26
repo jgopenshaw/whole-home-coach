@@ -16,8 +16,8 @@
      psychology  why it works (training and coach view)
      keyLines    suggested wording, with placeholders
      checkIn     the three-question check for this step: what a yes to each question looks like here
-     exit        the gate to the next step: {text, done: [task ids], filled: [field ids], equals: {field: value}}
-                 (gating with an override reason comes in a later upgrade; until then it is guidance)
+     exit        the finish line: {on, text, done: [task ids], filled: [field ids], equals: {field: value},
+                 sendBack: {field: {answer: step id}}}; Next checks it, and moving on early needs a reason (js/exits.js)
      watchOuts   common mistakes to flag
      captures    what the app records in this step
      comm        true: a communication step, the Question coach is on (qe.on)
@@ -83,6 +83,7 @@ function expertSeed() {
         q3: 'You have today’s incentives and financing ready.',
       },
       exit: {
+        on: true,
         text: 'Lead, home and incentives are loaded, and one improved question is chosen.',
         done: ['e_recap', 'e_lead', 'e_home', 'e_incent'],
         filled: ['e_better_q'],
@@ -138,6 +139,7 @@ function expertSeed() {
         q3: 'If price came up, they agreed they won’t do anything that doesn’t make sense.',
       },
       exit: {
+        on: true,
         text: 'At least two reasons captured in their words.',
         filled: ['e_reason1', 'e_reason2'],
       },
@@ -200,6 +202,7 @@ function expertSeed() {
         q3: 'They have heard a realistic price range, so nothing later is a shock.',
       },
       exit: {
+        on: true,
         text: 'You have tied at least one fact to a reason the homeowner gave.',
         filled: ['e_tied'],
       },
@@ -252,6 +255,7 @@ function expertSeed() {
         q3: 'They agreed to tell you if the price is not fair, and to pick a date if all three are a yes.',
       },
       exit: {
+        on: true,
         text: 'A spoken yes to the questions and the terms, and all decision-makers known.',
         equals: { e_agreed: 'Yes to the three questions and the terms' },
         filled: ['e_dm'],
@@ -321,6 +325,7 @@ function expertSeed() {
         q3: 'You know how they like to handle the investment, asked only in Qualify.',
       },
       exit: {
+        on: true,
         text: 'All must-asks asked, the top pain has reached Future (ideally Fix), and the summary is confirmed.',
         done: ['e_mustasks', 'e_ladder', 'e_summary'],
         filled: ['e_top_pain', 'e_outcome'],
@@ -395,6 +400,7 @@ function expertSeed() {
         q3: 'You noted what fits their budget and what may not.',
       },
       exit: {
+        on: true,
         text: 'Every top pain has at least one linked photo or finding, and a solution.',
         done: ['e_rooms', 'e_attic'],
         filled: ['e_findings'],
@@ -449,6 +455,7 @@ function expertSeed() {
         q3: 'They know what they want fixed first.',
       },
       exit: {
+        on: true,
         text: 'They agree the findings explain their problems.',
         equals: { e_agree_findings: 'Yes, it explains it' },
       },
@@ -502,6 +509,7 @@ function expertSeed() {
         q3: 'They have seen the range and chosen the two that fit.',
       },
       exit: {
+        on: true,
         text: 'They have chosen the two options that fit.',
         filled: ['e_two'],
       },
@@ -549,8 +557,13 @@ function expertSeed() {
         q3: 'They agreed it now comes down to which option fits their budget.',
       },
       exit: {
+        on: true,
         text: 'Two spoken yeses. A no sends the rep back to the relevant step.',
         equals: { e_yes_company: 'Yes', e_yes_solution: 'Yes' },
+        sendBack: {
+          e_yes_company: { 'No: go back to Earn trust': 'x_intro' },
+          e_yes_solution: { 'No: go back to findings and options': 'x_findings' },
+        },
       },
       watchOuts: ['Showing price before both yeses', 'Treating a no as failure instead of a direction'],
       captures: ['Yes to the company', 'Yes to the solution'],
@@ -593,6 +606,7 @@ function expertSeed() {
         q3: 'They said the investment makes sense, and picked a date.',
       },
       exit: {
+        on: true,
         text: 'A choice and an install date, or an open question flagged.',
         filled: ['e_choice'],
       },
@@ -634,6 +648,7 @@ function expertSeed() {
         q3: 'If price is the only open question, it is isolated before any office call.',
       },
       exit: {
+        on: true,
         text: 'A yes, or a warm handoff with an agreed check-in.',
         filled: ['e_obj_outcome'],
       },
@@ -680,6 +695,7 @@ function expertSeed() {
         q3: 'They know the price, the incentives and the financing.',
       },
       exit: {
+        on: true,
         text: 'Signed, scheduled, notes entered.',
         done: ['e_sign', 'e_recapscope', 'e_notes'],
       },
@@ -701,7 +717,8 @@ function expertSeed() {
     builtin: true,
     name: 'The Expert in the Room: In-Home Sales (12 steps)',
     version: 1,
-    rev: 1,
+    rev: 2,
+    whatsNew: 'finish lines on every step, and where a no at step 9 sends the rep',
     parts: EXPERT_PARTS.slice(),
     questions3: EXPERT_QUESTIONS.map(q => Object.assign({}, q)),
     steps,
