@@ -68,8 +68,23 @@ Any template's steps can carry this guidance; the Expert template has it on ever
   company's approved facts for every AI call. Price ranges, the office call label, lead sources and appointment length
   are never sent.
 
+## Finish lines (exit tests) (0.41.0)
+
+Each step's `exit` says what “finished” means: `{on, text, done, filled, equals, sendBack}` (`js/exits.js`).
+
+- **Phone:** the finish line shows under the goal, with a check once it is reached. Next before it is reached opens
+  “Before you move on” with what is still open. “Finish this step” closes it; “Move on anyway” asks why (the homeowner
+  moved us ahead, we covered it earlier, it doesn’t apply in this home, or something else with a few words).
+- **Step 9:** a no on the company or the solution shows one tap back to the step named in `sendBack` (Introduction,
+  Present findings). Going back clears that answer so it is asked again, and the send-back is noted.
+- **Saved with the visit** in `field_data.exits`: reached, moved on with the reason, or sent back. Managers see a
+  Finish lines section in the visit review.
+- **Builder:** the Finish line card turns it on or off, sets the text, the items the app checks, what a pick's
+  answer must be, and where another answer sends the rep. On for every step of this template (also copies saved
+  before 0.41.0); off on other templates until a leader turns it on.
+
 ## Coming in the next upgrades
 
-Exit tests gate each step with an override reason; template drafts are shared between admins; the Question Engine
-gets this template's question library and the live placeholders; the Prepare step shows the rep's weakest questions
-from their last visit; and engine-written questions can be promoted into the library.
+Template drafts are shared between admins; the Question Engine gets this template's question library and the live
+placeholders; the Prepare step shows the rep's weakest questions from their last visit; and engine-written questions
+can be promoted into the library.

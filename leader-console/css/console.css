@@ -622,3 +622,19 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .g-ci{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;margin-top:6px}
 .g-ci>span{color:var(--muted);font-size:var(--fs-s)}
 .lbl small{font-weight:400;color:var(--muted);font-size:var(--fs-xs);margin-left:6px}
+/* Finish line card (PR 5) */
+.x-row{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.x-row:last-child{border-bottom:0}
+.x-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.x-row input[type=checkbox]{width:20px;height:20px;flex:none}
+.x-kind{font-size:var(--fs-xs);color:var(--muted)}
+.x-eq{max-width:260px}
+.x-sb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:8px 12px;align-items:center}
+.fl-rows{display:grid;gap:10px}
+.fl-row{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;display:grid;gap:4px}
+.fl-row.moved{border-color:var(--warn);background:var(--warn-soft)}
+.fl-top{display:flex;justify-content:space-between;gap:10px}
+.fl-tag{font-size:var(--fs-xs);font-weight:600;color:var(--muted)}
+.fl-row.moved .fl-tag{color:var(--ink)}
+.fl-met{display:flex;flex-wrap:wrap;gap:6px}
+.fl-met span{background:var(--pass-soft);color:var(--pass);border-radius:999px;padding:3px 10px;font-size:var(--fs-xs)}

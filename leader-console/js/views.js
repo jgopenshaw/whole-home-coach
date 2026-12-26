@@ -105,7 +105,7 @@ function templatesHTML() {
       <button class="btn small" data-act="tdup">Save a copy as a new template</button>
       ${B.builtin ? `<button class="btn small ghost" data-act="reset">Restore built-in version</button>` : ''}
       <button class="btn small ghost danger" data-act="tdel" ${LIB.active[B.track] === B.id ? 'disabled title="Switch the phones to another template first"' : ''}>Delete template</button></div>
-    ${B.builtin && (B.rev || 1) < (builtinSeed(B).rev || 1) ? `<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available (new optional psychology items and coach prompts). Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>` : ''}
+    ${B.builtin && (B.rev || 1) < (builtinSeed(B).rev || 1) ? `<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available${builtinSeed(B).whatsNew ? ` (${esc(builtinSeed(B).whatsNew)})` : ''}. Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>` : ''}
   </div>`;
 }
 /* Question coach on this step (upgrade 28): on or off, and which kind of questions it picks. Saved on the step as qe {on, stage}
@@ -175,6 +175,58 @@ function guidanceBuilderHTML(s, who) {
       <label class="lbl"><span>What the app records <small>One per line</small></span><textarea class="textarea" id="g-captures" data-gl="captures" rows="4">${esc(GUIDE.toText(s.captures))}</textarea></label></div>
   </div>`;
 }
+/* Finish line (PR 5): what "finished" means for this step. On, Next asks the rep to finish or give a reason.
+   On by default for every step of The Expert in the Room; off on other templates until a leader turns it on. */
+function exitBuilderHTML(s, who) {
+  if (!window.EXIT || s.special === 'hh') return '';
+  const e = s.exit || {},
+    on = exitShownOn(s);
+  const head = `<div class="edhead"><div><h3>Finish line <span class="pill ai">Shown in app</span></h3>
+    <div class="tip">When it is on, Next asks the ${esc(who)} to finish the step or give a reason for moving on. Managers see the reasons in the visit review.</div></div>
+    <button class="btn small ${on ? 'primary' : ''}" data-act="xon" aria-pressed="${on}">${on ? 'On' : 'Off'}</button></div>`;
+  if (!on) return `<div class="card" id="exitBuild">${head}</div>`;
+  const kind = f => (f.type === 'task' ? 'done' : 'filled');
+  const checked = f =>
+    (f.type === 'task' ? e.done || [] : e.filled || []).includes(f.id) ||
+    Object.prototype.hasOwnProperty.call(e.equals || {}, f.id);
+  const items = s.fields;
+  const row = f => {
+    const pickSel =
+      f.type === 'pick' && checked(f)
+        ? `<select class="select x-eq" id="xeq-${f.id}" data-xeq="${f.id}" aria-label="${esc(f.label)} must be"><option value="">is any answer</option>${(f.options || []).map(o => `<option value="${esc(o)}" ${(e.equals || {})[f.id] === o ? 'selected' : ''}>is “${esc(o)}”</option>`).join('')}</select>`
+        : `<span class="x-kind">${kind(f) === 'done' ? 'done' : 'filled in'}</span>`;
+    return `<div class="x-row"><label><input type="checkbox" id="xf-${f.id}" data-xf="${f.id}" ${checked(f) ? 'checked' : ''}> <span>${esc(f.label)}</span></label>${pickSel}</div>`;
+  };
+  const idx = B.steps.indexOf(s),
+    earlier = B.steps.slice(0, idx);
+  const sbRows = Object.entries(e.equals || {}).flatMap(([fid, want]) => {
+    const f = s.fields.find(x => x.id === fid);
+    return f
+      ? (f.options || [])
+          .filter(o => o !== want)
+          .map(
+            o =>
+              `<span>“${esc(o)}”</span><select class="select" id="xsb-${f.id}-${(f.options || []).indexOf(o)}" data-xsb="${f.id}" data-o="${esc(o)}"><option value="">Stays on this step</option>${earlier.map((x, i) => `<option value="${esc(x.id)}" ${((e.sendBack || {})[f.id] || {})[o] === x.id ? 'selected' : ''}>${String(i + 1).padStart(2, '0')} ${esc(x.title)}</option>`).join('')}</select>`
+          )
+      : [];
+  });
+  return `<div class="card" id="exitBuild" style="display:grid;gap:14px">${head}
+    <label class="lbl"><span>What “finished” means</span><input class="input" id="x-text" data-x="text" value="${esc(e.text || '')}" placeholder="e.g. At least two reasons captured in their words."></label>
+    ${String(e.text || '').trim() ? '' : '<div class="tip">Write what finished means, or the finish line stays off on the phones.</div>'}
+    <div class="lbl"><span>The app checks</span>${items.map(row).join('') || '<div class="empty">Add checklist items or questions first.</div>'}</div>
+    ${sbRows.length ? `<div class="lbl"><span>Where another answer sends the ${esc(who)}</span><div class="x-sb">${sbRows.join('')}</div></div>` : ''}
+  </div>`;
+}
+/* On in the builder: on for the phones, or just turned on and still waiting for its text. */
+function exitShownOn(s) {
+  const e = s.exit || {};
+  return EXIT.isOn(s) || (e.on === true && !String(e.text || '').trim());
+}
+/* The step's finish line, made if it has none yet. */
+function bExit(s) {
+  if (!s.exit) s.exit = { on: true, text: '', done: [], filled: [], equals: {} };
+  return s.exit;
+}
 function renderBuilder() {
   const s = bStep(V.sel) || B.steps[0];
   V.sel = s.id;
@@ -236,6 +288,7 @@ function renderBuilder() {
     </div>
     ${qeBuilderHTML(s, who)}
     ${guidanceBuilderHTML(s, who)}
+    ${exitBuilderHTML(s, who)}
     ${s.special === 'hh' && window.HH ? HH.builderHTML(s) : ''}
     ${s.special === 'proposal' ? pricebookHTML(B) : ''}
     <div class="card" style="display:${s.special === 'hh' ? 'none' : 'grid'};gap:12px">
@@ -416,6 +469,15 @@ function gInsert(key) {
   }
 }
 Object.assign(ACT, {
+  /* finish line (PR 5) */
+  xon: () => {
+    const s = bStep(V.sel);
+    if (!s) return;
+    const wasOn = exitShownOn(s);
+    bExit(s).on = !wasOn;
+    bsave();
+    renderBuilder();
+  },
   /* step guidance (PR 4) */
   gopen: () => {
     V.gOpen = V.sel;

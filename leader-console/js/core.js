@@ -31,6 +31,8 @@ function freshVisit(job) {
     screen: 'brief',
     idx: 0,
     data: {},
+    exits: {}, // finish lines per step: reached, or moved on with a reason (js/exits.js)
+    gate: null,
     coach: [],
     coachOpen: false,
     unread: 0,

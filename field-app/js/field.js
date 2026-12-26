@@ -72,10 +72,11 @@ function stepHTML() {
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
     ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
+    ${sendBackHTML(s)}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields).map(fieldHTML).join('')}
     ${whyHTML(s)}
   </div>
@@ -83,7 +84,7 @@ function stepHTML() {
     <button class="btn backbtn" data-act="back">${F.idx === 0 ? 'Brief' : 'Back'}</button>
     <button class="coachbtn" data-act="coach" aria-label="Live coach${F.unread ? `, ${F.unread} new` : ''}">Coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button>
     <button class="btn primary" data-act="next">${F.idx === vs.length - 1 ? 'Finish visit' : 'Next'}${stt.missing ? ` <span style="opacity:.8;font-weight:500">(${stt.missing} required left)</span>` : ''}</button>
-  </div>`;
+  </div>${gateHTML(s)}`;
 }
 // Step text may use company details like {{company_name}}: the value, or an amber "Fill this in" marker if empty.
 // Live placeholders like {{reason_1}} show the homeowner's words once captured (step guidance, PR 4).
@@ -95,6 +96,46 @@ function earnsHTML(s) {
   if (!earns.length) return '';
   const qs = GUIDE.questions(P);
   return `<div class="earns"><span>Builds</span>${qs.map(q => `<span class="earn ${earns.includes(q.id) ? 'on' : ''}">${esc(q.short || q.text)}</span>`).join('')}</div>`;
+}
+/* Finish lines (PR 5): the line under the goal, the sheet when Next is tapped early, and step 9's send-back card. */
+function finishLineHTML(s) {
+  if (!window.EXIT || !EXIT.isOn(s)) return '';
+  const ok = EXIT.met(s, F.data);
+  return `<div class="finishline ${ok ? 'met' : ''}"><span class="fl-mark" aria-hidden="true">${ok ? '✓' : ''}</span><span><b>Finish line:</b> ${CT(s.exit.text)}${ok ? '<span class="sr">(reached)</span>' : ''}</span></div>`;
+}
+function gateHTML(s) {
+  const g = F.gate;
+  if (!g || !window.EXIT || g.sid !== s.id) return '';
+  if (g.mode === 'reason') {
+    const ok = EXIT.reasonOk(g.reason, g.note);
+    return `<div class="gate-bg"></div><section class="gate" role="dialog" aria-modal="true" aria-labelledby="gateH">
+      <h2 id="gateH">Why are you moving on?</h2><p class="gate-sub">Pick one. It goes with the visit so your manager can see what happened.</p>
+      <div class="gate-reasons" role="radiogroup" aria-label="Reason">${EXIT.REASONS.map(r => `<button role="radio" aria-checked="${g.reason === r.id}" class="${g.reason === r.id ? 'on' : ''}" data-act="gatereason" data-r="${r.id}"><span class="gr-dot" aria-hidden="true"></span>${esc(r.label)}</button>`).join('')}</div>
+      <label class="gate-note"><span>A few words${(EXIT.reason(g.reason) || {}).needsNote ? '' : ' (optional)'}</span><input class="input" id="gateNote" data-gnote="1" maxlength="200" value="${esc(g.note || '')}"></label>
+      <div class="gate-two"><button class="btn" data-act="gateback">Go back</button><button class="btn primary" data-act="gatego" ${ok ? '' : 'disabled'}>Move on</button></div>
+      ${(EXIT.reason(g.reason) || {}).needsNote && !ok ? '<p class="gate-sub">“Something else” needs a few words before Move on works.</p>' : ''}</section>`;
+  }
+  const open = EXIT.open(s, F.data);
+  return `<div class="gate-bg"></div><section class="gate" role="dialog" aria-modal="true" aria-labelledby="gateH">
+    <h2 id="gateH">Before you move on</h2>
+    <p>The finish line for this step is: <b>${CT(s.exit.text)}</b></p>
+    ${open.length ? `<div class="gate-open"><span>Still open</span>${open.map(o => `<div class="gate-item"><span aria-hidden="true"></span>${esc(o.label)}${o.kind === 'equals' ? `: <b>${esc(o.want)}</b>` : ''}</div>`).join('')}</div>` : ''}
+    <button class="btn primary big" data-act="gatefinish">Finish this step</button>
+    <button class="btn big" data-act="gatemove">Move on anyway</button>
+    <p class="gate-sub center">Moving on asks for a short reason. Your manager sees it in the visit review.</p></section>`;
+}
+function sendBackHTML(s) {
+  const sb = window.EXIT ? EXIT.sendBack(s, F.data) : null;
+  if (!sb || F.sbStay === s.id + '|' + sb.field + '|' + sb.answer) return '';
+  const to = P.steps.find(x => x.id === sb.to);
+  if (!to || !visibleSteps().includes(to)) return '';
+  const r = window.GUIDE ? GUIDE.live(P.steps, F.data) : {};
+  const reasons = ['reason_1', 'reason_2', 'reason_3'].map(k => r[k]).filter(Boolean);
+  const f = s.fields.find(x => x.id === sb.field) || {};
+  return `<section class="sendback" role="status"><b>Not yet: ${esc(f.label || '')}</b>
+    <p>That’s a direction, not a failure. Price waits until they say yes. Go back to ${esc(to.title)} and use what they told you.</p>
+    ${reasons.length ? `<div class="sb-words"><span>Their reasons, in their words</span>${reasons.map(esc).join(' · ')}</div>` : ''}
+    <div class="sb-acts"><button class="btn primary big" data-act="sendback" data-to="${esc(to.id)}">Go back to ${esc(to.title)}</button><button class="btn big" data-act="sbstay">Stay here</button></div></section>`;
 }
 function keyLinesHTML(s) {
   if (!window.GUIDE) return '';
