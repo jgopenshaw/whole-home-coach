@@ -7,6 +7,13 @@ Many companies (tenants) share one database; each company's data must stay with 
 ## Rules (also in README.md)
 
 - No company names in the software. The sample company is "Demo Home Services".
+- Never show the names of outside sales methods or personality systems in the product (no named methodologies,
+  no personality-type names). Buyer types use the plain labels in `js/buyer.js`.
+- Anything company-specific in a template (name, story, promise, prices, the office call) is a Company detail written
+  as a placeholder like `{{company_name}}` (`js/company-profile.js`), never typed into the template. The homeowner's
+  words are live placeholders like `{{reason_1}}` (`js/guidance.js`); a line needing one not captured yet is held back,
+  never filled with a made-up value.
+- The Expert in the Room template lives in `js/expert.js`; step guidance (key lines, why it works) in `js/guidance.js`.
 - Shared files are byte-for-byte identical in both apps: `node scripts/check-shared.mjs` checks them.
   Change the copy in `field-app/js/` and copy it to `leader-console/js/`.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.

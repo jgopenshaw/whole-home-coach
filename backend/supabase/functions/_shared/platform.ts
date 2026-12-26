@@ -3,12 +3,19 @@
 // - Principles: the company's own if it has them, else the platform default, else the built-in one
 //   (callers pass null and the prompt builders fall back to DEFAULT_PRINCIPLES).
 // - Phrases never used: the platform list plus the company's own (both apply).
-// - Approved facts are the company's only.
+// - Approved facts are the company's only: its approved facts text, plus (PR 4) the Company details that state facts
+//   about the company: name, story facts, story effect, promise and proof points. Price ranges, the office call label,
+//   lead sources and appointment length never go to the AI.
 // Read with the service role; cached for a minute so a busy function does not re-read on every call.
 
 export type PlatformAI = { principles: string | null; avoid: string[] };
 export type CompanyAI =
-  | { ai_principles?: string | null; ai_company_facts?: string | null; ai_avoid_phrases?: string[] | null }
+  | {
+      ai_principles?: string | null;
+      ai_company_facts?: string | null;
+      ai_avoid_phrases?: string[] | null;
+      company_profile?: Record<string, unknown> | null;
+    }
   | null
   | undefined;
 
@@ -38,6 +45,33 @@ export async function platformAI(admin: any): Promise<PlatformAI> {
   return v;
 }
 
+/* The Company details the AI may treat as approved facts, in order, with the label each is written under. */
+const PROFILE_FACTS: [string, string][] = [
+  ['company_name', 'Company name'],
+  ['company_story_facts', 'Our story'],
+  ['company_story_effect', 'What our story means for the homeowner'],
+  ['company_promise', 'Our promise'],
+  ['proof_points', 'Proof points'],
+];
+/** Approved facts for the AI: the Company details that state facts, then the company's approved facts text. */
+export function companyFacts(ten: CompanyAI): string | null {
+  const prof = (ten?.company_profile || {}) as Record<string, unknown>;
+  const lines: string[] = [];
+  for (const [k, label] of PROFILE_FACTS) {
+    const v = prof[k];
+    const items = (Array.isArray(v) ? v : [v]).map(x => (typeof x === 'string' ? x.trim() : '')).filter(Boolean);
+    if (!items.length) continue;
+    lines.push(
+      items.length > 1 || Array.isArray(v)
+        ? `${label}:\n${items.map(x => '- ' + x).join('\n')}`
+        : `${label}: ${items[0]}`
+    );
+  }
+  const own = (ten?.ai_company_facts || '').trim();
+  if (own) lines.push(own);
+  return lines.length ? lines.join('\n') : null;
+}
+
 /** The settings an AI call uses for one company: its own, falling back to the platform defaults. */
 export function mergeAI(
   ten: CompanyAI,
@@ -54,7 +88,7 @@ export function mergeAI(
   }
   return {
     principles: own ? (ten?.ai_principles as string) : plat.principles || null,
-    facts: ten?.ai_company_facts || null,
+    facts: companyFacts(ten),
     avoid,
   };
 }

@@ -144,6 +144,27 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .fillin{display:inline-flex;align-items:center;border:2px dashed var(--warn);background:var(--warn-soft);color:var(--warn);border-radius:999px;min-height:40px;padding:0 14px;font:inherit;font-size:var(--fs-s);font-weight:600;vertical-align:middle;margin:2px 0;text-align:left}
 .theirwords{background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:0 6px;font-weight:600}
+.ph-wait{color:var(--muted);font-style:italic}
+/* Step guidance (PR 4): earns chips, key lines, Why this step works */
+.earns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:var(--fs-xs);color:var(--muted)}
+.earns .earn{background:var(--surface-2);border-radius:999px;padding:3px 12px}
+.earns .earn.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.keylines,.why{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;display:grid;gap:12px}
+.kl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.kl-head h3{margin:0;font-size:var(--fs-xl)}
+.kl-head span{font-size:var(--fs-xs);color:var(--muted)}
+.keylines ol{margin:0;padding-left:26px;display:grid;gap:10px;font-size:var(--fs-m);line-height:1.45}
+.kl-when{display:block;font-size:var(--fs-xs);font-weight:600;color:var(--muted)}
+.kl-held{background:var(--surface-2);border-radius:var(--r-sm);padding:10px 14px;font-size:var(--fs-s);color:var(--muted)}
+.why-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:var(--tap);border:0;background:none;padding:0;font:inherit;font-size:var(--fs-l);font-weight:700;color:var(--ink);text-align:left;cursor:pointer}
+.why-act{font-size:var(--fs-s);color:var(--accent);font-weight:600}
+.why-part{display:grid;gap:4px;font-size:var(--fs-m);line-height:1.45}
+.why-part>b{font-size:var(--fs-xs);color:var(--muted)}
+.why-part p,.why-part ul,.why-part dl{margin:0}
+.why-part ul{padding-left:22px}
+.why-part dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
+.why-part dt{font-weight:600}
+.why-part dd{margin:0}
 .fillcard{display:flex;flex-direction:column;gap:8px;background:var(--surface);border-radius:18px;padding:18px 20px;box-shadow:0 0 0 3px var(--warn),var(--shadow);margin:12px 0}
 .fillcard b{font-size:var(--fs-l)}
 .fillcard span{color:var(--muted)}

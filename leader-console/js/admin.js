@@ -581,7 +581,7 @@ function admCompanyHTML() {
         .join('')}</div></div>`
   ).join('');
   return `<div class="co-wrap">
-    <div class="card co-sum"><div style="flex:1"><h3>Company details for templates</h3><div class="tip">Fill these in once. Templates like The Expert in the Room use them in what reps say. Anything left empty shows on the iPad as “Fill this in”.</div></div>
+    <div class="card co-sum"><div style="flex:1"><h3>Company details for templates</h3><div class="tip">Fill these in once. Templates like The Expert in the Room use them in what reps say. Anything left empty shows on the iPad as “Fill this in”.</div><div class="tip" id="coAiNote">Name, story, promise and proof points are also used by the AI as approved facts.</div></div>
       <div class="co-count"><b class="num">${c.filled} of ${c.total}</b>${c.missing ? `<span class="pill warn">${c.missing} to fill in</span>` : '<span class="pill pass">All filled in</span>'}</div></div>
     ${groups}
     <div class="co-foot"><span class="tip">${signedIn() ? 'Managers and admins can edit. Everyone in the company can read.' : 'Demo: saved on this computer only.'}</span>${ADM.co.msg ? `<span class="tip" id="coMsg">${esc(ADM.co.msg)}</span>` : ''}${can ? `<button class="btn primary" data-act="cosave" ${ADM.co.busy || !ADM.co.dirty ? 'disabled' : ''}>Save</button>` : ''}</div></div>`;

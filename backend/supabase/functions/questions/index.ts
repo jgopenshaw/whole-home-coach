@@ -168,7 +168,7 @@ async function next(req: Request, b: Record<string, unknown>) {
   if (!AI_KEY) return json({ ok: true, status: 'off' });
   const { data: ten } = await admin
     .from('tenants')
-    .select('outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases')
+    .select('outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases, company_profile')
     .eq('id', m.tenant_id)
     .maybeSingle();
   if (!ten || ten.outside_ai === false) return json({ ok: true, status: 'blocked' });

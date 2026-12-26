@@ -49,9 +49,27 @@ Besides the usual title, goal, coach tip, checklist and live triggers:
 | `comm` / `qe` | A communication step: the Question coach is on, with its stage |
 | `questionSet` | The step's questions in the library (`expert.<key>`) |
 
+## Step guidance on the phone and in the builder (0.40.0)
+
+Any template's steps can carry this guidance; the Expert template has it on every step.
+
+- **Phone:** under the goal, chips show which of the three questions the step builds. Key lines sit under the next
+  question. A line that needs the homeowner's words (`{{reason_1}}`, `{{top_pain}}`, …) waits until they are captured:
+  the card says how many lines will appear and what to capture, then shows the line with their words in blue. A line
+  written `If they say “…”: …` shows the homeowner's words as a small label above the reply. Company details show
+  their value, or the amber “Fill this in” marker. “Why this step works” folds at the bottom of the step (purpose, why
+  it works, watch-outs, and what a yes to each question looks like); it stays open or closed for the visit.
+- **Builder:** the Step guidance card edits part, builds, purpose, why it works, key lines (with Insert menus for the
+  homeowner's words and company details, put in at the caret), the check-in, watch-outs and what the app records. A
+  step with no guidance shows a single “Add step guidance” button.
+- **Live placeholders** and the capture fields that fill them are listed in `js/guidance.js` (`GUIDE_LIVE`,
+  `GUIDE_FIELD_PH`); a field may also name its placeholder with `ph`.
+- **AI:** the company name, story facts, story effect, promise and proof points from Company details are added to the
+  company's approved facts for every AI call. Price ranges, the office call label, lead sources and appointment length
+  are never sent.
+
 ## Coming in the next upgrades
 
-The builder and phone show purpose, psychology and key lines; exit tests gate each step with an override reason;
-template drafts are shared between admins; the Question Engine gets this template's question library and the live
-placeholders; the Prepare step shows the rep's weakest questions from their last visit; and engine-written questions
-can be promoted into the library.
+Exit tests gate each step with an override reason; template drafts are shared between admins; the Question Engine
+gets this template's question library and the live placeholders; the Prepare step shows the rep's weakest questions
+from their last visit; and engine-written questions can be promoted into the library.

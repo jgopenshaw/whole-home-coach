@@ -612,3 +612,13 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .co-add{display:flex;gap:8px;max-width:520px}
 .co-foot{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
 @media (max-width:700px){.co-grid,.co-grid.three{grid-template-columns:minmax(0,1fr)}}
+/* Step guidance card (PR 4) */
+.g-lines{display:grid;gap:8px}
+.g-line{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center}
+.g-num{color:var(--muted);text-align:right;font-size:var(--fs-s)}
+.g-ins{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding-left:32px;margin-top:4px}
+.g-insl{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--muted)}
+.g-insl .select{min-width:210px}
+.g-ci{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;margin-top:6px}
+.g-ci>span{color:var(--muted);font-size:var(--fs-s)}
+.lbl small{font-weight:400;color:var(--muted);font-size:var(--fs-xs);margin-left:6px}

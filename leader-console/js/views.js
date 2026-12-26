@@ -132,6 +132,49 @@ function qeBuilderHTML(s, who) {
     ${c.on ? `<div class="lbl"><span>Questions it picks on this step</span><div class="chips" role="radiogroup" aria-label="Question coach stage">${stages.map(k => `<button type="button" role="radio" aria-checked="${c.stage === k}" class="${c.stage === k ? 'on' : ''}" data-act="qebstage" data-k="${k}">${esc(QE_STAGE_LABEL[k])}</button>`).join('')}</div></div>` : '<div class="tip">Off on this step.</div>'}
   </div>`;
 }
+/* Step guidance (Expert in the Room, PR 4): which of the three questions the step builds, why it exists and why it
+   works, key lines with placeholders, the check-in, watch-outs and what the app records. Optional on every template;
+   the phone shows key lines under the next question and folds the rest into "Why this step works". */
+function guidanceBuilderHTML(s, who) {
+  if (!window.GUIDE || s.special === 'hh') return '';
+  const has = GUIDE.hasWhy(s) || GUIDE.list(s.keyLines).length || (s.earns || []).length || !!s.part;
+  if (!has && V.gOpen !== s.id)
+    return `<div class="card" id="guideBuild"><div class="edhead"><div><h3>Step guidance</h3><div class="tip">Optional: key lines, why the step works and what a yes looks like, shown to the ${esc(who)} on this step.</div></div>
+      <button class="btn small" data-act="gopen">Add step guidance</button></div></div>`;
+  const qs = GUIDE.questions(B),
+    earns = s.earns || [],
+    c = s.checkIn || {},
+    kl = Array.isArray(s.keyLines) ? s.keyLines : [],
+    tk = GUIDE.tokens(),
+    parts = typeof EXPERT_PARTS !== 'undefined' ? EXPERT_PARTS : [];
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  const line = (
+    t,
+    i
+  ) => `<div class="g-line"><span class="g-num">${i + 1}</span><input class="input" id="gkl-${i}" data-gkl="${i}" value="${esc(t)}" aria-label="Key line ${i + 1}">
+    <button class="btn small ghost danger" data-act="gkldel" data-i="${i}" aria-label="Remove key line ${i + 1}">✕</button></div>`;
+  return `<div class="card" id="guideBuild" style="display:grid;gap:14px">
+    <div class="edhead"><div><h3>Step guidance <span class="pill ai">Shown in app</span></h3>
+      <div class="tip">The ${esc(who)} sees key lines under the next question, and “Why this step works” folded at the bottom of the step.</div></div></div>
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:end">
+      <label class="lbl"><span>Part</span><select class="select" id="g-part" data-g="part">${opt('', 'None', s.part || '')}${parts.map(p => opt(p, p, s.part || '')).join('')}</select></label>
+      <div class="lbl"><span>Builds</span><div class="chips" role="group" aria-label="Which of the three questions this step builds">${qs.map(q => `<button type="button" aria-pressed="${earns.includes(q.id)}" class="${earns.includes(q.id) ? 'on' : ''}" data-act="gearn" data-q="${esc(q.id)}">${esc(q.short || q.text)}</button>`).join('')}</div></div></div>
+    <div class="grid2">
+      <label class="lbl"><span>Purpose: why the step exists</span><textarea class="textarea" id="g-purpose" data-g="purpose" rows="4">${esc(s.purpose || '')}</textarea></label>
+      <label class="lbl"><span>Why it works</span><textarea class="textarea" id="g-psychology" data-g="psychology" rows="4">${esc(s.psychology || '')}</textarea></label></div>
+    <div class="lbl"><span>Key lines</span>
+      <div class="g-lines">${kl.map(line).join('') || '<div class="empty">No key lines yet.</div>'}</div>
+      <div class="g-ins"><button class="btn small" data-act="gkladd">+ Add line</button>
+        <label class="g-insl"><span>Insert their words</span><select class="select" id="gIns-words" data-gins="1"><option value="">Choose…</option>${tk.words.map(t => opt(t.key, t.label, '')).join('')}</select></label>
+        <label class="g-insl"><span>Insert a company detail</span><select class="select" id="gIns-company" data-gins="1"><option value="">Choose…</option>${tk.company.map(t => opt(t.key, t.label, '')).join('')}</select></label></div>
+      <div class="tip">Their words show in blue once the ${esc(who)} captures them; until then the line waits. Write “If they say “…”: …” for a reply to something the homeowner says.</div></div>
+    <div class="lbl"><span>Check-in: what a yes to each question looks like on this step</span>
+      ${qs.map(q => `<label class="g-ci"><span>${esc(q.short || q.text)}</span><input class="input" id="gci-${esc(q.id)}" data-gci="${esc(q.id)}" value="${esc(c[q.id] || '')}"></label>`).join('')}</div>
+    <div class="grid2">
+      <label class="lbl"><span>Watch out for <small>One per line</small></span><textarea class="textarea" id="g-watch" data-gl="watchOuts" rows="4">${esc(GUIDE.toText(s.watchOuts))}</textarea></label>
+      <label class="lbl"><span>What the app records <small>One per line</small></span><textarea class="textarea" id="g-captures" data-gl="captures" rows="4">${esc(GUIDE.toText(s.captures))}</textarea></label></div>
+  </div>`;
+}
 function renderBuilder() {
   const s = bStep(V.sel) || B.steps[0];
   V.sel = s.id;
@@ -192,6 +235,7 @@ function renderBuilder() {
       ${s.special && s.special !== 'hh' ? `<div class="banner ai">${s.special === 'proposal' ? 'The app builds three options on this step from every failed check, using each item\'s "if failed, recommend" line and price.' : 'The app shows every failed check with its photo and reading on this step, ordered safety first.'}</div>` : ''}
     </div>
     ${qeBuilderHTML(s, who)}
+    ${guidanceBuilderHTML(s, who)}
     ${s.special === 'hh' && window.HH ? HH.builderHTML(s) : ''}
     ${s.special === 'proposal' ? pricebookHTML(B) : ''}
     <div class="card" style="display:${s.special === 'hh' ? 'none' : 'grid'};gap:12px">
@@ -345,7 +389,65 @@ function tplCopy(t, name) {
   delete c.via;
   return c;
 }
+/* Insert a placeholder into the key line last edited (at the caret), or a new line if there is none. */
+function gInsert(key) {
+  const s = bStep(V.sel);
+  if (!s || !key) return;
+  if (!Array.isArray(s.keyLines)) s.keyLines = [];
+  const tok = '{{' + key + '}}';
+  const i = V.gkl && V.gkl.sid === s.id && s.keyLines[V.gkl.i] != null ? V.gkl.i : -1;
+  let at;
+  if (i < 0) {
+    s.keyLines.push(tok);
+    at = { i: s.keyLines.length - 1, pos: tok.length };
+  } else {
+    const t = s.keyLines[i],
+      p = Math.min(V.gkl.pos == null ? t.length : V.gkl.pos, t.length);
+    s.keyLines[i] = t.slice(0, p) + tok + t.slice(p);
+    at = { i, pos: p + tok.length };
+  }
+  V.gkl = { sid: s.id, i: at.i, pos: at.pos };
+  bsave();
+  renderBuilder();
+  const el = document.getElementById('gkl-' + at.i);
+  if (el) {
+    el.focus();
+    el.setSelectionRange(at.pos, at.pos);
+  }
+}
 Object.assign(ACT, {
+  /* step guidance (PR 4) */
+  gopen: () => {
+    V.gOpen = V.sel;
+    renderBuilder();
+  },
+  gearn: a => {
+    const s = bStep(V.sel);
+    if (!s) return;
+    const q = a.dataset.q,
+      e = Array.isArray(s.earns) ? s.earns.slice() : [];
+    s.earns = e.includes(q) ? e.filter(x => x !== q) : e.concat(q);
+    bsave();
+    renderBuilder();
+  },
+  gkladd: () => {
+    const s = bStep(V.sel);
+    if (!s) return;
+    s.keyLines = (Array.isArray(s.keyLines) ? s.keyLines : []).concat('');
+    V.gkl = { sid: s.id, i: s.keyLines.length - 1, pos: 0 };
+    bsave();
+    renderBuilder();
+    const el = document.getElementById('gkl-' + (s.keyLines.length - 1));
+    if (el) el.focus();
+  },
+  gkldel: a => {
+    const s = bStep(V.sel);
+    if (!s || !Array.isArray(s.keyLines)) return;
+    s.keyLines.splice(+a.dataset.i, 1);
+    V.gkl = null;
+    bsave();
+    renderBuilder();
+  },
   /* templates */
   qebon: () => {
     const s = bStep(V.sel);

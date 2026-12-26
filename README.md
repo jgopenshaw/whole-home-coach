@@ -476,6 +476,13 @@ Typing always works. Settings > Answers from the conversation: **Fill automatica
 ## Rules
 
 - No "Fix-It" name anywhere in the software. Sample company: "Demo Home Services".
+- Never show the names of outside sales methods or personality systems in the product (no named methodologies,
+  no personality-type names). Buyer types use the plain labels in `js/buyer.js`.
+- Anything company-specific in a template (name, story, promise, prices, the office call) is a Company detail written
+  as a placeholder like `{{company_name}}` (`js/company-profile.js`), never typed into the template. The homeowner's
+  words are live placeholders like `{{reason_1}}` (`js/guidance.js`); a line needing one not captured yet is held back,
+  never filled with a made-up value.
+- The Expert in the Room template lives in `js/expert.js`; step guidance (key lines, why it works) in `js/guidance.js`.
 - Shared files are identical in both apps (`js/practice.js` is field app only): `js/scoring.js`, `js/core.js`, `js/sales.js`, `js/tenancy.js`, `js/services.js`, `js/coaching.js`, `js/relay.js`, `js/backend.js`, `js/homehealth.js`, `js/questions.js`, `js/qecard.js`. Change one, copy to the other.
 - Keep this product separate from Pod Coach: never reuse its storage keys, pod code, app id or Supabase project.
 - Never imitate or synthesize a real person's voice. Coach answers in the leader's writing style.

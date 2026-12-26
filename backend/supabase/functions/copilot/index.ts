@@ -93,7 +93,7 @@ async function draft(req: Request) {
   // a company that does not allow outside AI never has its questions sent to Claude (unreadable = not allowed)
   const { data: ten } = await admin
     .from('tenants')
-    .select('outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases')
+    .select('outside_ai, ai_principles, ai_company_facts, ai_avoid_phrases, company_profile')
     .eq('id', L.tenant_id)
     .maybeSingle();
   if (!ten || ten.outside_ai === false) return json({ ok: true, status: 'blocked' });
