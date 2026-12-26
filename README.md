@@ -141,7 +141,7 @@ What the homeowner said stays with the job after the visit, in their words, neve
 
 ## Practice questions (new in 0.27.0)
 
-- **Practice discovery before the call.** Field app > Coaching > **Practice your questions**, on every Coaching page. Pick a scenario card and the buyer type to practice against: Driver, Socializer, Relater, Analytical, Ready or Disengaged. The six cards:
+- **Practice discovery before the call.** Field app > Coaching > **Practice your questions**, on every Coaching page. Pick a scenario card and the buyer type to practice against: Get to the point, Paint the picture, Step by step, Show the work, Ready or Disengaged. The six cards:
   - "It's fine"
   - The hot bedroom
   - The tune-up skeptic
@@ -171,9 +171,9 @@ What the homeowner said stays with the job after the visit, in their words, neve
 
 - **One next question at a time, from the homeowner's own words.** `js/questions.js` (shared, identical in both apps) is the rules engine behind the coming live question card. It tags each homeowner answer: a surface answer ("it's fine"), a vivid word, a number, a person, a past breakdown, a workaround, a plan to wait, a self-link, a skeptic, a worry, a buying signal, an objection. It keeps their exact words as quotes, tracks the ladder (facts, effect, future) on each topic, and picks the next question. Pushback comes first, then the door they just opened, then an open ladder on a pain they named, then the must-asks (system, comfort, dust, bills, household), then outcome and a recap in their words.
 - **Built for the buyer type, all visit long.** The Know your buyer read (`f_bstyle`) changes which wording wins, the word limit, whether permission comes first, and how far ladders climb. For example:
-  - Driver: short and results-first.
-  - Analytical: numbers and history.
-  - Relater: gentle, permission first, each person.
+  - Get to the point: short and results-first.
+  - Show the work: numbers and history.
+  - Step by step: gentle, permission first, each person.
   - Ready buyer: fewer must-asks.
   - Disengaged buyer: no future-cost push unless they raise a worry.
 
@@ -186,8 +186,8 @@ What the homeowner said stays with the job after the visit, in their words, neve
 ## Know your buyer (new in 0.25.0)
 
 - **A new discovery step right after the opening of the sales process.** Five questions find the comfort problem and show how the homeowner decides, together. Two check questions confirm the read before presenting ("recommendation first, or how I got there first?", "short version or all of it?"); the answer beats the read.
-- **Coach's read on the iPad**: pace (fast or measured) and focus (results or people) from what the homeowner says, the suggested buyer type (Driver, Socializer, Relater, Analytical, or the Ready and Disengaged buyers), a backup style, each person in the room read separately, and the common misreads (a broken system, good manners, doubt, a bad past experience). It waits for two signals from two different answers on each read. It never uses job, age, gender or the house. The tech confirms the type with one tap or picks another.
-- **The rest of the visit adapts**: on the summary, options, objections and close steps a card shows how to present to this buyer (open with, options, proof, price, pace, avoid, how to ask) and an opener for this home. Buyer-type triggers coach live (for example "no rounding or trust me" for an Analytical). Only the delivery changes: the inspection, sizing, recommendation, price and disclosures never do.
+- **Coach's read on the iPad**: pace (fast or measured) and focus (results or people) from what the homeowner says, the suggested buyer type (Get to the point, Paint the picture, Step by step, Show the work, or the Ready and Disengaged buyers), a backup style, each person in the room read separately, and the common misreads (a broken system, good manners, doubt, a bad past experience). It waits for two signals from two different answers on each read. It never uses job, age, gender or the house. The tech confirms the type with one tap or picks another.
+- **The rest of the visit adapts**: on the summary, options, objections and close steps a card shows how to present to this buyer (open with, options, proof, price, pace, avoid, how to ask) and an opener for this home. Buyer-type triggers coach live (for example "no rounding or trust me" for a show-the-work buyer). Only the delivery changes: the inspection, sizing, recommendation, price and disclosures never do.
 - **The AI adapts too**: the follow-up email and coach drafts are written the way this customer decides; the call review gives its own read and says whether the presentation fit.
 - **It learns**: each visit saves the type, the reads and the question order (labels and counts only, never anyone's words, never in the learning store). Once a company has 20 visits with a type, the iPads ask the questions that settle the read fastest first, and the Scoreboard shows close rate per type and which way of presenting closes best.
 - Built into the sales template (version 3). Any other template can add it from the Process builder with "+ Know your buyer". See docs/KNOW_YOUR_BUYER.md.

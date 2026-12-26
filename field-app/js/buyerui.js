@@ -61,7 +61,10 @@ const BUYERUI = (() => {
     };
     const qs = s.fields.filter(f => qi(f.id) >= 0).sort((a, b) => qi(a.id) - qi(b.id));
     let k = 0;
-    return s.fields.map(f => (qi(f.id) >= 0 ? qs[k++] : f));
+    ['f_bstyle', 'f_bbackup'].forEach(id => {
+      if (F.data[id]) F.data[id] = BUYER.label(F.data[id]); // a visit started before the plain labels
+    });
+    return s.fields.map(f => BUYER.fresh(qi(f.id) >= 0 ? qs[k++] : f));
   }
   // the names the transcript uses for each speaker (demo names, or Homeowner 1 and 2)
   function nameOf(p) {
@@ -163,7 +166,7 @@ const BUYERUI = (() => {
     const top = pr[0] && TOPICS[pr[0].key] ? TOPICS[pr[0].key].short.toLowerCase() : null;
     const op = BUYER.opener(plan.style.key, top);
     const backup = F.data.f_bbackup && F.data.f_bbackup !== 'None' ? F.data.f_bbackup : null;
-    return `<div class="cue bcard"><div class="cue-h"><span>Present for a ${esc(plan.style.name)}${backup ? ` · backup ${esc(backup)}` : ''}</span><span class="pill plain">Know your buyer</span></div>
+    return `<div class="cue bcard"><div class="cue-h"><span>How to present: ${esc(plan.style.name)}${backup ? ` · backup ${esc(backup)}` : ''}</span><span class="pill plain">Know your buyer</span></div>
       ${plan.rows.map(([k, v]) => `<div class="brow"><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('')}
       ${op ? `<div class="bopen"><b>Try:</b> ${esc(op)}</div>` : ''}
       ${plan.notes.map(n => `<div class="bchecks">${esc(n)}</div>`).join('')}

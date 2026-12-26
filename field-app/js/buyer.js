@@ -5,9 +5,9 @@
    in-home sales process, and the presentation that follows it.
 
    1. Four buyer styles on two reads: pace (fast or measured) and
-      focus (results or people). Driver = fast + results,
-      Socializer = fast + people, Relater = measured + people,
-      Analytical = measured + results. Two readiness types sit on
+      focus (results or people). Get to the point = fast + results,
+      Paint the picture = fast + people, Step by step = measured + people,
+      Show the work = measured + results. Two readiness types sit on
       top: the Ready buyer (knows the system, features and budget)
       and the Disengaged buyer (not looking today).
    2. Five discovery questions. Each finds the comfort problem and
@@ -30,7 +30,7 @@
 const BUYER_STYLES = {
   driver: {
     key: 'driver',
-    name: 'Driver',
+    name: 'Get to the point',
     pace: 'fast',
     focus: 'results',
     open: 'The recommendation',
@@ -45,7 +45,7 @@ const BUYER_STYLES = {
   },
   socializer: {
     key: 'socializer',
-    name: 'Socializer',
+    name: 'Paint the picture',
     pace: 'fast',
     focus: 'people',
     open: 'What life at home will feel like',
@@ -60,7 +60,7 @@ const BUYER_STYLES = {
   },
   relater: {
     key: 'relater',
-    name: 'Relater',
+    name: 'Step by step',
     pace: 'measured',
     focus: 'people',
     open: 'What each person told you',
@@ -75,7 +75,7 @@ const BUYER_STYLES = {
   },
   analytical: {
     key: 'analytical',
-    name: 'Analytical',
+    name: 'Show the work',
     pace: 'measured',
     focus: 'results',
     open: 'How you reached the answer',
@@ -103,7 +103,21 @@ const BUYER_READY = {
     do: 'Ask: “Is this worth looking at today, or is the timing wrong?” If the timing is wrong, leave a written summary and go.',
   },
 };
-const BUYER_STYLE_OPTS = ['Driver', 'Socializer', 'Relater', 'Analytical', 'Ready buyer', 'Disengaged buyer'];
+const BUYER_STYLE_OPTS = [
+  'Get to the point',
+  'Paint the picture',
+  'Step by step',
+  'Show the work',
+  'Ready buyer',
+  'Disengaged buyer',
+];
+// The small line under each type on the pick buttons.
+const BUYER_STYLE_HINTS = {
+  'Get to the point': 'Fast · results',
+  'Paint the picture': 'Fast · people',
+  'Step by step': 'Measured · people',
+  'Show the work': 'Measured · results',
+};
 // The five discovery questions. listen: what each style tends to say first. axis: which read the answer sorts best.
 const BUYER_QS = [
   {
@@ -606,7 +620,7 @@ function _buyerFinish(r, repQs, data) {
   let style = null;
   const pick = (p, f) => Object.values(BUYER_STYLES).find(s => s.pace === p && s.focus === f);
   if (pace.sure && focus.sure) style = pick(pace.pick, focus.pick);
-  else if (pace.sure && pace.pick === 'fast' && mixed) style = BUYER_STYLES.socializer; // fast and mixed: start with Socializer, still pin down the result
+  else if (pace.sure && pace.pick === 'fast' && mixed) style = BUYER_STYLES.socializer; // fast and mixed: start with Paint the picture, still pin down the result
   // a backup: the strongest other style from direct cues, else the style one read away on the weaker read
   let backup = null;
   if (style) {
@@ -637,22 +651,22 @@ function _buyerFinish(r, repQs, data) {
   if (r.short >= 2 && r.urgency)
     warn.push({
       key: 'urgency',
-      text: 'Short, impatient answers may be stress from a broken system, not a Driver. Deal with the urgency, then read again.',
+      text: 'Short, impatient answers may be stress from a broken system, not a get-to-the-point buyer. Deal with the urgency, then read again.',
     });
   if (r.people >= 2 && data.k_bq3 !== 'done' && style && style.key === 'socializer' && r.turns < 6)
     warn.push({
       key: 'chatty',
-      text: 'Friendly and chatty may be good manners, not a Socializer. Wait for the answer to question 3.',
+      text: 'Friendly and chatty may be good manners, not a paint-the-picture buyer. Wait for the answer to question 3.',
     });
   if (repQs >= 3 && r.words < 30)
     warn.push({
       key: 'quiet',
-      text: 'Quiet may be doubt or discomfort, not a Relater. Ask: “What concerns you so far?”',
+      text: 'Quiet may be doubt or discomfort, not a step-by-step buyer. Ask: “What concerns you so far?”',
     });
   if (r.questions >= 3 && r.burned)
     warn.push({
       key: 'burned',
-      text: 'Lots of questions may come from a bad past experience, not an Analytical. Ask: “What happened last time?”',
+      text: 'Lots of questions may come from a bad past experience, not a show-the-work buyer. Ask: “What happened last time?”',
     });
   return {
     sp: r.sp,
@@ -820,11 +834,26 @@ const BUYER = {
   plan: buyerPlan,
   opener: buyerOpener,
   keyOf(name) {
-    const n = String(name || '').toLowerCase();
+    const n = String(name || '')
+      .trim()
+      .toLowerCase();
+    if (BUYER_STYLES[n]) return n; // a key, or a name saved before the plain labels (the same word)
     const s = Object.values(BUYER_STYLES).find(x => x.name.toLowerCase() === n);
     if (s) return s.key;
     const r = Object.values(BUYER_READY).find(x => x.name.toLowerCase() === n);
     return r ? r.key : null;
+  },
+  // A step saved before the plain labels keeps its old titles and type names in the published process; show today's.
+  fresh(f) {
+    if (!f || (f.id !== 'f_bstyle' && f.id !== 'f_bbackup')) return f;
+    const label = { 'Buyer type (lead style)': 'How they decide', 'Backup style': 'Backup' }[f.label] || f.label;
+    const options = (f.options || []).map(o => (BUYER_STYLES[String(o).toLowerCase()] || { name: o }).name);
+    return { ...f, label, options, hints: f.id === 'f_bstyle' ? f.hints || BUYER_STYLE_HINTS : f.hints };
+  },
+  // A value saved before the plain labels (an old one-word name) as today's label ("Step by step"); anything else unchanged.
+  label(v) {
+    const s = BUYER_STYLES[String(v || '').toLowerCase()];
+    return s ? s.name : v;
   },
   isStep(s) {
     return !!(s && (s.buyer || s.key === 'buyer'));
@@ -882,21 +911,22 @@ const BUYER = {
         {
           id: 'f_bstyle',
           type: 'pick',
-          label: 'Buyer type (lead style)',
+          label: 'How they decide',
           options: BUYER_STYLE_OPTS.slice(),
+          hints: BUYER_STYLE_HINTS,
           required: true,
           help: 'Coach suggests one from what it hears. You decide.',
           st: 'Job › Custom field (mock)',
-          demo: 'Relater',
+          demo: 'Step by step',
         },
         {
           id: 'f_bbackup',
           type: 'pick',
-          label: 'Backup style',
-          options: ['Driver', 'Socializer', 'Relater', 'Analytical', 'None'],
-          help: 'Most people are a blend: record a lead style and a backup.',
+          label: 'Backup',
+          options: ['Get to the point', 'Paint the picture', 'Step by step', 'Show the work', 'None'],
+          help: 'Most people are a blend: record a main read and a backup.',
           st: 'Job › Custom field (mock)',
-          demo: 'Socializer',
+          demo: 'Paint the picture',
         },
         {
           id: 'f_border',
@@ -922,7 +952,7 @@ const BUYER = {
           scope: 'step',
           phrases: BUYER_MISREADS.urgency.slice(),
           prompt:
-            'Deal with the urgency first. Short answers right now may be stress, not a Driver. Read again once they are calmer.',
+            'Deal with the urgency first. Short answers right now may be stress, not a get-to-the-point buyer. Read again once they are calmer.',
         }),
         trig('t_b_ready', {
           label: 'Homeowner already knows what they want',
@@ -946,7 +976,7 @@ const BUYER = {
           scope: 'step',
           phrases: BUYER_MISREADS.burned.slice(),
           prompt:
-            'Ask: “What happened last time?” Lots of questions may come from a bad experience, not an Analytical.',
+            'Ask: “What happened last time?” Lots of questions may come from a bad experience, not a show-the-work buyer.',
         }),
         trig('t_b_talk', {
           kind: 'talk',
@@ -973,13 +1003,14 @@ const BUYER = {
         trig('t_s_driver_long', {
           kind: 'monologue',
           style: 'driver',
-          label: 'Driver buyer: rep talks too long',
+          label: 'Get-to-the-point buyer: rep talks too long',
           minWords: 90,
-          prompt: 'Driver: brisk. The fix, the price and the soonest date, then stop and ask “Does this solve it?”',
+          prompt:
+            'Get to the point: brisk. The fix, the price and the soonest date, then stop and ask “Does this solve it?”',
         }),
         trig('t_s_social_specs', {
           style: 'socializer',
-          label: 'Socializer buyer: rep reads specs',
+          label: 'Paint-the-picture buyer: rep reads specs',
           who: 'rep',
           scope: 'after',
           phrases: [
@@ -994,11 +1025,11 @@ const BUYER = {
             'merv',
           ],
           prompt:
-            'Socializer: skip the spec sheet. Paint what life at home will feel like, then tie the price to what excited them.',
+            'Paint the picture: skip the spec sheet. Paint what life at home will feel like, then tie the price to what excited them.',
         }),
         trig('t_s_anal_round', {
           style: 'analytical',
-          label: 'Analytical buyer: rep rounds or says “trust me”',
+          label: 'Show-the-work buyer: rep rounds or says “trust me”',
           who: 'rep',
           scope: 'after',
           phrases: [
@@ -1011,11 +1042,11 @@ const BUYER = {
             'more or less',
             "don't worry about the numbers",
           ],
-          prompt: 'Analytical: no rounding or “trust me”. Itemize the price and show the numbers in writing.',
+          prompt: 'Show the work: no rounding or “trust me”. Itemize the price and show the numbers in writing.',
         }),
         trig('t_s_rel_pressure', {
           style: 'relater',
-          label: 'Relater buyer: rep pushes for a quick yes',
+          label: 'Step-by-step buyer: rep pushes for a quick yes',
           who: 'rep',
           scope: 'after',
           phrases: [
@@ -1029,7 +1060,7 @@ const BUYER = {
             'before i leave',
           ],
           prompt:
-            'Relater: no pressure for a quick yes. Explain calmly and leave room: “What would each of you need to feel good about this?”',
+            'Step by step: no pressure for a quick yes. Explain calmly and leave room: “What would each of you need to feel good about this?”',
         }),
       ],
     };

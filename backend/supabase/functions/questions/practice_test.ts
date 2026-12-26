@@ -32,11 +32,11 @@ Deno.test('every card has a brief, a buyer type and a hidden fact the prompt kee
 });
 
 Deno.test('the buyer type the rep picks changes how the homeowner plays', () => {
-  ok(practiceSystem('A', 'driver').includes('A Driver: brisk'), 'driver');
-  ok(practiceSystem('A', 'relater').includes('A Relater'), 'relater');
-  ok(practiceSystem('F', '').includes('A Driver'), 'card F default is a Driver');
+  ok(practiceSystem('A', 'driver').includes('A get-to-the-point buyer: brisk'), 'driver');
+  ok(practiceSystem('A', 'relater').includes('A step-by-step buyer'), 'relater');
+  ok(practiceSystem('F', '').includes('A get-to-the-point buyer'), 'card F default is a get-to-the-point buyer');
   ok(
-    validBuyer('Analytical', 'A') === 'analytical' &&
+    validBuyer('Show the work', 'A') === 'analytical' &&
       validBuyer('wizard', 'C') === 'disengaged' &&
       validBuyer('neutral', 'D') === 'relater',
     'valid buyer'

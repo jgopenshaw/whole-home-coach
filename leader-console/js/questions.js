@@ -10,8 +10,8 @@
       track, tags, and which buyer types a wording fits).
    2. QE_MUSTASKS: the five must-ask topics (system, comfort, dust, bills,
       household), each with a wording per buyer type.
-   3. QE_BUYERS: how the questions change for each buyer type (Driver,
-      Socializer, Relater, Analytical, Ready, Disengaged): which wordings
+   3. QE_BUYERS: how the questions change for each buyer type (Get to the point,
+      Paint the picture, Step by step, Show the work, Ready, Disengaged): which wordings
       win, the word limit, whether permission comes first, how far each
       ladder climbs. Only the questions change; the rules never do.
    4. qeTagAnswer(): signals in a homeowner answer (surface, vivid word,
@@ -221,7 +221,7 @@ function qeNewState(opts) {
   qeSetBuyer(s, o.buyer);
   return s;
 }
-/** Set or change the buyer type mid-visit ("Driver", "Ready buyer", the visit data {f_bstyle}, or a key). */
+/** Set or change the buyer type mid-visit ("Get to the point", "Ready buyer", the visit data {f_bstyle}, or a key). */
 function qeSetBuyer(state, v) {
   state.buyer = qeBuyerKey(v);
   return state;
@@ -1156,6 +1156,7 @@ if (typeof window !== 'undefined')
     QE_BUYERS,
     QE_STAGES,
     buyerKey: qeBuyerKey,
+    buyerLabel: qeBuyerLabel,
     tagAnswer: qeTagAnswer,
     newState: qeNewState,
     setBuyer: qeSetBuyer,

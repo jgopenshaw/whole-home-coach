@@ -142,6 +142,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 .chips button{border:2px solid var(--line);background:var(--surface);border-radius:999px;padding:10px 20px;min-height:var(--tap);font-size:var(--fs-m);font-weight:500}
 .chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.hintpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.hintpick button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;border:2px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 16px;min-height:72px;font-size:var(--fs-m);color:var(--ink)}
+.hintpick button b{font-weight:600}
+.hintpick button small{font-size:var(--fs-xs);color:var(--muted)}
+.hintpick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.hintpick button.on small{color:var(--accent)}
+@media (max-width:420px){.hintpick{grid-template-columns:minmax(0,1fr)}}
 .reading{display:flex;align-items:center;gap:8px}
 .reading .input{font-family:var(--f-mono);max-width:120px}
 .range{font-size:var(--fs-xs);color:var(--muted)}

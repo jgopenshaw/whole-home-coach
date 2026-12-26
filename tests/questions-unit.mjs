@@ -311,15 +311,15 @@ ok(
 // relater and disengaged: permission first
 ok(
   'relater: permission first',
-  Q.next(Q.newState({ buyer: 'Relater' })).id === 'permission',
-  Q.next(Q.newState({ buyer: 'Relater' }))
+  Q.next(Q.newState({ buyer: 'Step by step' })).id === 'permission',
+  Q.next(Q.newState({ buyer: 'Step by step' }))
 );
 ok('disengaged: permission first', Q.next(Q.newState({ buyer: 'Disengaged buyer' })).id === 'permission');
-ok('driver: no permission step', Q.next(Q.newState({ buyer: 'Driver' })).id !== 'permission');
+ok('driver: no permission step', Q.next(Q.newState({ buyer: 'Get to the point' })).id !== 'permission');
 // buyer set from the visit data, and changed mid-visit
-let st = Q.newState({ buyer: { f_bstyle: 'Analytical' } });
+let st = Q.newState({ buyer: { f_bstyle: 'Show the work' } });
 ok('buyer from visit data', st.buyer === 'analytical', st.buyer);
-Q.setBuyer(st, 'Socializer');
+Q.setBuyer(st, 'Paint the picture');
 ok('buyer changes mid-visit', st.buyer === 'socializer', st.buyer);
 ok('unknown buyer -> neutral', Q.newState({ buyer: 'Wizard' }).buyer === 'neutral');
 // ready buyer: fewer must-asks
@@ -558,7 +558,7 @@ const visit = buyer => {
   Q.update(v, H('The upstairs is miserable and the bills are crazy.'));
   return v;
 };
-st = visit('Relater');
+st = visit('Step by step');
 nx = Q.next(st);
 ok(
   'opening: the upfront agreement once they have said why they called',
@@ -622,26 +622,26 @@ const present = b => {
   return Q.next(v);
 };
 ok(
-  'present (Relater): their priority, about the person, in their words',
+  'present (Step by step): their priority, about the person, in their words',
   /^You said "My daughter being able to sleep in her own room"\. How would this be for your daughter\?$/.test(
-    present('Relater').question
+    present('Step by step').question
   ),
-  present('Relater')
+  present('Step by step')
 );
 ok(
-  'present (Driver): short, in their words',
-  /^Does this fix "My daughter being able to sleep in her own room"\?$/.test(present('Driver').question),
-  present('Driver')
+  'present (Get to the point): short, in their words',
+  /^Does this fix "My daughter being able to sleep in her own room"\?$/.test(present('Get to the point').question),
+  present('Get to the point')
 );
 ok(
-  'present (Analytical): how the option handles it',
-  /How does this option handle that\?$/.test(present('Analytical').question),
-  present('Analytical')
+  'present (Show the work): how the option handles it',
+  /How does this option handle that\?$/.test(present('Show the work').question),
+  present('Show the work')
 );
 ok(
   'present: the other pains are the alternates, in their words',
-  present('Relater').alternates.some(a => /\$420/.test(a.text)),
-  present('Relater').alternates
+  present('Step by step').alternates.some(a => /\$420/.test(a.text)),
+  present('Step by step').alternates
 );
 st.stage = 'present';
 const seenP = [];
@@ -787,7 +787,7 @@ ok('no sales close questions on the tech track', !Q.next(st) || !/right company/
       ['R', 'So you mentioned your daughter and the bills. Of everything, what matters most to fix first?'],
       ['H', 'My daughter sleeping.'],
     ]),
-    { track: 'sales', buyer: 'Relater' }
+    { track: 'sales', buyer: 'Step by step' }
   );
   const thin = Q.discoveryScore(
     mk([
@@ -885,6 +885,34 @@ ok('no sales close questions on the tech track', !Q.next(st) || !/right company/
   s2.stage = 'uncover';
   ok('learning: never breaks the six rules or skips must-asks', Q.checkQuestion(Q.next(s2).question, s2).ok);
   Q.applyYield({});
+}
+// Plain buyer labels: today's label, the key, and the one-word name an older visit saved all mean the same type.
+{
+  ok(
+    'buyer labels: a plain label, a key and an older saved name give the same type',
+    Q.buyerKey('Step by step') === 'relater' &&
+      Q.buyerKey('relater') === 'relater' &&
+      Q.buyerKey('Relater') === 'relater' &&
+      Q.buyerKey('Show the work') === 'analytical' &&
+      Q.buyerKey('Ready buyer') === 'ready' &&
+      Q.buyerKey({ f_bstyle: 'Get to the point' }) === 'driver' &&
+      Q.buyerKey('Paint the picture') === 'socializer' &&
+      Q.buyerKey('') === 'neutral'
+  );
+  ok(
+    'buyer labels: an older saved name shows as the plain label; unknown text is kept',
+    Q.buyerLabel('Analytical') === 'Show the work' &&
+      Q.buyerLabel('Socializer') === 'Paint the picture' &&
+      Q.buyerLabel('None') === 'None'
+  );
+  const shown = Object.values(Q.QE_BUYERS)
+    .map(b => b.name)
+    .join(' | ');
+  ok(
+    'buyer labels: no outside personality-system names on screen',
+    !/Driver|Socializer|Relater|Analytical/.test(shown),
+    shown
+  );
 }
 console.log(`${n - fails.length}/${n} passed`);
 if (fails.length) {

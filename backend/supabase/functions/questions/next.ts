@@ -134,7 +134,7 @@ export function nextSystem(v: NextInput): string {
   return [
     SYSTEM,
     b
-      ? `\n## This buyer\nThe consultant recorded this homeowner as a ${b.name}. Shape the wording for them: ${b.how} Only the wording and pacing change; every rule above still applies.`
+      ? `\n## This buyer\nThe consultant recorded how this homeowner decides as: ${b.name}. Shape the wording for them: ${b.how} Only the wording and pacing change; every rule above still applies.`
       : '\n## This buyer\nNot read yet: one open question, plainly worded.',
     v.buyerData ? buyerWriting(v.buyerData, 'questions') : '',
     '',

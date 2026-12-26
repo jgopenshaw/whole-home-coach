@@ -132,7 +132,19 @@ function fieldHTML(f) {
     ctl = `<textarea class="textarea" id="fv-${f.id}" data-fv="${f.id}" rows="3">${esc(v || '')}</textarea>`;
   if (f.type === 'reading')
     ctl = `<div class="reading"><input class="input" inputmode="decimal" id="fv-${f.id}" data-fv="${f.id}" value="${esc(v ?? '')}"><span class="mono">${esc(f.unit || '')}</span></div>`;
-  if (f.type === 'pick')
+  if (f.type === 'pick' && f.hints) {
+    // options with a hint are large two-line buttons; the rest stay as chips under them
+    const btn = o =>
+      `<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v === o ? 'on' : ''}" aria-pressed="${v === o}">${f.hints[o] ? `<b>${esc(o)}</b><small>${esc(f.hints[o])}</small>` : esc(o)}</button>`;
+    const opts = f.options || [];
+    ctl = `<div class="hintpick">${opts
+      .filter(o => f.hints[o])
+      .map(btn)
+      .join('')}</div><div class="chips">${opts
+      .filter(o => !f.hints[o])
+      .map(btn)
+      .join('')}</div>`;
+  } else if (f.type === 'pick')
     ctl = `<div class="chips">${(f.options || []).map(o => `<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v === o ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`;
   if (f.type === 'multi')
     ctl = `<div class="chips">${(f.options || []).map(o => `<button data-act="multi" data-fid="${f.id}" data-o="${esc(o)}" class="${Array.isArray(v) && v.includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`;

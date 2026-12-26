@@ -5,14 +5,14 @@ const ok = (c: unknown, m: string) => {
 const has = (t: string, s: string, m = '') => {
   if (!t.includes(s)) throw new Error((m ? m + ': ' : '') + 'missing ' + JSON.stringify(s) + ' in ' + t.slice(0, 400));
 };
-import { buyerLine, buyerOf, buyerOfData, buyerWriting, BUYER_REVIEW } from '../_shared/buyer.ts';
+import { buyerLine, buyerOf, buyerOfData, buyerWriting, styleKey, styleLabel, BUYER_REVIEW } from '../_shared/buyer.ts';
 import { buildPrompt } from './summary.ts';
 import { analysisSystem, SCHEMA, tidyBuyer, tidyAnalysis, type Analysis } from './analyze.ts';
 import { buildEmailPrompt, type EmailInput } from './email.ts';
 import { buildPrompt as draftPrompt, type DraftInput } from '../copilot/draft.ts';
 
 const picks = (style: string, extra: Record<string, string> = {}) => [
-  { label: 'Buyer type (lead style)', item_id: 'f_bstyle', kind: 'pick', value: style, passed: null, unit: null },
+  { label: 'How they decide', item_id: 'f_bstyle', kind: 'pick', value: style, passed: null, unit: null },
   ...Object.entries(extra).map(([k, v]) => ({
     label: k,
     item_id: k,
@@ -53,15 +53,15 @@ Deno.test('no buyer type recorded: nothing about buyer types in any prompt', () 
 
 Deno.test('the recorded type goes in the visit record once, and the email is shaped for it', () => {
   const v = visit(
-    picks('Relater', { f_bbackup: 'Socializer', f_border: 'How I got there first', f_bdetail: 'All of it' })
+    picks('Step by step', { f_bbackup: 'Paint the picture', f_border: 'How I got there first', f_bdetail: 'All of it' })
   );
   const rec = buildPrompt(v);
-  has(rec, 'Buyer type recorded by the employee: Relater (backup Socializer).');
+  has(rec, 'Buyer type recorded by the employee: Step by step (backup Paint the picture).');
   has(rec, 'asked for how we got there first');
   has(rec, 'all of it');
-  ok(!/f_bstyle|Buyer type \(lead style\): Relater/.test(rec), 'the pick is not repeated as a checklist line');
+  ok(!/f_bstyle|Buyer type \(lead style\): Step by step/.test(rec), 'the pick is not repeated as a checklist line');
   const e = buildEmailPrompt(v);
-  has(e, 'How this customer decides: Relater (backup Socializer)');
+  has(e, 'How this customer decides: Step by step (backup Paint the picture)');
   has(e, 'Open with how we reached the recommendation', 'their own answer (how we got there) beats the type');
   has(e, 'calm and unhurried');
   has(e, 'Only the delivery adapts');
@@ -69,15 +69,15 @@ Deno.test('the recorded type goes in the visit record once, and the email is sha
 });
 
 Deno.test('each style changes the delivery, never the recommendation or price', () => {
-  const d = buyerWriting({ style: 'Driver', backup: null, first: null, detail: null }, 'email');
+  const d = buyerWriting({ style: 'Get to the point', backup: null, first: null, detail: null }, 'email');
   has(d, 'Open with the recommendation, the price and the soonest date');
   has(d, 'brisk');
   has(d, 'Shall we pick a date?');
-  const a = buyerWriting({ style: 'Analytical', backup: null, first: null, detail: null }, 'email');
+  const a = buyerWriting({ style: 'Show the work', backup: null, first: null, detail: null }, 'email');
   has(a, 'numbers itemized, nothing rounded');
   has(a, 'trust me');
   const s = buyerWriting(
-    { style: 'Socializer', backup: null, first: 'Recommendation first', detail: 'Short version' },
+    { style: 'Paint the picture', backup: null, first: 'Recommendation first', detail: 'Short version' },
     'email'
   );
   has(s, 'Open with the recommendation.');
@@ -101,7 +101,7 @@ Deno.test('the review judges the buyer from what was said only, and stays inside
   // deno-lint-ignore no-explicit-any
   const sch = (SCHEMA as any).properties.buyer;
   ok(
-    sch && sch.properties.style.enum.includes('Relater') && sch.properties.style.enum.includes('unclear'),
+    sch && sch.properties.style.enum.includes('Step by step') && sch.properties.style.enum.includes('unclear'),
     'schema enum'
   );
   ok((SCHEMA as { required: string[] }).required.includes('buyer'), 'buyer required');
@@ -110,14 +110,14 @@ Deno.test('the review judges the buyer from what was said only, and stays inside
     focus: 'people',
     style: 'Grumpy',
     readiness: 'maybe',
-    backup: 'Driver',
+    backup: 'Get to the point',
     evidence: [
       { text: 'a', at: '0:01' },
       { text: 'b', at: '0:02' },
       { text: 'c', at: '0:03' },
       { text: 'd', at: '0:04' },
     ],
-    recorded: 'Relater',
+    recorded: 'Step by step',
     delivery_matched: 'yes' as unknown as boolean,
     note: 'x'.repeat(400),
   });
@@ -126,7 +126,7 @@ Deno.test('the review judges the buyer from what was said only, and stays inside
       b.focus === 'people' &&
       b.style === 'unclear' &&
       b.readiness === 'none' &&
-      b.backup === 'Driver',
+      b.backup === 'Get to the point',
     'values clamped ' + JSON.stringify(b)
   );
   ok(b.evidence.length === 3 && b.delivery_matched === null && b.note.length === 300, 'trimmed');
@@ -149,8 +149,8 @@ Deno.test('the review judges the buyer from what was said only, and stays inside
 });
 
 Deno.test("coach drafts get the buyer from the phone's data and advise the tech for that buyer", () => {
-  const b = buyerOfData({ f_bstyle: 'Analytical', f_border: 'Recommendation first', other: 'Karen said hi' });
-  ok(b && b.style === 'Analytical' && b.first === 'Recommendation first', 'from data');
+  const b = buyerOfData({ f_bstyle: 'Show the work', f_border: 'Recommendation first', other: 'Karen said hi' });
+  ok(b && b.style === 'Show the work' && b.first === 'Recommendation first', 'from data');
   ok(buyerOfData({}) === null && buyerOfData(null) === null, 'none');
   const v: DraftInput = {
     company: 'Sample Home Services',
@@ -167,9 +167,28 @@ Deno.test("coach drafts get the buyer from the phone's data and advise the tech 
     buyer: b,
   };
   const p = draftPrompt(v);
-  has(p, 'How this customer decides: Analytical');
+  has(p, 'How this customer decides: Show the work');
   has(p, 'Open with the recommendation.');
   has(p, 'advice to the tech');
   ok(!/How this customer decides/.test(draftPrompt({ ...v, buyer: null })), 'no buyer, no guidance');
   ok(buyerLine(null) === '', 'empty line');
+});
+
+Deno.test("plain buyer labels: older saved names still work and show as today's label", () => {
+  ok(
+    styleKey('Step by step') === 'relater' && styleKey('relater') === 'relater' && styleKey('Relater') === 'relater',
+    'key'
+  );
+  ok(styleKey('Ready buyer') === 'ready buyer' && styleKey('None') === null && styleKey('') === null, 'other values');
+  ok(styleLabel('Analytical') === 'Show the work' && styleLabel('None') === 'None', 'label');
+  const old = buyerOf(picks('Relater', { f_bbackup: 'Socializer' }));
+  ok(
+    old && old.style === 'Step by step' && old.backup === 'Paint the picture',
+    'a visit saved before the plain labels'
+  );
+  has(buyerWriting(old, 'email'), 'How this customer decides: Step by step (backup Paint the picture)');
+  ok(
+    !/Driver|Socializer|Relater|Analytical/.test(buyerWriting(old, 'email') + BUYER_REVIEW),
+    'no old names reach the AI'
+  );
 });

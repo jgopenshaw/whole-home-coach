@@ -2,7 +2,7 @@
 //  - sales visit (demo): the card on discovery, the must-ask for the buyer type, the reason; a homeowner line opens a
 //    door and the card climbs (facts -> effect, about the person they named); "Asked it" -> "Pause", then the next
 //    question after they answer; their words show as quotes; a habit chip after a closed question; quiet mode hides it
-//  - the buyer type from Know your buyer changes the question (Driver vs Analytical), and changes mid-visit
+//  - the buyer type from Know your buyer changes the question (Get to the point vs Show the work), and changes mid-visit
 //  - no audio (consent declined): tap the topic and what they said, and the engine still picks the next question
 //  - the summary step: the recap in their words; steps without the coach show no card
 //  - the full demo autoplay runs with the card on every coached step, no errors
@@ -71,19 +71,19 @@ const q = async p => (await p.textContent('#qeQ').catch(() => '')).trim();
   await p.click('[data-act=qeasked]');
   await say(p, 'H', 'No, that sounds fair.');
   check('the agreement is recorded', await p.evaluate(() => F.qe.st.contract === 'agreed'));
-  // go to discovery with the buyer read as Driver
+  // go to discovery with the buyer read as Get to the point
   await p.evaluate(() => {
-    F.data.f_bstyle = 'Driver';
+    F.data.f_bstyle = 'Get to the point';
     F.idx = visibleSteps().findIndex(s => s.key === 'discovery');
     renderField();
   });
   await p.waitForSelector('#qeQ');
   check(
-    'discovery: they said "the bills are crazy" in the opening, so it digs there first, short for a Driver',
+    'discovery: they said "the bills are crazy" in the opening, so it digs there first, short for a get-to-the-point buyer',
     /bill/i.test(await q(p)) && (await q(p)).split(/\s+/).length <= 12,
     await q(p)
   );
-  check('discovery: says who it is for', /Driver/.test(await p.textContent('#qeCard .qe-h')));
+  check('discovery: says who it is for', /Get to the point/.test(await p.textContent('#qeCard .qe-h')));
   await p.click('[data-act=qeasked]');
   await p.waitForTimeout(100);
   check(
@@ -115,13 +115,13 @@ const q = async p => (await p.textContent('#qeQ').catch(() => '')).trim();
   // the buyer type changes mid-visit
   const asDriver = await q(p);
   await p.evaluate(() => {
-    F.data.f_bstyle = 'Analytical';
+    F.data.f_bstyle = 'Show the work';
     F.qe.sug = null;
     refresh();
   });
   check(
-    'buyer changed to Analytical: the card says so',
-    /Analytical/.test(await p.textContent('#qeCard .qe-h')),
+    'buyer changed to Show the work: the card says so',
+    /Show the work/.test(await p.textContent('#qeCard .qe-h')),
     await p.textContent('#qeCard .qe-h')
   );
   // quiet mode
@@ -397,7 +397,7 @@ for (const role of ['tech', 'sales']) {
     /#1 priority: “my mom”/.test(mon) &&
       /Upfront agreement: agreed/.test(mon) &&
       /How does that affect your mom\?/.test(mon) &&
-      /Driver/.test(mon) &&
+      /Get to the point/.test(mon) &&
       /System · Effect/.test(mon) &&
       /my mom lives with us/.test(mon) &&
       /Closed ×2/.test(mon),

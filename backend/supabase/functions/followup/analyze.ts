@@ -78,7 +78,7 @@ export type BuyerReview = {
   delivery_matched: boolean | null;
   note: string;
 };
-const STYLE_ENUM = ['Driver', 'Socializer', 'Relater', 'Analytical', 'unclear'];
+const STYLE_ENUM = ['Get to the point', 'Paint the picture', 'Step by step', 'Show the work', 'unclear'];
 
 const s = { type: 'string' } as const;
 const quoteAt = {
@@ -200,7 +200,10 @@ export const SCHEMA = {
         focus: { type: 'string', enum: ['results', 'people', 'mixed', 'unclear'] },
         style: { type: 'string', enum: STYLE_ENUM },
         readiness: { type: 'string', enum: ['ready', 'disengaged', 'none'] },
-        backup: { type: 'string', enum: ['Driver', 'Socializer', 'Relater', 'Analytical', 'none'] },
+        backup: {
+          type: 'string',
+          enum: ['Get to the point', 'Paint the picture', 'Step by step', 'Show the work', 'none'],
+        },
         evidence: { type: 'array', items: quoteAt },
         recorded: s,
         delivery_matched: { type: ['boolean', 'null'] },
@@ -340,7 +343,7 @@ export function tidyBuyer(b: BuyerReview | null | undefined): BuyerReview {
     focus: pick(x.focus, ['results', 'people', 'mixed', 'unclear'], 'unclear'),
     style: pick(x.style, STYLE_ENUM, 'unclear'),
     readiness: pick(x.readiness, ['ready', 'disengaged', 'none'], 'none'),
-    backup: pick(x.backup, ['Driver', 'Socializer', 'Relater', 'Analytical', 'none'], 'none'),
+    backup: pick(x.backup, ['Get to the point', 'Paint the picture', 'Step by step', 'Show the work', 'none'], 'none'),
     evidence: (x.evidence || []).filter(e => e && e.text).slice(0, 3),
     recorded: String(x.recorded || 'none').slice(0, 40),
     delivery_matched: typeof x.delivery_matched === 'boolean' ? x.delivery_matched : null,

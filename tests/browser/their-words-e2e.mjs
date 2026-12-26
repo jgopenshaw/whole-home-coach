@@ -75,7 +75,7 @@ await p.evaluate(() => {
   F.consent = 'yes';
   F.screen = 'step';
   F.iid = Backend.uuid();
-  F.data.f_bstyle = 'Relater';
+  F.data.f_bstyle = 'Step by step';
   F.idx = visibleSteps().findIndex(s => s.key === 'discovery');
   V.view = 'visit';
   render();

@@ -63,13 +63,13 @@ const lastHo = async page => (await page.locator('#qpTx .tx.ho').last().textCont
   await page.click('#qpCard [data-act=qpbuyer][data-k=driver]');
   check(
     'demo: the buyer type explains how to ask',
-    /Driver: Short and results-first/.test(await page.textContent('#qpCard'))
+    /Get to the point: Short and results-first/.test(await page.textContent('#qpCard'))
   );
   await page.click('#qpStart');
   await page.waitForSelector('#qpIn');
   check(
     'demo: the run says the card and the buyer',
-    /Card F · Run it till it dies · playing a Driver/.test(await page.textContent('#qpCard'))
+    /Card F · Run it till it dies · playing the homeowner as: Get to the point/.test(await page.textContent('#qpCard'))
   );
   // a closed question: a short answer, a flag and a better question
   await ask(page, 'Did it have any problems?');
@@ -375,7 +375,7 @@ const lastHo = async page => (await page.locator('#qpTx .tx.ho').last().textCont
     /2 runs, average 73\/100, best 82\/100/.test(t) &&
       /Trailing "or" ×3/.test(t) &&
       /Closed questions ×3/.test(t) &&
-      /Card F · Driver/.test(t) &&
+      /Card F · Get to the point/.test(t) &&
       /Card C · Disengaged buyer/.test(t),
     t
   );
