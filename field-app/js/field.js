@@ -53,6 +53,7 @@ function stepHTML() {
   const vs = visibleSteps();
   if (F.idx >= vs.length) F.idx = vs.length - 1;
   const s = vs[F.idx];
+  if (window.CAPS) CAPS.prepare(s); // reads what is new first, so the whole screen shows the same moment
   const stt = stepStatus(s);
   const prog = vs
     .map((x, i) => `<i class="${i < F.idx || stepStatus(x).done ? 'done' : ''} ${i === F.idx ? 'cur' : ''}"></i>`)
@@ -72,12 +73,15 @@ function stepHTML() {
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${window.CAPS ? CAPS.cardsHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
     ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${sendBackHTML(s)}
-    ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields).map(fieldHTML).join('')}
+    ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields)
+      .filter(f => !(window.CAPS && CAPS.DRAWN.has(f.id)))
+      .map(fieldHTML)
+      .join('')}
     ${whyHTML(s)}
   </div>
   <div class="ph-foot">
@@ -210,6 +214,7 @@ function fieldHTML(f) {
     </div>`;
   }
   let ctl = '';
+  if (f.from === 'lead_sources') return leadSourceHTML(f, v);
   if (f.type === 'task')
     return `<button class="q task ${v === 'done' ? 'passed' : ''}" data-act="task" data-fid="${f.id}" aria-pressed="${v === 'done'}"><span class="tbox">${v === 'done' ? '✓' : ''}</span><span><span class="q-label" style="margin:0"><span>${esc(f.label)} ${star}</span></span>${help}</span></button>`;
   if (f.type === 'text') ctl = `<input class="input" id="fv-${f.id}" data-fv="${f.id}" value="${esc(v || '')}">`;
@@ -235,6 +240,16 @@ function fieldHTML(f) {
     ctl = `<div class="chips">${(f.options || []).map(o => `<button data-act="multi" data-fid="${f.id}" data-o="${esc(o)}" class="${Array.isArray(v) && v.includes(o) ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`;
   if (f.type === 'photo') ctl = photosHTML(f, v);
   return `<div class="q"><div class="q-label"><span>${CT(f.label)} ${star}</span>${AF('badge', f.id)}</div>${AF('sugg', f.id)}${help}${ctl}</div>`;
+}
+/** The company's own lead sources (Admin › Company details), one tap. */
+function leadSourceHTML(f, v) {
+  const names = (CompanyProfile.get().lead_sources || []).map(x => x && x.name).filter(Boolean);
+  const chips = names.map(
+    o =>
+      `<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v === o ? 'on' : ''}" aria-pressed="${v === o}">${esc(o)}</button>`
+  );
+  return `<div class="q" id="leadSource"><div class="q-label"><span>${CT(f.label)}</span></div>
+    ${names.length ? `<div class="chips">${chips.join('')}</div>` : `<div>${CompanyProfile.html('{{lead_sources}}')}</div>`}</div>`;
 }
 function findingsHTML() {
   const ch = allChecks();

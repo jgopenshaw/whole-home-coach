@@ -96,6 +96,8 @@ jobs:
           grep -q "ALL COMPANY PROFILE TESTS PASSED" company.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/template_drafts_test.sql | tee drafts.out
           grep -q "ALL TEMPLATE DRAFT TESTS PASSED" drafts.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/captures_test.sql | tee captures.out
+          grep -q "ALL CAPTURES TESTS PASSED" captures.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check

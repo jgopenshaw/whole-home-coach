@@ -272,6 +272,7 @@
     }
     (s.fields || []).forEach(f => {
       if (f.type === 'photo' || f.type === 'task') return;
+      if (f.from || (window.CAPS && CAPS.THEIRS.has(f.id))) return; // the rep keeps these with a tap (js/captures.js)
       const q = {
         key: f.id,
         label: f.label + ' ' + (f.help || ''),
@@ -293,6 +294,32 @@
     });
     return out;
   }
+
+  /* Expert template picks whose choices are too short to find word by word ("Not sure", "Now", "One"): what each one
+     sounds like. A choice not listed is only ever tapped. A question is never an answer. */
+  const SOUNDS_LIKE = {
+    e_bids: {
+      'Getting other bids':
+        /\b(other|more|another|couple( of)?|few|three|several) (other )?(bids?|quotes?|estimates?)\b|\bshopping around\b/i,
+      'Only seeing us': /\byou('re| are) the only (one|company)|\bonly (seeing|talking to|calling) you\b/i,
+    },
+    e_priceguard: { 'Yes: “It depends on your price”': /\bdepends (up)?on (your|the) price\b/i },
+    e_timing: {
+      Now: /\b(as soon as (possible|we can|you can)|right away|asap|this week|need it now)\b/i,
+      'This season':
+        /\bthis (season|summer|winter|spring|fall)\b.*\b(done|fixed|installed|in)\b|\bbefore (it gets|the) (hot|cold|heat|summer|winter)\b/i,
+      'Next season': /\b(wait|hold off|put it off)\b.*\bnext (season|summer|winter|spring|fall|year)\b/i,
+    },
+    e_others: {
+      None: /\b(you('re| are) the (first|only)|haven'?t (talked|spoken) to (any|anyone)|no other (quotes|bids|companies))\b/i,
+      One: /\b(one|1) other (company|quote|bid|estimate)\b/i,
+      Several: /\b(couple( of)?|two|three|few|several|2|3) (other )?(companies|quotes|bids|estimates)\b/i,
+    },
+    e_budget: {
+      Monthly: /\b(monthly|per month|a month|payments?|financ\w*)\b/i,
+      'All at once': /\b(all at once|pay (it )?(in )?(cash|full)|write a check|up front)\b/i,
+    },
+  };
 
   /* ---------- matching one line ---------- */
   function phraseRx(label) {
@@ -395,6 +422,12 @@
           const v = NEG.test(low) ? q.opts.find(o => /^no$/i.test(o.l)) : q.opts.find(o => /^yes$/i.test(o.l));
           if (v) hits.push({ q, v: v.v, label: v.l });
         }
+        return;
+      }
+      const sounds = s.questionSet && SOUNDS_LIKE[q.key];
+      if (sounds) {
+        const o = !/\?\s*$/.test(text) && q.opts.find(x => sounds[x.l] && sounds[x.l].test(text));
+        if (o) hits.push({ q, v: o.v, label: o.l });
         return;
       }
       if (q.storyField) {

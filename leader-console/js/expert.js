@@ -20,6 +20,7 @@
                  sendBack: {field: {answer: step id}}}; Next checks it, and moving on early needs a reason (js/exits.js)
      watchOuts   common mistakes to flag
      captures    what the app records in this step
+     fields      a pick with from: 'lead_sources' takes its choices from Company details
      comm        true: a communication step, the Question coach is on (qe.on)
      questionSet the step's questions in the library ('expert.<key>', js/questions-expert.js)
      qe.wholeHome  Discovery only: also ask the whole-home must-asks (off unless a leader turns it on)
@@ -94,10 +95,11 @@ function expertSeed() {
         'Skipping the review of your last appointment',
         'Not asking that every decision-maker be there',
       ],
-      captures: ['The improved question for today'],
+      captures: ['Lead source', 'The improved question for today'],
       fields: [
         t('e_recap', 'Review your last appointment’s recap and pick 1–2 questions to ask better today'),
         t('e_lead', 'Read the lead source and notes'),
+        pick('e_lead_source', 'How did this lead reach us?', [], { from: 'lead_sources', demo: 'Referral' }),
         t('e_history', 'Read any service history and tech findings', '', { required: false }),
         t('e_home', 'Look up the home: square feet, year built, stories, systems'),
         t('e_incent', 'Load current incentives and financing'),
@@ -548,7 +550,7 @@ function expertSeed() {
       coach: 'Two yeses before any price. A no sends you back to the step that question belongs to.',
       keyLines: [
         'So far, how do you feel about us as a company?',
-        'How about {{lead_source}}? Are you comfortable with them?',
+        'How comfortable are you with {{lead_source}}?',
         'Do these two options fix {{top_pain}} and {{pain_2}}?',
         'So now it just comes down to which one meets your financial needs. Shall we look at that?',
       ],

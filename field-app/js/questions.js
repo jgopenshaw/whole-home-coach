@@ -724,6 +724,8 @@ function qeClimb(s, topic, why) {
   return qeOut(s, ranked, { rung, topic, stage: 'ladder', why });
 }
 function qeTopPain(s) {
+  const kept = (s.expert && s.expert.kept) || [];
+  if (kept.length) return kept[0]; // the rep marked their #1
   let best = null;
   for (const k in s.topics) {
     const T = s.topics[k];
@@ -968,10 +970,11 @@ function qeLadderNext(s, a, topLimit) {
       if (r) return r;
     }
   }
-  // 4. an open ladder on a stated pain
+  // 4. an open ladder on a stated pain, their #1 first
+  const topPain = qeTopPain(s);
   const order = Object.keys(s.topics)
     .filter(k => k !== 'general' && s.topics[k].pain > 0)
-    .sort((x, y) => s.topics[y].pain - s.topics[x].pain);
+    .sort((x, y) => (y === topPain) - (x === topPain) || s.topics[y].pain - s.topics[x].pain);
   for (const k of order) {
     const T = s.topics[k];
     const top = k === order[0];
@@ -1233,6 +1236,11 @@ if (typeof window !== 'undefined')
     QE_OBJECTION_FLOW,
     fill: qeExpertFill,
     mustKeys: qeMustKeys,
+    mustAsked: qeMustAsked,
+    mirror: qeMirror,
+    expertRow: qeExpertRow,
+    topicsOf: qeTopicsOf,
+    justFacts: qeJustFacts,
     subOf: qeSubOf,
     subProgress: qeSubProgress,
   };

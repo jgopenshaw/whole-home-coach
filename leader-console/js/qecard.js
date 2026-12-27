@@ -25,6 +25,9 @@
    questions and rules (js/questions-expert.js). A scripted line shows as "Say this" with its follow-up question;
    Discovery shows its sub-stages above the question; step 11 offers the office call only once price is the only open
    question. The AI never rewords a question on the steps whose questions go in order.
+   With the field captures (0.44.0, js/captures.js, field app only) Discovery's card shows what they just said with a
+   mirroring tip, or the must-asks still open; step 8's paired priorities are two buttons; and the rep's kept pains
+   replace the engine's guesses in "Present with their words" and in what is saved.
    ========================================================= */
 const QE_STEP_STAGE = {
   // sales consultation
@@ -219,6 +222,7 @@ const QEUI = (() => {
       open,
       isolated: ticked('e_isolate') && open === 'price',
       agreed: /^Yes/.test(d.e_agreed || ''),
+      kept: window.CAPS ? CAPS.topics() : [],
       bids: d.e_bids === 'Getting other bids',
       priceEarly: /^Yes/.test(d.e_priceguard || ''),
       missing: !!d.e_dm && d.e_dm !== 'All here',
@@ -320,7 +324,13 @@ const QEUI = (() => {
         q.wait = false;
         due = true;
         heard = true;
+        if (window.CAPS) CAPS.heard(at, st, l.text); // words the rep may want to keep
       }
+    }
+    // a pair of priorities stays until the rep taps the one they picked, unless the homeowner raises something else
+    if (q.sug && q.sug.pair && (st.expert || {}).key === 'options' && !(heard && st.lastAnswer.objection)) {
+      due = false;
+      q.wait = false;
     }
     if (due && c.on) {
       pick(q);
@@ -334,6 +344,15 @@ const QEUI = (() => {
     q.alt = false;
     const ex = q.st.expert;
     if (q.sug && ex && ex.key === 'discovery') q.sub = q.sug.sub = Questions.subOf(q.sug);
+  }
+  /** They picked one of a pair of priorities (or both): keep it, and go on to the next question. */
+  function pair(which) {
+    const q = state(),
+      s = q.sug;
+    if (!s || !s.pair) return;
+    if (window.CAPS) CAPS.addPriorities(which === 'both' ? s.pair : [s.pair[+which]]);
+    if (!q.st.asked.includes(s.id)) q.st.asked.push(s.id);
+    q.sug = null; // the next one is picked with the new priority in hand
   }
   /** Skip a scripted line: it is not offered again this visit. */
   function skip() {
@@ -369,6 +388,23 @@ const QEUI = (() => {
     q.tapTopic = null;
     pick(q);
   }
+  /** The engine's brief, with the pains the rep kept in place of the ones it guessed (Expert template). */
+  function keptBrief(st) {
+    const br = Questions.brief(st),
+      kept = window.CAPS && CAPS.brief();
+    if (!kept) return br;
+    return Object.assign({}, br, {
+      priority: { topic: kept[0].topic, text: kept[0].text },
+      pains: kept.map(p => ({
+        topic: p.topic || 'general',
+        label: p.topic || '',
+        quote: p.text,
+        person: p.person,
+        rung: p.rung,
+        top: p.top,
+      })),
+    });
+  }
   /** Present with their words: the #1 priority, each pain in their words, who it affects, and the upfront agreement. */
   function briefHTML(st, stage) {
     if (stage === 'followup' && st.earlier) {
@@ -385,7 +421,7 @@ const QEUI = (() => {
         <div class="tip">Upfront agreement at the visit: ${e.contract === 'agreed' ? 'agreed' : e.contract === 'open' ? 'they had a concern' : 'not set'}.</div></div>`;
     }
     if (!['summary', 'present', 'commit', 'objection'].includes(stage) && !st.objection) return '';
-    const br = Questions.brief(st);
+    const br = keptBrief(st);
     if (!br.pains.length && !br.priority && !br.contract) return '';
     const ag =
       br.contract === 'agreed'
@@ -418,6 +454,26 @@ const QEUI = (() => {
       })
       .join('')}</ol>`;
   }
+  /** Discovery only: the must-asks still open, or their words and a mirroring tip. */
+  function heardHTML(q) {
+    const st = q.st;
+    if (!st.expert || st.expert.key !== 'discovery' || !q.sug) return '';
+    if (q.sub === 'must') {
+      const left = Questions.mustKeys(st).filter(k => !Questions.mustAsked(st, k));
+      return left.length
+        ? `<div class="tip" id="qeLeft"><b>Still to ask:</b> ${left.map(k => esc(QE_MUST_LABEL[k])).join(', ')}</div>`
+        : '';
+    }
+    const a = st.lastAnswer,
+      words = a && a.text.split(/\s+/).length;
+    const said = a && (words <= 14 ? a.text : a.quotes[0]);
+    if (q.sub !== 'ladder' || !said || words < 3) return '';
+    const mirror = Questions.mirror(a.text) && Questions.mirror(said);
+    return `<div class="tip" id="qeSaid">They said: “${esc(said.replace(/[.!]+$/, ''))}”</div>${mirror ? `<div class="qe-mirror" id="qeMirror"><b>Or just mirror:</b> “${esc(mirror)}” Then wait.</div>` : ''}`;
+  }
+  const pairHTML = s => `<div class="qe-q" id="qeQ">${esc(s.question)}</div><div class="tip">Tap the one they pick</div>
+      <div class="qe-pair">${s.pair.map((x, i) => `<button class="btn primary" data-act="qepair" data-i="${i}">${esc(x)}</button>`).join('')}</div>
+      <div class="qe-acts"><button class="btn small" data-act="qepair" data-i="both">Both matter</button><button class="btn small" data-act="qepass">Skip</button></div>`;
   const noteHTML = s =>
     `<div class="qe-note" id="qeNote" role="note"><b aria-hidden="true">!</b><span>${esc(s.note)}</span></div>`;
   /** A scripted line: words to say, then the question to ask. */
@@ -449,16 +505,19 @@ const QEUI = (() => {
     const quotes = st.quotes.slice(-3).reverse();
     const flag = q.flag && Date.now() - q.flag.at < 8000 ? q.flag : null;
     const pausing = q.wait && q.pauseAt && Date.now() - q.pauseAt < 3000;
+    // Discovery with the capture cards: their words are in the cards right below
+    const onCards = !!window.CAPS && !!st.expert && st.expert.key === 'discovery';
     const subs = subsHTML(q),
       say = !!(s && s.scripted && !q.wait),
       label = s && !q.wait && s.label;
-    const head = `<div class="qe-h"><span class="eyebrow">Next question${label ? ' · ' + esc(label) : s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span>${s && s.source === 'ai' && !q.wait ? '<span class="pill ai" id="qeAi">AI</span>' : ''}${s && s.source === 'leader' && !q.wait ? `<span class="pill lead" id="qeLead">From ${esc(s.from || 'your leader')}</span>` : ''}${s && s.chip && !q.wait ? `<span class="pill plain" id="qeChip">${esc(s.chip)}</span>` : `<span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span>`}<button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
+    const head = `<div class="qe-h"><span class="eyebrow">Next question${label ? ' · ' + esc(label) : s && s.rung ? ' · ' + esc(QE_RUNG_LABEL[s.rung]) : ''}</span>${s && s.source === 'ai' && !q.wait ? '<span class="pill ai" id="qeAi">AI</span>' : ''}${s && s.source === 'leader' && !q.wait ? `<span class="pill lead" id="qeLead">From ${esc(s.from || 'your leader')}</span>` : ''}${s && s.chip && !q.wait ? `<span class="pill plain" id="qeChip">${esc(s.chip)}</span>` : st.expert && B === Questions.QE_BUYERS.neutral ? '' : `<span class="pill plain" title="${esc(B.how)}">${esc(B.name)}</span>`}<button class="btn small" data-act="qequiet" aria-label="Hide the question coach">Quiet</button></div>`;
     let body;
-    if (q.wait)
+    if (s && s.pair && window.CAPS) body = pairHTML(s);
+    else if (q.wait)
       body = `<div class="qe-wait" id="qeWait">${pausing ? 'Pause. Count to three.' : 'Let them answer.'}</div><div><button class="btn small" data-act="qeskip">Next question anyway</button></div>`;
     else if (!s) body = `<div class="tip">Nothing to ask right now. Keep listening.</div>`;
     else
-      body = `<div class="qe-q" id="qeQ">${esc(s.question)}</div><div class="tip">${esc(s.why || '')}${s.stage && s.stage !== 'ladder' && s.stage !== 'uncover' && !s.inOrder && !subs ? ' · ' + esc(QE_STAGE_LABEL[s.stage] || s.stage) : ''}</div>${s.after ? `<div class="qe-then">After a yes, say: <b>${esc(s.after)}</b></div>` : ''}${s.note ? noteHTML(s) : ''}
+      body = `<div class="qe-q" id="qeQ">${esc(s.question)}</div>${heardHTML(q) || `<div class="tip">${esc(s.why || '')}${s.stage && s.stage !== 'ladder' && s.stage !== 'uncover' && !s.inOrder && !subs ? ' · ' + esc(QE_STAGE_LABEL[s.stage] || s.stage) : ''}</div>`}${s.after ? `<div class="qe-then">After a yes, say: <b>${esc(s.after)}</b></div>` : ''}${s.note ? noteHTML(s) : ''}
       <div class="qe-acts"><button class="btn small primary" data-act="qeasked">Asked it</button>${(s.alternates || []).length ? `<button class="btn small" data-act="qealt" aria-expanded="${q.alt}">Other wording</button>` : ''}</div>
       ${q.alt ? `<div class="qe-alts">${s.alternates.map((a, i) => `<button class="qe-altbtn" data-act="qeuse" data-i="${i}"><small>${{ softer: 'Softer', deeper: 'Deeper', say: 'Say' }[a.style] || 'Softer'}</small>${esc(a.text)}</button>`).join('')}</div>` : ''}`;
     const taps = hearing()
@@ -474,8 +533,8 @@ const QEUI = (() => {
     return `<div class="qe-card${say ? ' qe-saying' : ''}" id="qeCard">${say ? sayHTML(s) : head + subs + body}
       ${flag ? `<div class="qe-flag" id="qeFlag"><b>${esc(QE_FLAG_LABEL[flag.type] || flag.type)}.</b> ${esc(flag.fix || '')}</div>` : ''}
       ${subs || (s && s.inOrder) || (st.expert && st.expert.key === 'objections') ? '' : `<div class="qp-dots" aria-label="Must-asks">${must}</div>`}
-      ${['summary', 'present', 'commit'].includes(q.stage) ? '' : quotes.length ? `<div class="qe-quotes">${quotes.map(x => `<span>“${esc(x.text)}”</span>`).join('')}</div>` : ''}
-      ${briefHTML(st, q.stage)}
+      ${['summary', 'present', 'commit'].includes(q.stage) || onCards ? '' : quotes.length ? `<div class="qe-quotes">${quotes.map(x => `<span>“${esc(x.text)}”</span>`).join('')}</div>` : ''}
+      ${onCards ? '' : briefHTML(st, q.stage)}
       ${taps}</div>`;
   }
 
@@ -510,7 +569,7 @@ const QEUI = (() => {
   function record() {
     if (!on() || !F.qe || !F.qe.st) return undefined;
     const st = F.qe.st,
-      br = Questions.brief(st);
+      br = keptBrief(st);
     if (!br.priority && !br.pains.length && !br.contract) return undefined;
     return {
       v: 1,
@@ -521,7 +580,10 @@ const QEUI = (() => {
       pains: br.pains
         .map(p => {
           // the #1 priority is kept above; under its topic keep their own best words too
-          const q = p.top && p.quote === (br.priority && br.priority.text) ? Questions.bestQuote(st, p.topic) : null;
+          const q =
+            !(window.CAPS && CAPS.brief()) && p.top && p.quote === (br.priority && br.priority.text)
+              ? Questions.bestQuote(st, p.topic)
+              : null;
           return {
             topic: p.topic,
             quote: q ? q.text.replace(/[.!?]+$/, '') : p.quote,
@@ -600,7 +662,7 @@ const QEUI = (() => {
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
   }
-  return { conf, sync, pick, skip, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier, leaderAsk };
+  return { conf, sync, pick, skip, pair, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier, leaderAsk };
 })();
 window.QEUI = QEUI;
 
@@ -630,6 +692,10 @@ Object.assign(ACT, {
     const q = QEUI.state();
     q.wait = false;
     QEUI.pick(q);
+    refresh();
+  },
+  qepair: a => {
+    QEUI.pair(a.dataset.i);
     refresh();
   },
   qepass: () => {

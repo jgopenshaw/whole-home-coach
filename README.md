@@ -56,6 +56,14 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## The homeowner's words, kept with one tap (new in 0.44.0)
+
+- **The Expert in the Room only.** The app suggests what the homeowner just said; the rep taps Keep or Not this. Reasons, up to three pains with a ladder each, rooms, people, what they want, priorities and the lead source.
+- **Used later:** the key lines, the next question, the home assessment and the options use the kept words. The partner question shows only for partner leads.
+- **Leaders** see “What they told us” on the visit page.
+- **Privacy:** these words never go to the learning store. Migration `20261227000029_captures_stay_home.sql`.
+- **Tests:** `tests/browser/field-captures-e2e.mjs`, `tests/questions-unit.mjs`, `backend/tests/captures_test.sql`. See docs/EXPERT_IN_THE_ROOM.md.
+
 ## The Expert in the Room asks its own questions (new in 0.43.0)
 
 - **Its own library:** on that template's steps, the Question coach uses 187 questions written for it, in the order of the process. Other templates are unchanged.

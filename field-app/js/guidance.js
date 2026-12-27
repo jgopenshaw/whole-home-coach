@@ -43,6 +43,7 @@ const GUIDE_FIELD_PH = {
   e_room: 'room',
   e_outcome: 'desired_outcome',
   e_priorities: 'priority',
+  e_lead_source: 'lead_source',
 };
 const GUIDE = (() => {
   const PH = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;
@@ -61,15 +62,32 @@ const GUIDE = (() => {
         const k = f.ph || GUIDE_FIELD_PH[f.id];
         if (!k || out[k] != null) continue;
         const v = (data || {})[f.id];
-        if (!blank(v)) out[k] = Array.isArray(v) ? v.join(', ') : String(v);
+        if (blank(v)) continue;
+        out[k] = Array.isArray(v) ? v.join(', ') : String(v);
+        if (k === 'priority') out[k] = out[k].split(',')[0].trim(); // the first one they picked
       }
     return out;
+  }
+  /** Their words inside a sentence the rep says: no full stop, no capital in the middle, "their daughter" as "your
+      daughter". before: the text in front of them. */
+  const PLAIN =
+    /^(the|a|an|my|our|your|their|his|her|its|we|you|they|he|she|it|it['’]s|there|everyone|everything|nobody|someone|this|that|these|those|when|every|all|no|not|upstairs|downstairs|quiet|fresher|smaller|better|higher|lower|lowest|more|longer|quick|trouble-free|simpler|getting)\b/i;
+  function spoken(key, value, before) {
+    let v = String(value == null ? '' : value)
+      .trim()
+      .replace(/[.!]+$/, '');
+    if (key === 'person' || key === 'room')
+      v = v.replace(/\b(my|our|their)\b/gi, m => (/^[A-Z]/.test(m) ? 'Your' : 'your'));
+    const middle = /[^\s.?!:“"]\s*$/.test(before || '');
+    return middle && isLive(key) && key !== 'lead_source' && PLAIN.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v;
   }
   /** Key lines to show now, and those held back until something is captured. */
   function lines(step, liveVals) {
     const show = [],
       held = [];
+    const partner = !!(window.CompanyProfile && CompanyProfile.isPartner((liveVals || {}).lead_source));
     for (const raw of list(step && step.keyLines)) {
+      if (keysOf(raw).includes('lead_source') && !partner) continue; // only a lead that came through a partner
       const need = keysOf(raw).filter(k => isLive(k) && blank((liveVals || {})[k]));
       if (need.length) {
         held.push({ text: raw, need });
@@ -119,6 +137,20 @@ const GUIDE = (() => {
     const words = Object.keys(GUIDE_LIVE).map(k => ({ key: k, label: k.replace(/_/g, ' ') }));
     return { words, company };
   }
-  return { LIVE: GUIDE_LIVE, keysOf, isLive, live, lines, heldNote, questions, hasWhy, list, fromText, toText, tokens };
+  return {
+    LIVE: GUIDE_LIVE,
+    keysOf,
+    isLive,
+    live,
+    spoken,
+    lines,
+    heldNote,
+    questions,
+    hasWhy,
+    list,
+    fromText,
+    toText,
+    tokens,
+  };
 })();
 if (typeof window !== 'undefined') window.GUIDE = GUIDE;

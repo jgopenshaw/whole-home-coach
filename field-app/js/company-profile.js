@@ -80,7 +80,7 @@ const COMPANY_FIELDS = [
     kind: 'sources',
     max: 60,
     help: 'Mark a partner (for example a retail partner): the price check-in then asks about them',
-    used: 'Step 9, Check in before price',
+    used: 'Step 1, Prepare, and step 9, Check in before price',
   },
   {
     key: 'price_range_low',
@@ -243,7 +243,8 @@ const CompanyProfile = (() => {
     while ((m = PH.exec(s))) {
       out += escH(s.slice(last, m.index));
       const k = m[1];
-      if (live && live[k] != null && String(live[k]).trim()) out += `<b class="theirwords">${escH(live[k])}</b>`;
+      if (live && live[k] != null && String(live[k]).trim())
+        out += `<b class="theirwords">${escH(typeof GUIDE !== 'undefined' ? GUIDE.spoken(k, live[k], s.slice(0, m.index)) : live[k])}</b>`;
       else if (isFilled(k, p)) out += escH(valueText(k, p));
       else if (isLiveKey(k)) out += `<span class="ph-wait">${escH(liveLabel(k))}</span>`;
       else

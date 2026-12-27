@@ -302,6 +302,7 @@ function renderVisit() {
      ${summaryCardHTML(b)}
      ${reviewCardHTML(b)}
      ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
+     ${toldUsHTML(b)}
      ${visitQuestionsHTML(b)}
      ${finishLinesHTML(b)}
      ${reviewHTML(b)}
@@ -339,10 +340,59 @@ function renderVisit() {
     </div>`;
 }
 
+/* ---------- What they told us (0.44.0) ----------
+   The homeowner's words the rep kept in The Expert in the Room (field_data.captures, js/captures.js on the phone).
+   Only on visits that have them; older visits keep the short "In their words" list. */
+function toldUsHTML(b) {
+  const c = (b.field_data || {}).captures;
+  if (!c) return '';
+  const quote = t => `“${esc(t)}”`;
+  const row = (label, body) => (body ? `<div class="told-row"><b>${label}</b><div>${body}</div></div>` : '');
+  const RUNGS = ['facts', 'effect', 'future', 'fix'];
+  const ladder = p => {
+    if (p.shares) return '<div class="tip">Same topic as the pain above</div>';
+    if (!p.topic) return '';
+    const at = RUNGS.indexOf(p.rung);
+    return `<ol class="told-ladder" aria-label="Ladder">${RUNGS.map((r, i) => `<li class="${i <= at ? 'done' : ''}">${esc(QE_RUNG_LABEL[r])}${i <= at ? ' ✓' : ''}</li>`).join('')}</ol>`;
+  };
+  const list = v => (Array.isArray(v) ? v : []);
+  const reasons = list(c.reasons)
+    .map((r, i) => `<div>${i + 1}. ${quote(r.text)}</div>`)
+    .join('');
+  const pains = list(c.pains)
+    .map(
+      (p, i) =>
+        `<div class="told-pain">${i ? quote(p.text) : `<b>#1 ${quote(p.text)}</b>`}${p.person ? ` · ${esc(String(p.person).replace(/^Their/, 'their'))}` : ''}${p.room ? ` · ${esc(p.room.toLowerCase())}` : ''}${ladder(p)}</div>`
+    )
+    .join('');
+  const parts = list(c.parts)
+    .map(
+      x =>
+        `<span class="pill ${x.done && !(x.of && x.n < x.of) ? 'pass' : 'plain'}">${esc(x.label)}${x.of ? ` ${+x.n || 0} of ${+x.of}` : x.done ? ' ✓' : ''}</span>`
+    )
+    .join('');
+  const missed = list(c.missed);
+  return `<div class="card" id="toldUs"><div class="rec-top"><h3>What they told us</h3>${c.lead ? `<span class="muted">Lead source: ${esc(c.lead)}</span>` : ''}</div>
+    ${row('Why they called', reasons)}${row('What bothers them', pains)}${row('What they want', c.outcome && quote(c.outcome))}
+    ${row('Where to start', c.room && esc(c.room))}${row('People', c.people && esc(c.people))}
+    ${row('Priorities', list(c.priorities).map(esc).join(', '))}
+    ${row('Discovery', parts && `<div class="told-parts">${parts}</div>${missed.length ? `<div>Not asked: ${missed.map(k => esc(QE_MUST_LABEL[k] || k)).join(', ')}</div>` : ''}`)}</div>`;
+}
+
 /* ---------- Questions on a visit (upgrade 31) ----------
    What the homeowner said, in their words (saved by the phone in field_data.qe), and the questions the employee asked,
    replayed through the Question Engine from the transcript: how many, how many open, how deep each must-ask went,
    and the habits to work on. The full discovery score comes with the call review. */
+/** The short list for visits saved before the field captures (0.44.0): what the Question Engine heard. */
+const wordsHTML = w => `<span class="eyebrow">In their words</span>
+      ${w.priority ? `<div class="qe-pain top"><b>#1 priority</b> “${esc(w.priority)}”</div>` : ''}
+      ${(w.pains || [])
+        .filter(p => p.quote !== w.priority)
+        .map(
+          p =>
+            `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.topic)}</b> “${esc(p.quote)}”${p.person ? ` <span class="muted">· ${esc(String(p.person).replace(/^your /, 'their '))}</span>` : ''}</div>`
+        )
+        .join('')}`;
 function visitQuestionsHTML(b) {
   if (!window.Questions) return '';
   const w = (b.field_data || {}).qe || null,
@@ -376,15 +426,7 @@ function visitQuestionsHTML(b) {
   };
   const top = w && (w.priority || ((w.pains || [])[0] && w.pains[0].quote));
   const words = w
-    ? `<span class="eyebrow">In their words</span>
-      ${w.priority ? `<div class="qe-pain top"><b>#1 priority</b> “${esc(w.priority)}”</div>` : ''}
-      ${(w.pains || [])
-        .filter(p => p.quote !== w.priority)
-        .map(
-          p =>
-            `<div class="qe-pain"><b>${esc(QE_MUST_LABEL[p.topic] || p.topic)}</b> “${esc(p.quote)}”${p.person ? ` <span class="muted">· ${esc(String(p.person).replace(/^your /, 'their '))}</span>` : ''}</div>`
-        )
-        .join('')}
+    ? `${(b.field_data || {}).captures ? '' : wordsHTML(w)}
       <div class="tip">Upfront agreement: ${w.contract === 'agreed' ? 'agreed' : w.contract === 'open' ? 'they raised a concern' : w.contract === 'asked' ? 'asked, no clear answer' : 'not set'}${w.buyer && w.buyer !== 'neutral' ? ` · Buyer: ${esc((Questions.QE_BUYERS[w.buyer] || {}).name || w.buyer)}` : ''}</div>
       ${top ? `<div class="tip"><b>Rehash opener:</b> “When we met, you said "${esc(top)}". Is that still going on?”</div>` : ''}`
     : '';

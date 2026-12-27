@@ -162,7 +162,7 @@ A question whose slot can't be filled is never offered.
 
 Ids look like `ladder.any.effect.2` (with `s` or `t` before the number on sales-only or tech-only groups). They are kept for learning later. **Add new questions at the end of a group; never reorder.** The tests check that every library question passes the six rules. The Fix group keeps its old ids (`ladder.any.tie.2`), so what was learned about those questions is kept.
 
-**The Expert in the Room has its own library and order** (`js/questions-expert.js`, 0.43.0). It is used only on that template's steps, and those steps never use `QE_LIBRARY`. See `EXPERT_IN_THE_ROOM.md`.
+**The Expert in the Room has its own library and order** (`js/questions-expert.js`, 0.43.0). It is used only on that template's steps, and those steps never use `QE_LIBRARY`. The pains the rep keeps (`kept`, their #1 first) decide which ladder is climbed first (0.44.0). See `EXPERT_IN_THE_ROOM.md`.
 
 ## Practice questions
 

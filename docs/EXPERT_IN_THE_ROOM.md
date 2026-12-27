@@ -114,8 +114,8 @@ The Question coach uses this template's own library on its steps (`js/questions-
   a part's checklist item moves on. Budget and payment questions wait for Qualify.
 - **Other bids and price, early:** step 2 has its own lines for “we're getting other quotes” and “it depends on your
   price”. Price is not worked before Qualify.
-- **The partner question** (9.03) shows only when the lead source is a partner in Company details and the visit has
-  recorded that lead source. No step records it yet, so for now it does not show.
+- **The partner question** (9.03) and its key line show only when the lead source picked in step 1 is marked as a
+  partner in Company details.
 - **The office call** (11.61 to 11.63) shows only when the company and the solution are both a yes and price is the only
   open question: the homeowner said nothing else is in the way, or the rep picked the price as the open question and ticked “isolate it”. Every one of its
   lines carries the reminder that any extra incentive must be real and within the company's rules. 11.63 quotes the
@@ -127,7 +127,34 @@ The Question coach uses this template's own library on its steps (`js/questions-
 Every question is checked against the six rules by `tests/questions-unit.mjs`. Two lines have an approved exception or
 a changed wording: see the comments and `allow` in the file.
 
+## Field captures (0.44.0)
+
+What the homeowner says is kept in their own words with one tap, and later steps use it. Code:
+`field-app/js/captures.js` (field app only). The words go in the template's own fields, so finish lines and key lines
+work as before, and copies of the template work too.
+
+- **The app suggests, the rep decides.** Each homeowner answer is read right after the Question Engine has read it. A
+  suggestion waits in a “Heard just now” box with **Keep** and **Not this**. Nothing goes into the visit before Keep. With no
+  audio, or with “Off, I'll type” in Settings, the rep types.
+- **Step 1, lead source:** one tap from Company details. Optional. An empty list shows the “Fill this in” marker.
+- **Step 2, why they called us:** up to three reasons.
+- **Step 5, what bothers them:** up to three pains. The first is #1; **Make it #1** changes it. Each shows its ladder
+  (the engine's rung for that topic) and what to ask next. The coach climbs #1 first, and the step's finish line waits for
+  #1 to reach Future. Two pains on the same topic share one ladder.
+- **Step 5, where and who, what they want:** rooms and people as chips. The room marked “start here” is where step 6 begins.
+- **Step 8, priorities:** the paired questions show their two choices as buttons, with **Both matter** and **Skip**. The first
+  priority is the one used in the key lines.
+- **Discovery ticks its own checklist** as each part is finished. An item the rep unticks stays unticked.
+- **Mirroring tip:** on the ladder, their last one to three words as a question. It never shows when they mention health, loss
+  or money trouble (`QE_NO_MIRROR` in `js/questions-expert.js`), and the coach does not play those words back either.
+- **Automatic filling** (`js/autofill.js`) no longer writes in the fields that hold their words. Short picks, such as
+  Other bids and Timing, are filled only by phrases that clearly mean them.
+- **Saved with the visit** in `field_data.captures`. Leaders see “What they told us” on the visit page, with the must-asks that
+  were not asked. Older visits keep the short “In their words” list. The kept pains also replace the engine's guesses in
+  `field_data.qe`, which the job notes, the follow-up email and later calls use.
+- **Privacy:** these words never go to the learning store. See `DATA_PRIVACY.md`.
+
 ## Coming in the next upgrades
 
-More of what the rep hears gets a place to be captured (such as the lead source), the Prepare step shows the rep's
-weakest questions from their last visit, and engine-written questions can be promoted into the library.
+The Prepare step shows the rep's weakest questions from their last visit, and engine-written questions can be promoted
+into the library.

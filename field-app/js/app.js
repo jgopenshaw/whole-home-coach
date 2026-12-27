@@ -719,6 +719,7 @@ Object.assign(ACT, {
     const fid = a.dataset.fid;
     F.data[fid] = F.data[fid] === 'done' ? undefined : 'done';
     if (window.BUYERUI) BUYERUI.onTask(fid);
+    if (window.CAPS) CAPS.onTask(fid);
     renderField._keep = true;
     renderField();
   },
