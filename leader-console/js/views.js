@@ -378,7 +378,7 @@ function fieldRow(s, f, i) {
     const hasRange = f.type === 'check' || f.type === 'reading';
     detail = `<div class="fr-detail">
       <label class="lbl"><span>Instructions for the tech</span><input class="input" id="fh-${f.id}" data-fb="help" data-fid="${f.id}" value="${esc(f.help || '')}"></label>
-      ${f.type === 'pick' || f.type === 'multi' ? `<label class="lbl"><span>Choices (comma separated)</span><input class="input" id="fo-${f.id}" data-fb="options" data-fid="${f.id}" value="${esc((f.options || []).join(', '))}"></label>` : ''}
+      ${f.from === 'lead_sources' ? '<div class="tip">The choices are your lead sources, from Admin › Company details.</div>' : f.type === 'pick' || f.type === 'multi' ? `<label class="lbl"><span>Choices (comma separated)</span><input class="input" id="fo-${f.id}" data-fb="options" data-fid="${f.id}" value="${esc((f.options || []).join(', '))}"></label>` : ''}
       ${
         hasRange
           ? `<div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -977,7 +977,11 @@ function publishChecks(t) {
     for (const f of s.fields || []) {
       if (!String(f.label || '').trim())
         P_.push({ text: `An item on "${s.title || 'a step'}" has no name.`, sid: s.id, fid: f.id });
-      if ((f.type === 'pick' || f.type === 'multi') && (f.options || []).filter(x => String(x).trim()).length < 2)
+      if (
+        (f.type === 'pick' || f.type === 'multi') &&
+        !f.from &&
+        (f.options || []).filter(x => String(x).trim()).length < 2
+      )
         P_.push({
           text: `"${f.label || 'A pick list'}" on "${s.title}" needs at least two choices.`,
           sid: s.id,

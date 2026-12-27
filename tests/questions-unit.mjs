@@ -1288,6 +1288,50 @@ ok(
     ok('an objection on another step is met with step 11 questions', Q.next(s).id === 'x11.03', Q.next(s));
   }
 
+  // field captures (0.44.0): the rep's #1 pain, the paired priorities, mirroring
+  {
+    const s = step('discovery', { kept: ['bills', 'comfort'], done: { situation: true, must: true } });
+    ok(
+      'kept pains: the ladder starts on the #1, though neither was heard',
+      Q.next(s).topic === 'bills' && Q.next(s).stage === 'ladder',
+      Q.next(s)
+    );
+    Q.setExpert(s, Object.assign({}, s.expert, { kept: ['comfort', 'bills'] }));
+    ok('kept pains: a new #1 is climbed first', Q.next(s).topic === 'comfort', Q.next(s));
+    const ladder = st => Q.subProgress(st).find(x => x.key === 'ladder').done;
+    s.topics.bills.rung = 'future';
+    ok('the ladder part waits for the #1, not for another pain', !ladder(s));
+    s.topics.comfort.rung = 'future';
+    ok('the ladder part is done once the #1 reaches Future', ladder(s));
+    const odd = step('discovery', { kept: [null, 'bills'] });
+    odd.topics.bills.rung = 'fix';
+    ok('a #1 with no known topic never counts as climbed because of another pain', !ladder(odd));
+
+    const pairs = play(step('options', { vals: VALS })).filter(r => r.pair);
+    ok(
+      'step 8: every paired question gives its two choices, and says which of three it is',
+      pairs.length === 3 &&
+        pairs[1].pair.join('|') === 'Fresher air|Getting rid of hot and cold spots' &&
+        pairs.map(r => r.label).join() === '1 of 3,2 of 3,3 of 3',
+      pairs
+    );
+    for (const [said, want] of [
+      ["It's like an oven up there.", 'Like an oven?'],
+      ['She sleeps on the couch all summer.', 'All summer?'],
+      ['Our power bill was $480 in July.', '$480 in July?'],
+      ['It wakes up my daughter.', 'Daughter?'],
+      ['Yes.', null],
+      ['It really bothers me.', null],
+      ['She has asthma and the dust makes it worse.', null],
+      ['It was hard since my dad passed away.', null],
+      ['We lost him last summer.', null],
+      ['Honestly we can barely afford the bills now.', null],
+      ['He got laid off this spring.', null],
+      ['What do you mean by that?', null],
+    ])
+      ok('mirror: ' + said, Q.mirror(said) === want, Q.mirror(said));
+  }
+
   // buyer types change the order, not the questions
   ok(
     'step 7: a buyer type gets the question that suits it first',

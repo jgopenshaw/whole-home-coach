@@ -595,7 +595,8 @@ const QE_PRICE_EARLY = /\bdepends (up)?on (your|the) price\b/i;
 
 /** Turn the Expert rules on for a step, or off with null.
     x: {key, whole, partner, vals: {placeholder: text}, done: {sub-stage: true}, company, solution: 'yes'|'no'|null,
-        open: an objection kind or null, isolated, agreed, bids, priceEarly, missing, has: {timing, quotes, budget}} */
+        open: an objection kind or null, isolated, agreed, bids, priceEarly, missing, has: {timing, quotes, budget},
+        kept: [topics of the pains the rep kept, their #1 first]} */
 function qeSetExpert(s, x) {
   const was = s.expert || {};
   const known = x && (QE_FLOW[x.key] || x.key === 'discovery' || x.key === 'objections');
@@ -605,6 +606,12 @@ function qeSetExpert(s, x) {
   if (x.key === 'objections' && was.key !== 'objections')
     s.objection = (s.lastAnswer && s.lastAnswer.objection) || null;
   if (x.open && (x.open !== was.open || !s.objection)) s.objection = x.open; // the rep's pick wins
+  // a pain the rep kept is a pain, also when it was typed in and never heard
+  for (const k of x.kept || []) {
+    const T = qeTopic(s, k);
+    T.pain = Math.max(T.pain, 1);
+    T.opened = true;
+  }
   return s;
 }
 const qeIsolated = s => s.isolated === true || !!s.expert.isolated;
@@ -650,12 +657,17 @@ function qeExpertFillText(text, s, topic) {
   const out = String(text || '')
     .replace('{season}', qeSeason(s))
     .replace(/(["“]?)\{\{\s*([a-z0-9_]+)\s*\}\}/g, (m, open, k) => {
-      // what they just said beats what was typed in earlier
-      const heard = k === 'quote' ? latest(s.quotes).text : k === 'person' ? latest(s.people).your : null;
+      // what they just said beats what was typed in earlier; words about health, loss or money trouble are not played back
+      const heard =
+        k === 'quote'
+          ? latest(s.quotes.filter(x => !QE_NO_MIRROR.test(x.text))).text
+          : k === 'person'
+            ? latest(s.people).your
+            : null;
       const v = String(heard || vals[k] || '').trim();
       if (!v) missing = true;
       if (k === 'person' || k === 'room')
-        return open + v.replace(/^(my|our|their)\b/i, 'your').replace(/^(the|a|an)\b/i, w => w.toLowerCase());
+        return open + v.replace(/\b(my|our|their)\b/gi, 'your').replace(/^(the|a|an)\b/i, w => w.toLowerCase());
       if (!QE_THEIR_WORDS.includes(k)) return open + v;
       const said = v.replace(/[.!?]+$/, '').replace(/"/g, '');
       return open ? open + said : `"${said}"`;
@@ -699,9 +711,15 @@ function qeFlowAlternates(rest) {
     .filter(Boolean)
     .map((r, i) => ({ text: r.text, style: r.q.type === 'label' ? 'say' : i ? 'deeper' : 'softer', id: r.q.id }));
 }
+/** "Which matters more: fresher air or lower cost?" gives the two choices: ['Fresher air', 'Lower cost']. */
+function qePair(q) {
+  const m = q.part === 'priorities' && /:\s*(.+?) or (.+)\?$/.exec(q.text);
+  return m ? [m[1], m[2]].map(x => x.charAt(0).toUpperCase() + x.slice(1)) : null;
+}
 function qeFlowNext(s, set, flow) {
   const p = qeFlowPick(s, set, flow);
   if (!p) return null;
+  const pair = qePair(p.first.q);
   const { q, text } = p.first,
     then = q.then ? qeExpertRow(q.then).text : null,
     office = p.part === 'office';
@@ -718,13 +736,50 @@ function qeFlowNext(s, set, flow) {
     topic: 'general',
     stage: q.stage,
     why: p.why,
-    label: p.label || null,
+    label: p.label || (pair && qePairCount(s, set, p.part, flow)) || null,
+    pair,
     chip: office ? QE_OFFICE_CHIP : null,
     note: office ? QE_OFFICE_NOTE : null,
     buyer: s.buyer,
     how: (QE_BUYERS[s.buyer] || QE_BUYERS.neutral).how,
     source: 'rules',
   };
+}
+
+/** "2 of 3": which of the part's questions this is. */
+function qePairCount(s, set, part, flow) {
+  const of = flow.find(f => f[0] === part)[1],
+    n = QE_EXPERT.filter(q => q.set === set && q.part === part && s.asked.includes(q.id)).length;
+  return `${n + 1} of ${of}`;
+}
+
+/* ---- mirroring: their last few words, said back as a question. A tip in Discovery, never on something painful. ---- */
+const QE_NO_MIRROR =
+  /\b(sick|ill|hospital|surgery|asthma\w*|allerg\w*|doctor|passed away|funeral|widow\w*|grief|griev\w*|laid off|afford|struggl\w*|behind on|tight on money|money('?s| is) tight|bankrupt\w*|chemo\w*|stroke|heart|oxygen|breath\w*|pregnan\w*|disab\w*|migraine\w*|headaches?|health|pain|we lost|lost (him|her|my|our))\b/i;
+const QE_MIRROR_TAIL =
+  /[\s,]+(up there|down there|in there|out there|there|you know|i guess|i think|though|too|anyway|right now|now|honestly|really|basically)$/i;
+const QE_MIRROR_WEAK = new Set(
+  "a an the up down out off over and but or so of in on at to for from with by as that this is it's its was were are be been am it he she we i i'm i've i'd they you there just very my our your his her their then than when if because about into gets got get has have had do does did".split(
+    ' '
+  )
+);
+function qeMirror(text) {
+  const t = String(text || '').trim();
+  if (QE_NO_MIRROR.test(t) || QE_SENSITIVE.test(t) || /\?\s*$/.test(t)) return null;
+  // the last sentence, without the words people trail off with
+  let c = (t.match(/[^.!?;]+/g) || []).pop() || '';
+  c = c.trim().replace(/[,\s]+$/, '');
+  while (QE_MIRROR_TAIL.test(c)) c = c.replace(QE_MIRROR_TAIL, '');
+  const all = c.split(/\s+/).filter(Boolean);
+  if (all.length < 3) return null;
+  let w = all.slice(-3).map(x => x.replace(/^["“”(]+|["“”),:]+$/g, ''));
+  const key = w.findIndex(x => /^(all|every|never|like|no)$/i.test(x));
+  if (key > 0) w = w.slice(key);
+  while (w.length && QE_MIRROR_WEAK.has(w[0].toLowerCase().replace('’', "'"))) w = w.slice(1);
+  if (!w.length || QE_MIRROR_WEAK.has(w[w.length - 1].toLowerCase().replace('’', "'"))) return null;
+  if (/^(me|us|i|myself|ourselves)$/i.test(w[w.length - 1])) return null;
+  const out = w.join(' ').replace(/\b(my|our)\b/gi, 'your');
+  return out.charAt(0).toUpperCase() + out.slice(1) + '?';
 }
 
 /* ---- what the engine hears on an Expert step ---- */

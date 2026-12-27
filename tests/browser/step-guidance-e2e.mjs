@@ -103,7 +103,7 @@ const block = p => p.route(/huggingface|jsdelivr|emqx|hivemq|fonts\.g/, r => r.a
   );
   check(
     'all three captured: the line shows their words in blue, escaped',
-    r2.n === 8 && !r2.held && r2.blue.length === 3 && r2.blue[2] === 'You showed up <b>on time</b>' && !r2.injected,
+    r2.n === 8 && !r2.held && r2.blue.length === 3 && r2.blue[2] === 'you showed up <b>on time</b>' && !r2.injected,
     r2
   );
 

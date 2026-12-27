@@ -40,9 +40,11 @@ What the copy contains: `learning.interactions` (track, month, ZIP3 region, proc
 
 Transcript text is only copied when recording consent was given, and only up to the moment a customer asked to stop.
 
+**The homeowner's words the rep keeps or types are not copied (0.44.0).** `learning.is_their_words()` leaves out of `learning.checklist` every free-text answer on a step of The Expert in the Room (reasons, pains, rooms, people, what they want, priorities and the rest), also in a company's own copy; the lead source, which can name a partner; and, on any other template, a free-text answer whose label says it holds their words. Before 0.44.0 these were copied with names removed; migration `20261227000029_captures_stay_home.sql` also takes those earlier copies out. The visit keeps everything, inside the company. Tested in `backend/tests/captures_test.sql`, which searches the whole learning store.
+
 ## Redaction
 
-Every transcript line and every free-text answer is passed through `learning.redact`, which replaces:
+Every transcript line and every free-text answer that is copied is passed through `learning.redact`, which replaces:
 
 | Found | Becomes |
 |---|---|
