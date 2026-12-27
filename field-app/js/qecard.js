@@ -306,6 +306,7 @@ const QEUI = (() => {
       Questions.update(st, sp ? { sp, text: l.text, at: l.at } : { text: l.text, at: l.at });
       const last = st.log[st.log.length - 1];
       if (st.log.length > before && last.who === 'rep') {
+        if (window.PREP) PREP.heard(at, l.text, l.si); // the question they prepared for today
         const f = (st.lastRep.flags || []).find(x => x.type !== 'long_for_buyer');
         if (f) {
           q.flag = { type: f.type, fix: f.fix, at: Date.now() };
@@ -363,6 +364,7 @@ const QEUI = (() => {
   function asked(text) {
     const q = state(),
       s = q.sug;
+    if (window.PREP) PREP.heard(curStep(), text);
     if (s && s.scripted && !s.then) {
       // only words to say: nothing to wait for, so go on to the question after it
       Questions.update(q.st, { sp: 'R', text });

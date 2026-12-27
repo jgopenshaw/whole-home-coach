@@ -272,7 +272,7 @@
     }
     (s.fields || []).forEach(f => {
       if (f.type === 'photo' || f.type === 'task') return;
-      if (f.from || (window.CAPS && CAPS.THEIRS.has(f.id))) return; // the rep keeps these with a tap (js/captures.js)
+      if (f.from || (window.CAPS && CAPS.THEIRS.has(f.id)) || (window.PREP && PREP.DRAWN.has(f.id))) return; // the rep keeps these with a tap (js/captures.js, js/prepare.js)
       const q = {
         key: f.id,
         label: f.label + ' ' + (f.help || ''),

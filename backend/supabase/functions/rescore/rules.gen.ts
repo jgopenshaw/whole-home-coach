@@ -1591,15 +1591,88 @@ function qeNoQuotes(t) {
     .replace(/"[^"]*"|“[^”]*”/g, 'that')
     .replace(/\bthat,? what does that\b/i, 'that, what does it');
 }
+/* ---- the questions to ask better next time (0.45.0) ----
+   Up to two of the rep's own weak questions, each a different habit, for step 1 of The Expert in the Room (js/prepare.js).
+   Order: a question asked right after an opening they missed, then leading, closed and two at once. `better` is the id of
+   an approved question of that template on the same subject, or null when none fits. A question that touches health,
+   loss or money trouble is never kept. Sales visits only. */
+const QE_WEAK = ['opening', 'leading', 'closed', 'stacked'];
+/* What a question is about, first match wins, and the template's question for it. */
+const QE_BETTER = [
+  [/\bhot water\b|\bwater heater\b|\bshowers?\b/i, 'x5.17'],
+  [/\b(tap|drinking|hard) water\b|\bwater (taste|quality|in your)/i, 'x5.18'],
+  [/\bhow old\b|\bage of\b|\byears old\b/i, 'x5.04'],
+  [/\bservic(e|ed|ing)\b|\bworked on\b|\brepair(s|ed)?\b|\bmaint(ained|enance)\b|\btune.?up\b/i, 'x5.05'],
+  [/\b(lived?|been) (here|in (the|this|your) (home|house)) long\b|\bhow long have you (lived|been)\b/i, 'x5.01'],
+  [/\b(stay|staying|move|moving|sell|selling)\b.*\b(here|home|house|soon)\b/i, 'x5.02'],
+  [/\bthermostat\b/i, 'x5.06'],
+  [/\blives? (here|with you)\b|\b(kids|children|pets)\b/i, 'x5.03'],
+  [/\b(other|another|any) (quotes?|bids?|compan(y|ies)|estimates?)\b/i, 'x5.84'],
+  [/\b(financ\w*|pay (cash|monthly)|monthly payments?)\b/i, 'x5.87'],
+  [/\bbudget\b|\bprice range\b|\bspend\b/i, 'x5.86'],
+  [/\bdecisions?\b|\bdeciding\b|\bdecision.?maker/i, 'x5.80'],
+  [/\b(when|how soon|ready)\b.*\b(start|install(ed)?|done|replaced?)\b|\btiming\b/i, 'x5.82'],
+  [/\b(any(thing)?|other|something) (else|other (concerns?|problems?|issues?))\b/i, 'x5.67'],
+  [
+    /\b(working|running|doing) (ok|okay|fine|well|good|all right|alright)\b|\b(any|having) (problems?|issues?|trouble)\b/i,
+    'x5.10',
+  ],
+  [/\b(which|what|any) rooms?\b|\buneven\b|\b(hot|cold) spots?\b/i, 'x5.11'],
+];
+const QE_BETTER_TOPIC = {
+  system: 'x5.10',
+  comfort: 'x5.11',
+  dust: 'x5.13',
+  bills: 'x5.14',
+  household: 'x5.15',
+  noise: 'x5.16',
+  repairs: 'x5.05',
+};
+/* One rung further down the ladder than the one reached. */
+const QE_DEEPER = { none: 'x5.30', facts: 'x5.30', effect: 'x5.40', future: 'x5.50', fix: 'x5.54' };
+const qeDeeper = rung => QE_DEEPER[rung] || QE_DEEPER.none;
+const qePainful = t => QE_NO_MIRROR.test(t) || QE_SENSITIVE.test(t);
+/** The question sentences of a line, without the words around them. */
+const qeAsks = t => (String(t || '').match(/[^.!?]+(?:[.!](?=\S)[^.!?]*)*\?/g) || []).map(x => x.trim());
+/** The template's question for the subject of a weak one, or null. */
+function qeBetterFor(text) {
+  const hit = QE_BETTER.find(([re]) => re.test(text));
+  if (hit) return hit[1];
+  const topic = qeTopicsOf(text).find(k => QE_BETTER_TOPIC[k]);
+  return topic ? QE_BETTER_TOPIC[topic] : null;
+}
+/** A weak question as saved with the visit, or null. kind: QE_WEAK. door: the opening they missed; its subject is the one to go back to. */
+function qeWeakRow(q, kind, door) {
+  const asks = qeAsks(q.text);
+  const text = (kind === 'stacked' ? asks.slice(-2) : asks.slice(-1)).join(' ');
+  if (!text || text.length > 200 || qePainful(q.text)) return null;
+  // two at once: the better one is for the first subject they asked about, the one that got lost
+  const better = kind === 'opening' ? qeDeeper(door.rung) : qeBetterFor(kind === 'stacked' ? asks.slice(-2)[0] : text);
+  return { kind, text, topic: door ? door.topic : q.topic, better, at: q.at, ms: q.ms };
+}
+/** Up to two rows, best first: never the same habit, question or better question twice. */
+function qeWeakest(rows) {
+  const order = rows
+    .map((r, i) => [r, i])
+    .sort(([a, i], [b, j]) => QE_WEAK.indexOf(a.kind) - QE_WEAK.indexOf(b.kind) || !a.better - !b.better || i - j);
+  const out = [];
+  for (const [r] of order)
+    if (out.length < 2 && !out.some(x => x.kind === r.kind || x.text === r.text || (r.better && x.better === r.better)))
+      out.push(r);
+  return out;
+}
 /** lines: [{sp:'R'|'T'|'H', text, at, ms}] in order. opts: {track, buyer, month}. */
 function qeDiscoveryScore(lines, opts) {
   const o = opts || {},
     s = qeNewState({ track: o.track === 'tech' ? 'tech' : 'sales', month: o.month || null });
   if (o.buyer) qeSetBuyer(s, qeBuyerKey(o.buyer));
+  s.knowTemplate = s.track === 'sales'; // a line of The Expert in the Room is not a habit
   const qs = [],
+    weak = [],
     doors = [],
     habits = {},
     climb = {};
+  const sales = s.track === 'sales';
   let pend = null,
     lastQ = null;
   for (const l of lines || []) {
@@ -1614,7 +1687,10 @@ function qeDiscoveryScore(lines, opts) {
       for (const f of fl) if (QE_DISC_HABITS.includes(f)) habits[f] = (habits[f] || 0) + 1;
       const isQ = /\?/.test(l.text);
       if (isQ) {
-        const ok = qeCheckQuestion(l.text, s).ok;
+        const allowed = qeAllowed(l.text, s);
+        const ok = !qeCheckQuestion(l.text, s).flags.some(
+          f => f.type !== 'long_for_buyer' && !allowed.includes(f.type)
+        );
         lastQ = {
           text: l.text,
           at: l.at || null,
@@ -1628,6 +1704,12 @@ function qeDiscoveryScore(lines, opts) {
           answered: false,
         };
         qs.push(lastQ);
+        const kind = fl.includes('leading')
+          ? 'leading'
+          : fl.includes('stacked')
+            ? 'stacked'
+            : fl.includes('closed') && 'closed';
+        if (sales && kind) weak.push(qeWeakRow(lastQ, kind));
       } else lastQ = null;
       if (pend) {
         const tp = qeTopicsOf(l.text);
@@ -1635,6 +1717,9 @@ function qeDiscoveryScore(lines, opts) {
           isQ &&
           !fl.includes('move_on') &&
           (s.lastRep.topic === pend.topic || tp.includes(pend.topic) || (!!s.lastRep.rung && !tp.length && !lastQ.lib));
+        // they opened up and the next question was about something else (a template question may be: the coach moves on)
+        if (sales && isQ && !pend.followed && pend.worth && !lastQ.lib && !qeTemplateRow(l.text))
+          weak.push(qeWeakRow(lastQ, 'opening', pend));
         doors.push(pend);
         pend = null;
       }
@@ -1683,6 +1768,11 @@ function qeDiscoveryScore(lines, opts) {
           topic: a.topic,
           signals: a.signals.filter(x => QE_DOORS.includes(x)),
           ask: sug ? qeNoQuotes(sug.question) : null,
+          rung: (s.topics[a.topic] || {}).rung || null,
+          // worth going back to: more than a number or a fact, and nothing painful
+          worth:
+            a.signals.some(x => ['vivid_word', 'person', 'past_event', 'future_worry'].includes(x)) &&
+            !qePainful(l.text),
           followed: false,
         };
       } else if (pend) {
@@ -1692,8 +1782,7 @@ function qeDiscoveryScore(lines, opts) {
     }
   }
   // an opening in their last words, with no line from the rep after it, is not counted
-  const B = QE_BUYERS[s.buyer] || QE_BUYERS.neutral,
-    sales = s.track === 'sales';
+  const B = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
   const open = qs.filter(q => q.ok).length,
     mustAsked = B.must.filter(k => s.topics[k] && s.topics[k].asked);
   const rungOf = k => {
@@ -1793,6 +1882,7 @@ function qeDiscoveryScore(lines, opts) {
     habits,
     must: B.must.map(k => ({ k, asked: mustAsked.includes(k), rung: rungOf(k) || null })),
     best: best ? { text: best.text, at: best.at, ms: best.ms, rung: best.rung, topic: best.topic } : null,
+    weak: qeWeakest(weak.filter(Boolean)),
     missed: doors
       .filter(d => !d.followed)
       .slice(0, 3)
@@ -2924,6 +3014,33 @@ function qeRowOk(q, text, s) {
   );
   return !qeCheckQuestion(text, s).flags.some(f => !allow.includes(f.type));
 }
+/** The template row whose question the rep just asked, or null. Compares the question sentence only; one with a blank
+    (their own words) matches on the words around the blank. */
+function qeTemplateRow(text) {
+  const words = t =>
+    String(t)
+      .toLowerCase()
+      .replace(/’/g, "'")
+      .match(/[a-z']+/g) || [];
+  for (const said of qeAsks(text)) {
+    const heard = new Set(words(said));
+    for (const q of QE_EXPERT) {
+      const ask = qeAsks(q.text).pop();
+      if (!ask) continue;
+      const own = words(ask.replace(/\{\{\w+\}\}/g, ' '));
+      if (ask.includes('{{') ? own.length >= 4 && own.every(w => heard.has(w)) : qeSim(said, ask, true) >= 0.8)
+        return q;
+    }
+  }
+  return null;
+}
+/** The habits a line may show because the template itself asks it that way. */
+function qeAllowed(text, s) {
+  const row = s.expert || s.knowTemplate ? qeTemplateRow(text) : null;
+  if (!row) return [];
+  const yesNo = { confirm: ['closed'], permission: ['closed'], scripted: ['closed', 'long', 'not_question'] }[row.type];
+  return (row.allow || []).concat(yesNo || []);
+}
 /** The next question of a flow, with what else could be asked in the same part. Changes nothing. */
 function qeFlowPick(s, set, flow) {
   for (const [part, n, why, label, when] of flow) {
@@ -3498,7 +3615,8 @@ function qeUpdate(s, line) {
     const libTopic =
       lib && lib.topic !== 'any' && lib.topic !== 'general' && QE_TOPIC_LABEL[lib.topic] ? lib.topic : null; // objection kinds are not topics
     const topic = mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
-    const flags = qeReviewRep(s.lastAnswer, text, s);
+    const allowed = qeAllowed(text, s);
+    const flags = qeReviewRep(s.lastAnswer, text, s).filter(f => !allowed.includes(f.type));
     if (lib && lib.id && !s.asked.includes(lib.id)) s.asked.push(lib.id);
     if (
       s.lastSuggestion &&

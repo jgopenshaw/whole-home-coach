@@ -367,6 +367,16 @@ Tiers: 85+ Strong discovery, 70+ Solid discovery, 50+ Developing, below 50 Surfa
 
 Best question: the open question whose answer opened the most (doors in the answer, plus its rung when the answer was a real one). Missed doors: up to three; each is a moment, a topic and the engine's next question at that moment with any quote replaced by "that". The answer to the recap or the #1 priority question is never a door, and neither are their last words.
 
+The Expert in the Room's own yes/no lines ("Is this the one?") are not habits and count as open: `qeTemplateRow()` finds the line, `qeAllowed()` says which rules it may break (0.45.0).
+
+### The questions to ask better next time
+
+`discoveryScore()` also returns `weak` on sales visits: up to two of the rep's own questions, each a different habit, for the Prepare step of The Expert in the Room (0.45.0). `rescore` saves them in the discovery score.
+
+- **Order (`QE_WEAK`):** a question asked right after an opening they missed, then leading, closed, two at once. A number alone is not a missed opening, and moving on after health, loss or money trouble is right.
+- **`better`:** the id of an approved template question. `QE_BETTER` matches what the question is about, then `QE_BETTER_TOPIC` its topic. For a missed opening it is the next rung (`QE_DEEPER`). None fits: null.
+- A question with painful words (`qePainful()`) is never kept.
+
 ## The learning loop
 
 `discoveryScore()` also returns `uses`: each question the rep asked that matched a library question (`qeMatchLibrary`, 60% word overlap or more), whether it was answered, the doors in the answer, and whether it was a real answer. `rescore` stores them in `question_uses` (replaced on every run).

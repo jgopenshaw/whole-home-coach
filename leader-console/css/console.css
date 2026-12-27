@@ -655,8 +655,8 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .dc-acts .btn{min-height:52px;justify-content:center}
 
 /* What they told us, on a visit (0.44.0) */
-#toldUs{grid-column:1/-1;display:grid;gap:0;font-size:var(--fs-m)}
-#toldUs .rec-top{padding-bottom:12px}
+#toldUs,#prepared{grid-column:1/-1;display:grid;gap:0;font-size:var(--fs-m)}
+#toldUs .rec-top,#prepared .rec-top{padding-bottom:12px}
 .told-row{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding:14px 0}
 .told-row>b{color:var(--muted);font-weight:600;font-size:var(--fs-s)}
 .told-row>div,.told-pain{display:grid;gap:8px;overflow-wrap:anywhere}
@@ -664,5 +664,6 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .told-ladder{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .told-ladder li{border-radius:8px;padding:6px 2px;text-align:center;font-size:var(--fs-xs);font-weight:600;background:var(--surface-2);color:var(--muted)}
 .told-ladder li.done{background:var(--ai-deep,#2E1F6B);color:#fff}
+.prep-yes{color:var(--pass);font-weight:600}
 .told-parts{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:560px){.told-row{grid-template-columns:minmax(0,1fr);gap:6px}}

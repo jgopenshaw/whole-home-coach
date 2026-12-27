@@ -54,6 +54,7 @@ function stepHTML() {
   if (F.idx >= vs.length) F.idx = vs.length - 1;
   const s = vs[F.idx];
   if (window.CAPS) CAPS.prepare(s); // reads what is new first, so the whole screen shows the same moment
+  if (window.PREP) PREP.prepare(s);
   const stt = stepStatus(s);
   const prog = vs
     .map((x, i) => `<i class="${i < F.idx || stepStatus(x).done ? 'done' : ''} ${i === F.idx ? 'cur' : ''}"></i>`)
@@ -73,13 +74,14 @@ function stepHTML() {
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>About ${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${window.CAPS ? CAPS.cardsHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    <div class="goal">${s.time ? `<b>${/^\d/.test(s.time) ? 'About ' : ''}${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${window.PREP ? PREP.cardHTML(s) : ''}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${window.PREP ? PREP.stripHTML(s) : ''}${window.CAPS ? CAPS.cardsHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
     ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${sendBackHTML(s)}
+    ${window.PREP && PREP.on(s) ? '<h3 class="prep-head">Before you go</h3>' : ''}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields)
-      .filter(f => !(window.CAPS && CAPS.DRAWN.has(f.id)))
+      .filter(f => !(window.CAPS && CAPS.DRAWN.has(f.id)) && !(window.PREP && PREP.on(s) && PREP.DRAWN.has(f.id)))
       .map(fieldHTML)
       .join('')}
     ${whyHTML(s)}
@@ -87,7 +89,7 @@ function stepHTML() {
   <div class="ph-foot">
     <button class="btn backbtn" data-act="back">${F.idx === 0 ? 'Brief' : 'Back'}</button>
     <button class="coachbtn" data-act="coach" aria-label="Live coach${F.unread ? `, ${F.unread} new` : ''}">Coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button>
-    <button class="btn primary" data-act="next">${F.idx === vs.length - 1 ? 'Finish visit' : 'Next'}${stt.missing ? ` <span style="opacity:.8;font-weight:500">(${stt.missing} required left)</span>` : ''}</button>
+    <button class="btn primary" data-act="next">${F.idx === vs.length - 1 ? 'Finish visit' : 'Next'}${stt.missing ? ` <span class="nx-left">(${stt.missing} required left)</span>` : ''}</button>
   </div>${gateHTML(s)}`;
 }
 // Step text may use company details like {{company_name}}: the value, or an amber "Fill this in" marker if empty.

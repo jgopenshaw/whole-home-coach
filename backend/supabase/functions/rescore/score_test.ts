@@ -508,6 +508,33 @@ Deno.test('discovery: a better conversation scores higher', () => {
   ok(t.items.missed.length >= 1 && t.items.habits.closed >= 1, 'the thin call: a missed door and closed questions');
 });
 
+// 0.45.0: the weak questions themselves, for the employee's next Prepare step
+Deno.test('discovery: up to two of their own weak questions on a sales visit', () => {
+  const v = visit({
+    segments: segs([
+      [62, 'T', 'Is it working okay?'],
+      [66, 'C', "It's fine, the upstairs is kind of an oven at night."],
+      [70, 'T', 'Okay, so do you want a new one or just a repair?'],
+      [75, 'C', 'Not sure.'],
+    ]),
+  });
+  eq(scoreVisit(v).scores.find(s => s.scorecard === 'discovery').items.weak, [], 'none on a technician visit');
+  const sales = scoreVisit({ ...v, interaction: { ...v.interaction, track: 'sales' } });
+  const w = sales.scores.find(s => s.scorecard === 'discovery').items.weak;
+  eq(
+    w.map((x: { kind: string; better: string }) => [x.kind, x.better]),
+    [
+      ['opening', 'x5.30'],
+      ['closed', 'x5.10'],
+    ],
+    'the habit and the better question'
+  );
+  for (const x of w) {
+    ok(/\?$/.test(x.text) && x.moment.at, 'their question and when they asked it');
+    ok(!/oven|not sure/i.test(JSON.stringify(x)), "never the homeowner's answer");
+  }
+});
+
 // Upgrade 33: the learning loop
 Deno.test('learning: library questions asked and what each answer opened, ids and counts only', () => {
   const out = scoreVisit(

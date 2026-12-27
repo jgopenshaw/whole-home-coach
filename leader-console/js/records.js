@@ -302,6 +302,7 @@ function renderVisit() {
      ${summaryCardHTML(b)}
      ${reviewCardHTML(b)}
      ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
+     ${preparedHTML(b)}
      ${toldUsHTML(b)}
      ${visitQuestionsHTML(b)}
      ${finishLinesHTML(b)}
@@ -377,6 +378,35 @@ function toldUsHTML(b) {
     ${row('Where to start', c.room && esc(c.room))}${row('People', c.people && esc(c.people))}
     ${row('Priorities', list(c.priorities).map(esc).join(', '))}
     ${row('Discovery', parts && `<div class="told-parts">${parts}</div>${missed.length ? `<div>Not asked: ${missed.map(k => esc(QE_MUST_LABEL[k] || k)).join(', ')}</div>` : ''}`)}</div>`;
+}
+
+/* ---------- Prepared for this visit (0.45.0) ----------
+   The question the rep picked on the Prepare step (field_data.prepare, js/prepare.js on the phone), the habit it works
+   on, and whether they asked it: as the phone heard it, or else in the visit's transcript. */
+const PREP_WORK = {
+  opening: 'Following openings',
+  leading: 'Leading questions',
+  closed: 'Closed questions',
+  stacked: 'Two questions at once',
+  starter: 'Opening people up',
+  deeper: 'Going one level deeper',
+  own: 'Their own question',
+};
+function preparedHTML(b) {
+  const x = (b.field_data || {}).prepare;
+  if (!x || !x.q) return '';
+  const said = l =>
+    l.speaker === 'employee' && Questions.asks(l.text).some(t => Questions.alike(t, String(x.q), true) >= 0.6);
+  const hit = !x.asked && window.Questions ? (b.transcript || []).find(said) : null;
+  const result = x.asked
+    ? `✓ Asked${x.step ? ' in ' + esc(x.step) : ''}`
+    : hit
+      ? `✓ Asked at ${esc(fmtMs(hit.start_ms))}`
+      : 'Not heard on this visit';
+  const row = (label, body) => `<div class="told-row"><b>${label}</b><div>${body}</div></div>`;
+  return `<div class="card" id="prepared"><div class="rec-top"><h3>Prepared for this visit</h3></div>
+    ${row('Today’s question', `“${esc(x.q)}”`)}${row('Working on', esc(PREP_WORK[x.kind] || PREP_WORK[x.from] || PREP_WORK.own))}
+    ${row('Result', `<div class="${x.asked || hit ? 'prep-yes' : ''}">${result}</div>`)}</div>`;
 }
 
 /* ---------- Questions on a visit (upgrade 31) ----------

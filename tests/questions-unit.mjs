@@ -840,6 +840,115 @@ ok('no sales close questions on the tech track', !Q.next(st) || !/right company/
   );
 }
 
+// ---- the questions to ask better next time (0.45.0) ----
+{
+  const run = (rows, track = 'sales') =>
+    Q.discoveryScore(
+      rows.map(([sp, text], i) => ({ sp, text, at: '0:' + String(i * 5).padStart(2, '0'), ms: i * 5000 })),
+      { track }
+    );
+  const kinds = d => d.weak.map(w => w.kind).join();
+  const words = id => Q.expertRow(id).text;
+  const three = [
+    ['R', 'How old is the system and when was it last serviced?'],
+    ['H', 'Not sure.'],
+    ['R', 'Okay. Do you have a lot of dust?'],
+    ['H', 'No.'],
+    ['R', 'Great. Are you happy with your power bills?'],
+    ['H', 'Sure.'],
+  ];
+  let d = run(three);
+  ok('weak: two at most; leading before closed before two at once', kinds(d) === 'leading,closed', d.weak);
+  ok(
+    'weak: only the question is kept, with the template question on the same subject',
+    d.weak[0].text === 'Are you happy with your power bills?' &&
+      words(d.weak[0].better) === 'How do you feel about your summer power bills?' &&
+      words(d.weak[1].better) === 'How much dust do you notice building up between cleanings?' &&
+      d.weak[0].ms === 20000,
+    d.weak
+  );
+  d = run(three.slice(0, 2));
+  ok(
+    'weak: two at once',
+    kinds(d) === 'stacked' && words(d.weak[0].better) === 'How old is the system, as far as you know?',
+    d.weak
+  );
+  d = run([
+    ['R', 'Do you have a lot of dust?'],
+    ['H', 'No.'],
+    ['R', 'Is it an older system?'],
+    ['H', 'Yes.'],
+  ]);
+  ok('weak: the same habit is not shown twice', d.weak.length === 1, d.weak);
+  const door = said =>
+    run([
+      ['R', 'Are you happy with your power bills?'],
+      ['H', 'Sure.'],
+      ['R', 'What has the system been doing?'],
+      ['H', said],
+      ['R', 'Got it. What color is the dust?'],
+      ['H', 'Some.'],
+    ]);
+  d = door('The upstairs is like an oven every night.');
+  ok(
+    'weak: a missed opening comes first, with a question that goes deeper into it',
+    kinds(d) === 'opening,leading' && d.weak[0].topic === 'comfort' && d.weak[0].better === 'x5.30',
+    d.weak
+  );
+  ok(
+    'weak: moving on is right when they mention health',
+    kinds(door('The upstairs is like an oven and my mom has asthma.')) === 'leading'
+  );
+  ok('weak: a number is not an opening they missed', kinds(door('About 12 years, I think.')) === 'leading');
+  d = run([
+    ['R', 'Is your husband still in the hospital?'],
+    ['H', 'Yes.'],
+    ['R', 'Do you like it here?'],
+    ['H', 'Yes.'],
+  ]);
+  ok(
+    'weak: a painful question is never kept; no template question fits the other, so there is none',
+    d.weak.length === 1 && d.weak[0].text === 'Do you like it here?' && d.weak[0].better === null,
+    d.weak
+  );
+  ok('weak: technician visits keep none', run(three, 'tech').weak.length === 0);
+  // every better question is open, needs no words from the visit, and passes the six rules
+  const src = readFileSync(join(root, 'field-app/js/questions-discovery.js'), 'utf8');
+  const ids = [...new Set(src.match(/x5\.\d+/g))];
+  const st = Q.newState({ track: 'sales' });
+  ok(
+    'weak: every better question can be asked as it is',
+    ids.length > 20 &&
+      ids.every(id => {
+        const r = Q.expertRow(id);
+        return r && r.type === 'open' && !r.text.includes('{{') && Q.checkQuestion(r.text, st).ok;
+      }),
+    ids
+  );
+  ok(
+    'weak: each rung has a deeper question',
+    [null, 'facts', 'effect', 'future', 'fix'].map(Q.deeper).join() === 'x5.30,x5.30,x5.40,x5.50,x5.54'
+  );
+  // the template's own lines are not habits
+  const flagged = Q.QE_EXPERT.filter(q => q.type !== 'label' && q.text.includes('?')).filter(q => {
+    const r = run([
+      ['R', q.text.replace(/\{\{\w+\}\}/g, 'the upstairs')],
+      ['H', 'Yes.'],
+    ]);
+    return r.weak.length || r.habits.closed || r.habits.leading || r.open !== r.questions;
+  });
+  ok(
+    'template lines are not marked as closed or leading, and count as open',
+    flagged.length === 0,
+    flagged.map(q => q.id)
+  );
+  d = run([
+    ['R', 'Is this the one you want?'],
+    ['H', 'Yes.'],
+  ]);
+  ok('…but a closed question that only looks like one still is', d.habits.closed === 1 && d.open === 0, d);
+}
+
 // ---- the learning loop (upgrade 33) ----
 {
   const st0 = () => {

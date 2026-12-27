@@ -97,6 +97,7 @@ const VS = (() => {
       process: { id: P.id || null, name: P.name, version: P.version, publishedAt: P.publishedAt || null },
       qe: window.QEUI ? QEUI.record() : undefined,
       captures: window.CAPS ? CAPS.record() : undefined, // what they told us (js/captures.js)
+      prepare: window.PREP ? PREP.record() : undefined, // the question to ask better today (js/prepare.js)
       exits: F.exits && Object.keys(F.exits).length ? F.exits : undefined, // finish lines (PR 5)
     }; // their #1 priority and pains in their own words, and the upfront agreement
   }
