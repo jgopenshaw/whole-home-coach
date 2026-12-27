@@ -29,7 +29,7 @@ const QL_STAGE_LABEL = {
   objection: 'Objections',
   followup: 'Follow-up calls',
 };
-const QL_RUNG_LABEL = { facts: 'Facts', effect: 'Effect', future: 'Future', tie: 'Tie-back' };
+const QL_RUNG_LABEL = { facts: 'Facts', effect: 'Effect', future: 'Future', fix: 'Fix' };
 const QL_BUYERS = ['driver', 'socializer', 'relater', 'analytical', 'ready', 'disengaged'];
 function qlCan() {
   return !signedIn() || ['manager', 'admin'].includes((Backend.me() || {}).role);
@@ -79,7 +79,7 @@ function qlYieldHTML(q) {
 function qlRowHTML(q, hidden, can) {
   const meta = [
     q.topic !== 'general' && q.topic !== 'any' ? q.topic : '',
-    q.rung ? QL_RUNG_LABEL[q.rung] : '',
+    q.rung ? QL_RUNG_LABEL[q.rung === 'tie' ? 'fix' : q.rung] : '',
     q.track === 'both' ? 'sales and tech' : q.track,
     (q.fit || []).join(', '),
   ]

@@ -191,3 +191,14 @@ Deno.test('guard: the whole answer, tidied; failing alternates dropped', () => {
     JSON.stringify(odd)
   );
 });
+
+Deno.test('the top rung is "fix"; "tie" from an older phone or answer is read as fix', () => {
+  const v = base({ state: { topics: { comfort: { rung: 'tie', pain: 3 } } } });
+  ok(nextPrompt(v).includes('comfort: rung fix, pain 3/3'), nextPrompt(v));
+  const g = guard(
+    { question: 'How does that affect your mom?', rung: 'tie', topic: 'household', why: 'x', alternates: [] },
+    base()
+  );
+  ok(g.next?.rung === 'fix', JSON.stringify(g));
+  ok(!JSON.stringify(SCHEMA).includes('"tie"') && nextSystem(base()).includes('then fix'), 'schema and prompt');
+});

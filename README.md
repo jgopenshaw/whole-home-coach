@@ -56,6 +56,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## The Expert in the Room asks its own questions (new in 0.43.0)
+
+- **Its own library:** on that template's steps, the Question coach uses 187 questions written for it, in the order of the process. Other templates are unchanged.
+- **Say this:** words to say, not a question, show on a light card with the question to ask next.
+- **Discovery in parts:** Situation, Must-asks, The ladder, Outcome, Qualify, Summary. No budget questions before Qualify. A switch in the Process builder adds the whole-home must-asks (off by default).
+- **The office call** shows only once price is the only open question, with a reminder that any extra incentive must be real and within the company's rules.
+- **The ladder's last rung is now Fix** (it was the tie-back), also for the AI. Old data is read as Fix. Migration `20261227000028_fix_rung.sql`.
+- **Tests:** `tests/questions-unit.mjs`, `tests/browser/expert-questions-e2e.mjs`, `questions` `next_test.ts`, `backend/tests/question_library_test.sql`. See docs/EXPERT_IN_THE_ROOM.md.
+
 ## The learning loop (new in 0.33.0)
 
 - **What it learns:** after each scored call, `rescore` records which library questions were asked and whether each answer opened something (a vivid word, a number, a person, a past event, a worry). Question ids, buyer types and counts only, in `question_uses` (company silo; never the learning store; deleted with the visit).

@@ -162,7 +162,7 @@ function qeDiscoveryScore(lines, opts) {
       b = climb[k];
     return (QE_RANK[b] || 0) > (QE_RANK[a] || 0) ? b : a;
   };
-  const depthPts = k => ({ facts: 0, effect: 2, future: 3, tie: 4 })[rungOf(k)] || 0;
+  const depthPts = k => ({ facts: 0, effect: 2, future: 3, fix: 4 })[rungOf(k)] || 0;
   const pains = Object.keys(s.topics).filter(
     k => QE_TOPIC_LABEL[k] && k !== 'general' && (s.topics[k].pain > 0 || s.topics[k].asked)
   );
@@ -206,7 +206,7 @@ function qeDiscoveryScore(lines, opts) {
       ? pains
           .map(
             k =>
-              `${QE_DISC_TOPIC[k] || k}: ${{ facts: 'facts', effect: 'effect', future: 'future', tie: 'tied back' }[rungOf(k)] || 'opened, not climbed'}`
+              `${QE_DISC_TOPIC[k] || k}: ${{ facts: 'facts', effect: 'effect', future: 'future', fix: 'fix' }[rungOf(k)] || 'opened, not climbed'}`
           )
           .join(', ')
       : 'No pains opened'

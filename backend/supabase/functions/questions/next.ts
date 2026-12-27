@@ -28,13 +28,13 @@ export const PRICES: Record<string, [number, number]> = {
 };
 export const takesFallback = (model: string) => /sonnet|opus/i.test(model);
 
-export const RUNGS = ['facts', 'effect', 'future', 'tie', 'none'] as const;
+export const RUNGS = ['facts', 'effect', 'future', 'fix', 'none'] as const;
 export const TOPICS = ['system', 'comfort', 'dust', 'bills', 'household', 'repairs', 'noise', 'general'] as const;
 export const STAGES: Record<string, string> = {
   frame:
     'the opening: why they called, permission, and the upfront agreement (right company, right solution, fair price)',
   uncover:
-    'discovery: the must-asks (system, comfort, dust, bills, household) and the ladder (facts, effect, future) on every pain',
+    'discovery: the must-asks (system, comfort, dust, bills, household) and the ladder (facts, effect, future, fix) on every pain',
   situation: 'home facts: age, repairs, who lives there, how long they will stay',
   outcome: 'what they want: what would be different if this were solved, and what matters most',
   qualify: 'qualifying (sales only): who decides, timing, other quotes, budget or monthly comfort',
@@ -85,7 +85,7 @@ export const SCHEMA = {
     rung: {
       type: 'string',
       enum: [...RUNGS],
-      description: 'Ladder rung: facts, effect, future, tie (their words tied back), or none',
+      description: 'Ladder rung: facts, effect, future, fix (what solving it would mean to them), or none',
     },
     topic: { type: 'string', enum: [...TOPICS] },
     why: {
@@ -121,7 +121,7 @@ Rules for every question you suggest (the app rejects anything that breaks them)
 
 How to choose:
 1. They raised an objection or a buying signal: handle that first, with a question, never a rebuttal.
-2. They just opened a door (strong words, a number, a person, a past breakdown, a worry, a plan to wait): climb that topic's ladder one rung: facts, then effect (who it affects and how), then future (if nothing changes).
+2. They just opened a door (strong words, a number, a person, a past breakdown, a worry, a plan to wait): climb that topic's ladder one rung: facts, then effect (who it affects and how), then future (if nothing changes), then fix (what solving it would mean to them).
 3. A pain they named has not reached the future rung: go back to it with their words.
 4. A must-ask has not been asked: bridge to it from what they just said.
 5. Otherwise move toward what they want, the recap in their words, and their #1 priority.
@@ -147,6 +147,9 @@ export function nextSystem(v: NextInput): string {
     .join('\n');
 }
 
+/** The rung's name today: phones and visits from before 0.43.0 say "tie" for the top rung. */
+const rungName = (r?: string | null): string => (R.qeRung(r) as string) || 'none';
+
 const clip = (s: unknown, n: number) =>
   String(s ?? '')
     .replace(/\s+/g, ' ')
@@ -157,7 +160,7 @@ export function nextPrompt(v: NextInput): string {
   const st = v.state || {};
   const topics = Object.entries(st.topics || {})
     .filter(([k]) => k !== 'general')
-    .map(([k, t]) => `${k}: rung ${t.rung || 'none'}, pain ${t.pain ?? 0}/3`)
+    .map(([k, t]) => `${k}: rung ${rungName(t.rung)}, pain ${t.pain ?? 0}/3`)
     .join('; ');
   const lines = (v.lines || [])
     .slice(-10)
@@ -185,7 +188,7 @@ export function nextPrompt(v: NextInput): string {
     lines || '(nothing yet)',
     '',
     v.rules?.question
-      ? `The rules engine suggests: "${clip(v.rules.question, 240)}"${v.rules.rung ? ` (${v.rules.rung})` : ''}${v.rules.why ? ` because: ${clip(v.rules.why, 120)}` : ''}.`
+      ? `The rules engine suggests: "${clip(v.rules.question, 240)}"${v.rules.rung ? ` (${rungName(v.rules.rung)})` : ''}${v.rules.why ? ` because: ${clip(v.rules.why, 120)}` : ''}.`
       : 'The rules engine has no suggestion.',
     '',
     "Give the consultant's next question.",
@@ -243,7 +246,7 @@ export function guard(n: Next, v: NextInput): { next: Next | null; reason: strin
   return {
     next: {
       question: clip(n.question, 300),
-      rung: (RUNGS as readonly string[]).includes(n.rung) ? n.rung : 'none',
+      rung: (RUNGS as readonly string[]).includes(rungName(n.rung)) ? rungName(n.rung) : 'none',
       topic: (TOPICS as readonly string[]).includes(n.topic) ? n.topic : 'general',
       why: clip(n.why, 120),
       alternates: alts,

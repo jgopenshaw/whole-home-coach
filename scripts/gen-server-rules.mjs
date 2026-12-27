@@ -17,6 +17,7 @@ const SOURCES = [
   ['field-app/js/questions-company.js', 'questions-company'], // the company's own library and the learning loop
   ['field-app/js/questions-discovery.js', 'questions-discovery'], // the discovery score after a call
   ['field-app/js/questions-practice.js', 'questions-practice'], // practice scenarios and the scripted homeowner
+  ['field-app/js/questions-expert.js', 'questions-expert'], // the questions and rules of The Expert in the Room
   ['field-app/js/questions.js', 'questions'], // the Question Engine: library, signals, the six rules, the next question per buyer type
 ];
 const EXPORTS = [
@@ -64,6 +65,7 @@ const EXPORTS = [
   'qeDiscoveryScore',
   'qeApplyYield',
   'qeYieldBonus',
+  'qeRung',
 ];
 const OUT = 'backend/supabase/functions/rescore/rules.gen.ts';
 

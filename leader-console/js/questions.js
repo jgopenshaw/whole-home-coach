@@ -29,11 +29,12 @@
    Pure: no DOM, no network, no F/P/V globals, so the phone, the console
    and the server (scripts/gen-server-rules.mjs) all run the same rules.
 
-   The engine is in five files, loaded in this order:
+   The engine is in six files, loaded in this order:
      questions-library.js    1-3 above: stages, buyer types, the library, the must-asks
      questions-company.js    the company's own library and the learning loop
      questions-discovery.js  the discovery score after a call
      questions-practice.js   practice scenario cards and the scripted homeowner
+     questions-expert.js     the questions and rules of The Expert in the Room (used only by that template)
      questions.js            4-7 above: signals, the call state, the six rules, the next question
    Library ids are stable: add new questions at the end of a group.
    ========================================================= */
@@ -217,6 +218,10 @@ function qeNewState(opts) {
     priority: null,
     awaitPriority: false,
     contract: null,
+    expert: null, // The Expert in the Room: this step's settings and captures (qeSetExpert)
+    qualify: false, // Discovery has reached Qualify: budget questions may show
+    isolated: null, // price is the only open question (step 11)
+    awaitIsolated: false,
   }; // their #1 priority in their words; the upfront agreement: null | 'asked' | 'agreed' | 'open'
   qeSetBuyer(s, o.buyer);
   return s;
@@ -236,7 +241,11 @@ function qeSeason(s) {
 /** Rung of a rep question from its words (library match first). */
 function qeRungOf(text) {
   const t = String(text || '').toLowerCase();
-  if (/^(you said|you mentioned)\b/.test(t) && /(next|if nothing|worth|mean)/.test(t)) return 'tie';
+  if (
+    !/if nothing changes/.test(t) &&
+    /\b(were|was|is|got) (fixed|solved)\b|\bfixing (that|this|it)\b|\bworth to you\b/.test(t)
+  )
+    return 'fix';
   if (
     /if nothing changes|next (summer|year|july)|in a couple of years|where does that leave|having waited|what happens if|if it (went|goes|quit)/.test(
       t
@@ -275,6 +284,18 @@ function qeSim(a, b, keepQuotes) {
 function qeMatchLibrary(text, s) {
   let best = null,
     score = 0;
+  if (s.expert) {
+    // an Expert step matches its own questions only
+    for (const q of qeExpertRows(s)) {
+      const said = qeExpertFill(q, s, null) || q.text;
+      const sc = Math.max(qeSim(text, said, true), q.then ? qeSim(text, said + ' ' + qeExpertRow(q.then).text) : 0);
+      if (sc > score) {
+        score = sc;
+        best = q;
+      }
+    }
+    return score >= 0.6 ? best : null;
+  }
   for (const q of qeLib()) {
     const sc = qeSim(text, q.text);
     if (sc > score) {
@@ -311,7 +332,7 @@ function qeUpdate(s, line) {
     const rung = lib && lib.must ? null : (lib && lib.rung) || qeRungOf(text);
     const ansTopic = s.lastAnswer && s.lastAnswer.topic;
     const mustKey =
-      lib && lib.must
+      lib && (lib.must || lib.stage === 'must')
         ? lib.topic
         : lib && QE_MUSTASK_KEYS.includes(lib.topic) && lib.stage !== 'ladder'
           ? lib.topic
@@ -339,6 +360,7 @@ function qeUpdate(s, line) {
       s.awaitPriority = true;
     }
     if (QE_CONTRACT_RE.test(text) && s.contract !== 'agreed') s.contract = 'asked';
+    if (lib && lib.set) qeExpertAsked(s, lib);
     s.lastRep = { text, topic, rung, lib: (lib && lib.id) || null, flags };
     s.log.push({ who: 'rep', text, flags: flags.map(f => f.type), at: line.at || null });
     return s;
@@ -364,7 +386,9 @@ function qeUpdate(s, line) {
       : a.topics[0] || (rep && rep.topic) || 'general';
   if (topic === 'household' && rep && QE_TOPIC_LABEL[rep.topic] && rep.topic !== 'general' && rep.topic !== 'household')
     topic = rep.topic; // "my husband sneezes" answers the dust question
+  if (rep && qeWholeHome(s).includes(rep.topic)) topic = rep.topic; // "it runs cold after two showers" answers the hot water question
   a.topic = topic;
+  qeExpertHeard(s, text, a);
   // a short yes or no to a permission or agreement question is an answer, not a surface answer to dig into
   if (
     rep &&
@@ -379,17 +403,19 @@ function qeUpdate(s, line) {
   if (rep && rep.rung && rep.topic === 'general' && (QE_RANK[rep.rung] || 0) > (QE_RANK[T.rung] || 0))
     T.rung = rep.rung;
   const doors = a.signals.filter(x => QE_DOORS.includes(x)).length;
-  T.pain = Math.min(
-    3,
-    T.pain +
-      (a.signals.includes('vivid_word') ? 1 : 0) +
-      (a.signals.includes('person') ? 1 : 0) +
-      (a.signals.includes('past_event') ? 1 : 0) +
-      (a.signals.includes('future_worry') ? 1 : 0) +
-      (a.signals.includes('number') && /bills|repairs|comfort/.test(topic) ? 1 : 0) +
-      (doors && !T.pain ? 1 : 0)
-  );
-  for (const q of a.quotes) {
+  const facts = qeJustFacts(s, a); // an answer to a home fact question is not a pain, or a quote to play back
+  if (!facts)
+    T.pain = Math.min(
+      3,
+      T.pain +
+        (a.signals.includes('vivid_word') ? 1 : 0) +
+        (a.signals.includes('person') ? 1 : 0) +
+        (a.signals.includes('past_event') ? 1 : 0) +
+        (a.signals.includes('future_worry') ? 1 : 0) +
+        (a.signals.includes('number') && /bills|repairs|comfort/.test(topic) ? 1 : 0) +
+        (doors && !T.pain ? 1 : 0)
+    );
+  for (const q of facts ? [] : a.quotes) {
     if (!s.quotes.some(x => x.text === q)) {
       const id = 'q' + (s.quotes.length + 1);
       s.quotes.push({ id, topic, text: q, at: line.at || null });
@@ -492,7 +518,7 @@ function qeCheckQuestion(text, ctx) {
     t = String(text || '').trim(),
     flags = [];
   const body = t.replace(/^(you said|you mentioned)[^.]*\.\s*/i, ''); // a tie-back's quote is theirs; rules apply to the question part
-  if (!/\?\s*$/.test(t) && !/^tell me more/i.test(t)) flags.push(qeFlag('not_question'));
+  if (!/\?\s*$/.test(t) && !/^tell me (more|about)\b/i.test(t)) flags.push(qeFlag('not_question'));
   if (qeStacked(body)) flags.push(qeFlag('stacked'));
   if (/,?\s*\bor\s*\??\s*$/i.test(t)) flags.push(qeFlag('trailing_or'));
   if (QE_CLOSED.test(body) && !QE_PERMIT.test(body) && !QE_CHOICE.test(body)) flags.push(qeFlag('closed'));
@@ -502,8 +528,8 @@ function qeCheckQuestion(text, ctx) {
   if (w > 20 && s.stage !== 'summary' && !/^(so you mentioned)/i.test(t)) flags.push(qeFlag('long'));
   else if (w > buyer.maxWords + 4 && s.stage !== 'summary') flags.push(qeFlag('long_for_buyer'));
   if (QE_TELLING.test(t)) flags.push(qeFlag('telling'));
-  if (QE_BUDGET.test(t) && (s.track === 'tech' || (s.stage && s.stage !== 'qualify')))
-    flags.push(qeFlag('budget_early'));
+  const early = s.expert ? qeBeforeQualify(s) : s.stage && s.stage !== 'qualify';
+  if (QE_BUDGET.test(t) && (s.track === 'tech' || early)) flags.push(qeFlag('budget_early'));
   if (QE_SENSITIVE.test(t)) flags.push(qeFlag('sensitive'));
   const hard = flags.filter(f => f.type !== 'long_for_buyer');
   return { ok: !hard.length, flags };
@@ -546,6 +572,7 @@ function qeReviewRep(prev, repText, s) {
 
 /* ---- choosing the next question ---- */
 function qeFill(q, s, topic) {
+  if (q.set) return qeExpertFill(q, s, topic);
   let t = q.text.replace('{season}', qeSeason(s));
   if (t.includes('{quote}')) {
     const qs = s.quotes.filter(x => x.topic === topic);
@@ -584,7 +611,7 @@ function qeAsked(s, q, text) {
   return s.asked.includes(q.id) || s.log.some(l => l.who === 'rep' && qeSim(l.text, text) >= 0.7);
 }
 function qePool(s, stage, topic, rung) {
-  return qeLib().filter(
+  return (s.expert ? qeExpertRows(s) : qeLib()).filter(
     q =>
       q.stage === stage &&
       (q.track === 'both' || q.track === s.track) &&
@@ -598,7 +625,7 @@ function qeRank(s, pool, topic) {
   for (const q of pool) {
     const text = qeFill(q, s, topic);
     if (!text || qeAsked(s, q, text)) continue;
-    if (!qeCheckQuestion(text, s).ok) continue;
+    if (!qeRowOk(q, text, s)) continue;
     out.push({ q, text, sc: qeScore(q, s, topic, text) });
   }
   out.sort((a, b) => b.sc - a.sc);
@@ -678,7 +705,10 @@ function qeClimb(s, topic, why) {
       p => !(s.lastRep && s.lastRep.text.toLowerCase().includes(p.toLowerCase().replace(/^(my|our) /, '')))
     );
   if (newPerson) {
-    const ranked = qeRank(s, qePool(s, 'ladder', topic, 'effect'), topic).filter(r => r.q.text.includes('{person}'));
+    const all = qeRank(s, qePool(s, 'ladder', topic, 'effect'), topic),
+      named = all.filter(r => r.q.text.includes('{person}'));
+    // the Expert library has one question about a person: its other wordings are the rest of the rung
+    const ranked = s.expert && named.length ? named.concat(all.filter(r => !named.includes(r))) : named;
     const r = qeOut(s, ranked, { rung: 'effect', topic, stage: 'ladder', why });
     if (r) return r;
   }
@@ -923,10 +953,45 @@ const QE_WHY = {
   future_worry: 'They named a worry',
   surface: '"Fine" is a surface answer: dig',
 };
+/** The ladder: the topic the last answer opened, then an open ladder on a pain they named. topLimit: how far an open
+    ladder on their top pain goes. */
+function qeLadderNext(s, a, topLimit) {
+  const b = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
+  // 3. the last answer opened a door: climb that topic
+  if (a && a.signals.some(x => QE_DOORS.includes(x)) && a.topic) {
+    const sig = a.signals.find(x => QE_WHY[x]);
+    const T = qeTopic(s, a.topic);
+    const top = qeTopPain(s);
+    const limit = a.topic === top ? 'fix' : b.climb; // every buyer climbs their top pain; Ready and Disengaged buyers stop sooner elsewhere
+    if ((QE_RANK[T.rung] || 0) < QE_RANK[limit]) {
+      const r = qeClimb(s, a.topic, QE_WHY[sig] || 'Climb the ladder');
+      if (r) return r;
+    }
+  }
+  // 4. an open ladder on a stated pain
+  const order = Object.keys(s.topics)
+    .filter(k => k !== 'general' && s.topics[k].pain > 0)
+    .sort((x, y) => s.topics[y].pain - s.topics[x].pain);
+  for (const k of order) {
+    const T = s.topics[k];
+    const top = k === order[0];
+    const limit = top ? topLimit : b.climb;
+    if ((QE_RANK[T.rung] || 0) < QE_RANK[limit]) {
+      const r = qeClimb(s, k, 'Back to a pain they named');
+      if (r) {
+        r.backTo = true;
+        return r;
+      }
+    }
+  }
+  return null;
+}
 /** The next best question for this moment and this buyer. Returns {question, alternates[], rung, topic, stage, why, buyer, how, source} or null. */
 function qeNext(s) {
   const a = s.lastAnswer,
     b = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
+  // The Expert in the Room has its own library and order (js/questions-expert.js)
+  if (s.expert) return qeExpertNext(s);
   // 1. an objection or pushback just happened
   if (
     a &&
@@ -1058,33 +1123,9 @@ function qeNext(s) {
     });
     if (r) return r;
   }
-  // 3. the last answer opened a door: climb that topic
-  if (a && a.signals.some(x => QE_DOORS.includes(x)) && a.topic) {
-    const sig = a.signals.find(x => QE_WHY[x]);
-    const T = qeTopic(s, a.topic);
-    const top = qeTopPain(s);
-    const limit = a.topic === top ? 'tie' : b.climb; // every buyer climbs their top pain; Ready and Disengaged buyers stop sooner elsewhere
-    if ((QE_RANK[T.rung] || 0) < QE_RANK[limit]) {
-      const r = qeClimb(s, a.topic, QE_WHY[sig] || 'Climb the ladder');
-      if (r) return r;
-    }
-  }
-  // 4. an open ladder on a stated pain
-  const order = Object.keys(s.topics)
-    .filter(k => k !== 'general' && s.topics[k].pain > 0)
-    .sort((x, y) => s.topics[y].pain - s.topics[x].pain);
-  for (const k of order) {
-    const T = s.topics[k];
-    const top = k === order[0];
-    const limit = top ? 'future' : b.climb;
-    if ((QE_RANK[T.rung] || 0) < QE_RANK[limit]) {
-      const r = qeClimb(s, k, 'Back to a pain they named');
-      if (r) {
-        r.backTo = true;
-        return r;
-      }
-    }
-  }
+  // 3 and 4. climb the ladder
+  const up = qeLadderNext(s, a, 'future');
+  if (up) return up;
   // 5. an unasked must-ask (this buyer's set)
   for (const k of b.must)
     if (!qeTopic(s, k).asked && !s.asked.includes('must.' + k)) return qeMust(s, k, 'Must-ask: ' + QE_TOPIC_LABEL[k]);
@@ -1182,4 +1223,16 @@ if (typeof window !== 'undefined')
     libCheck: qeLibCheck,
     library: qeLib,
     QE_LIB_TOPICS,
+    QE_EXPERT,
+    QE_WHOLE_HOME,
+    rung: qeRung,
+    rowOk: qeRowOk,
+    setExpert: qeSetExpert,
+    priceOnly: qePriceOnly,
+    QE_FLOW,
+    QE_OBJECTION_FLOW,
+    fill: qeExpertFill,
+    mustKeys: qeMustKeys,
+    subOf: qeSubOf,
+    subProgress: qeSubProgress,
   };
