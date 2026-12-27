@@ -99,7 +99,35 @@ the builder opens (`list_template_drafts`). Code: `leader-console/js/drafts.js`;
 - **Deleting** a template hides it for the whole company (`archive_template`); the row and its published versions stay.
 - **Publishing** is unchanged and moves the revision on; the console picks the new revision up before its next save.
 
+## The template's own questions (0.43.0)
+
+The Question coach uses this template's own library on its steps (`js/questions-expert.js`): 187 questions, all marked
+`source: 'seed'`. A step finds them through its `questionSet`. Other templates keep the general library.
+
+- **Order:** each step goes through its parts (`QE_FLOW`), and each part asks one to three questions. The buyer type
+  changes which wording comes first. An objection on any step is met with step 11's questions.
+- **Placeholders** come from the visit's captures and from Company details. A question missing one uses its shorter
+  wording, or is not shown. The Upfront contract lines never take a customer detail.
+- **Words to say** (type `scripted`) show as “Say this”, with the question to ask after them, **Said it** and **Skip**.
+- **Discovery** shows its parts above the question: Situation, Must-asks (with a count), The ladder, Outcome (with the
+  buyer check), Qualify, Summary. The order is: what they just opened, a ladder still open, then the next part. Ticking
+  a part's checklist item moves on. Budget and payment questions wait for Qualify.
+- **Other bids and price, early:** step 2 has its own lines for “we're getting other quotes” and “it depends on your
+  price”. Price is not worked before Qualify.
+- **The partner question** (9.03) shows only when the lead source is a partner in Company details and the visit has
+  recorded that lead source. No step records it yet, so for now it does not show.
+- **The office call** (11.61 to 11.63) shows only when the company and the solution are both a yes and price is the only
+  open question: the homeowner said nothing else is in the way, or the rep picked the price as the open question and ticked “isolate it”. Every one of its
+  lines carries the reminder that any extra incentive must be real and within the company's rules. 11.63 quotes the
+  upfront agreement, so it also needs that agreement.
+- **Whole-home must-asks:** in the builder, Discovery's Question coach card has a switch for noise, hot water, water
+  quality and electrical. Off by default; saved on the step as `qe.wholeHome`.
+- **The AI's wording** is used only in Discovery, on the part the rep is in. The other steps keep the template's words.
+
+Every question is checked against the six rules by `tests/questions-unit.mjs`. Two lines have an approved exception or
+a changed wording: see the comments and `allow` in the file.
+
 ## Coming in the next upgrades
 
-The Question Engine gets this template's question library and the live placeholders; the Prepare step shows the
-rep's weakest questions from their last visit; and engine-written questions can be promoted into the library.
+More of what the rep hears gets a place to be captured (such as the lead source), the Prepare step shows the rep's
+weakest questions from their last visit, and engine-written questions can be promoted into the library.

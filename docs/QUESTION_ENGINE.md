@@ -4,7 +4,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 **Core belief:** customers believe what they say, not what we tell them. So the engine helps the homeowner name their own problems, who they affect, and what happens if nothing changes.
 
-The code is `js/questions.js`, shared and identical in both apps. The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
+The code is six files, `js/questions*.js`, shared and identical in both apps (the list is at the top of `js/questions.js`). The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
 Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). On live visits the AI can word the question better (below); these rules are its guard and its fallback.
 
@@ -36,7 +36,10 @@ The engine also enforces these:
 | Facts | How big, how long, how often | How long has that been going on? |
 | Effect | Who it affects and how | How is that affecting you? How does that affect your mom? |
 | Future | The cost of doing nothing | If nothing changes, what does next summer look like? |
-| Tie-back | Their words, back to them | You said "like an oven." If nothing changes, what does next July look like? |
+| Fix | What solving it would change | If that were fixed, what would be different for you? |
+
+Playing their words back ("You said 'like an oven'…") is a technique, not a rung: any rung can use it. Before 0.43.0 the
+last rung was called the tie-back; a question or a visit saved with `tie` is read as Fix.
 
 ## The must-asks
 
@@ -157,7 +160,9 @@ Slots are filled only from what the homeowner actually said:
 
 A question whose slot can't be filled is never offered.
 
-Ids look like `ladder.any.effect.2` (with `s` or `t` before the number on sales-only or tech-only groups). They are kept for learning later. **Add new questions at the end of a group; never reorder.** The tests check that every library question passes the six rules.
+Ids look like `ladder.any.effect.2` (with `s` or `t` before the number on sales-only or tech-only groups). They are kept for learning later. **Add new questions at the end of a group; never reorder.** The tests check that every library question passes the six rules. The Fix group keeps its old ids (`ladder.any.tie.2`), so what was learned about those questions is kept.
+
+**The Expert in the Room has its own library and order** (`js/questions-expert.js`, 0.43.0). It is used only on that template's steps, and those steps never use `QE_LIBRARY`. See `EXPERT_IN_THE_ROOM.md`.
 
 ## Practice questions
 
@@ -353,7 +358,7 @@ The leader's question reaches the phone as `{type:'qe_ask', text}` over the live
 |---|---|---|---|
 | Open questions | 20 | 25 | share of questions that pass the six rules |
 | Must-asks covered | 25 | 25 | for the buyer type read on the visit |
-| Depth (the ladder) | 20 | 20 | per pain: effect 2, future 3, tie-back 4, out of 12 |
+| Depth (the ladder) | 20 | 20 | per pain: effect 2, future 3, fix 4, out of 12 |
 | Doors followed | 15 | 15 | an answer with a vivid word, number, person, past event, workaround or worry, followed by a question about it |
 | Recap and #1 priority | 10 | – | recapped; asked what matters most |
 | Habits | 10 | 15 | 3 points off for each stacked, trailing "or", leading, closed, too long, telling, move-on, skipped rung, early budget |

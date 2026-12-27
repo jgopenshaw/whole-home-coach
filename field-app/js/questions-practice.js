@@ -357,7 +357,7 @@ function qeScriptAnswer(card, repText, s) {
   const rung = (lib && lib.rung) || qeRungOf(q);
   const T = s && s.topics && s.topics[topic];
   const ans =
-    rung === 'future' || rung === 'tie' ? row.u : rung === 'effect' ? row.e : T && T.opened && !rung ? row.e : row.f;
+    rung === 'future' || rung === 'fix' ? row.u : rung === 'effect' ? row.e : T && T.opened && !rung ? row.e : row.f;
   return { answer: ans, revealed_hidden: false, mood: QE_MOODS[Math.min(3, QE_MOODS.indexOf(mood) + 1)] };
 }
 /** Does this rep question find the card's hidden fact? (The AI's claim is checked against the same rule.) */

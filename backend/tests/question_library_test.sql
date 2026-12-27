@@ -20,6 +20,11 @@ do $$ declare r jsonb; begin
   exception when invalid_parameter_value then null; end;
   begin perform public.set_question_library('{"added":[{"id":"Robert; drop","stage":"frame","topic":"general","track":"sales","text":"What?"}]}'); raise exception 'bad id saved';
   exception when invalid_parameter_value then null; end;
+  -- the top rung is "fix"; one sent as "tie" (an older console) is saved as fix; no rung stays none
+  r := public.set_question_library('{"added":[{"id":"co.1","stage":"ladder","topic":"any","rung":"tie","track":"sales","text":"What would that be worth?"},{"id":"co.2","stage":"ladder","topic":"any","rung":"fix","track":"sales","text":"What would fixing it mean?"},{"id":"co.3","stage":"frame","topic":"general","rung":null,"track":"sales","text":"What brought us here?"}]}');
+  if r->'added'->0->>'rung' <> 'fix' or r->'added'->1->>'rung' <> 'fix' or r->'added'->2->>'rung' is not null then raise exception 'rung saved wrong: %', r; end if;
+  begin perform public.set_question_library('{"added":[{"id":"co.4","stage":"ladder","topic":"any","rung":"close","track":"sales","text":"What?"}]}'); raise exception 'bad rung saved';
+  exception when invalid_parameter_value then null; end;
   -- a direct edit of the row is refused
   begin update tenants set question_library = '{}' where id = '11111111-0000-0000-0000-000000000001'; if found then raise exception 'direct edit went through'; end if;
   exception when insufficient_privilege then null; end;

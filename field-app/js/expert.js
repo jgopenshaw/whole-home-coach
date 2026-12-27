@@ -21,7 +21,8 @@
      watchOuts   common mistakes to flag
      captures    what the app records in this step
      comm        true: a communication step, the Question coach is on (qe.on)
-     questionSet the step's questions in the library ('expert.<key>'; the questions come in a later upgrade)
+     questionSet the step's questions in the library ('expert.<key>', js/questions-expert.js)
+     qe.wholeHome  Discovery only: also ask the whole-home must-asks (off unless a leader turns it on)
    ========================================================= */
 const EXPERT_ID = 'tpl_expert';
 const EXPERT_PARTS = ['Earn trust', 'Find the gap', 'Make it simple', 'Commit'];
@@ -242,7 +243,7 @@ function expertSeed() {
       coach:
         'Say the three questions, agree the terms, ask who else decides. Give them every way out: “If any one is a no, just tell me. That’s ok too.”',
       keyLines: [
-        'Usually when people invite me out, they’re trying to figure out three things: are we the right company, do we have the right solution for {{top_pain}}, and is the price fair.',
+        'Usually when people invite me out, they’re trying to figure out three things: are we the right company, do we have the right solution, and is the price fair.',
         'Does that sound like what you’re looking for too?',
         'If all three are a yes, we’ll pick an install date. If any one is a no, just tell me. That’s ok too.',
         'Fair enough?',
@@ -717,8 +718,9 @@ function expertSeed() {
     builtin: true,
     name: 'The Expert in the Room: In-Home Sales (12 steps)',
     version: 1,
-    rev: 2,
-    whatsNew: 'finish lines on every step, and where a no at step 9 sends the rep',
+    rev: 3,
+    whatsNew:
+      'the “three things” line in the Upfront contract, finish lines on every step, and where a no at step 9 sends the rep',
     parts: EXPERT_PARTS.slice(),
     questions3: EXPERT_QUESTIONS.map(q => Object.assign({}, q)),
     steps,

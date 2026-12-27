@@ -2,8 +2,10 @@
    (shared: identical in both apps; also run on the server, see scripts/gen-server-rules.mjs).
    Loaded before js/questions.js, which uses it. Pure: no DOM, no network. */
 /* @server-rules:begin questions-library */
-const QE_RUNGS = ['facts', 'effect', 'future', 'tie'];
-const QE_RANK = { facts: 1, effect: 2, future: 3, tie: 4 };
+const QE_RUNGS = ['facts', 'effect', 'future', 'fix'];
+const QE_RANK = { facts: 1, effect: 2, future: 3, fix: 4 };
+/** The top rung was called "tie" before 0.43.0: saved visits, scores and company questions may still say so. */
+const qeRung = r => (r === 'tie' ? 'fix' : r);
 const QE_STAGES = [
   'frame',
   'situation',
@@ -28,6 +30,9 @@ const QE_TOPIC_LABEL = {
   household: 'the household',
   repairs: 'repairs',
   noise: 'noise',
+  hot_water: 'hot water',
+  water_quality: 'water quality',
+  electrical: 'electrical',
   general: 'that',
 };
 
@@ -130,10 +135,11 @@ function qeBuyerLabel(v) {
 /* ---- the library ----
    Each group: stage, topic, rung, track ('sales' | 'tech' | 'both'), then rows of
    [text, tags, fit]. tags: results, people, numbers, facts, gentle, story, short, confirm, curious.
-   fit: buyer keys this wording suits best (empty = any). Slots: {season} {quote} {person} {number}. */
-function qeGroup(stage, topic, rung, track, rows) {
+   fit: buyer keys this wording suits best (empty = any). Slots: {season} {quote} {person} {number}.
+   idRung: the rung in the ids, when a rung was renamed (ids never change: the learning loop and hidden lists use them). */
+function qeGroup(stage, topic, rung, track, rows, idRung) {
   return rows.map((r, i) => ({
-    id: `${stage}.${topic}.${rung || '-'}.${track === 'both' ? '' : track[0]}${i + 1}`,
+    id: `${stage}.${topic}.${idRung || rung || '-'}.${track === 'both' ? '' : track[0]}${i + 1}`,
     stage,
     topic,
     rung: rung || null,
@@ -266,12 +272,19 @@ const QE_LIBRARY = [].concat(
     ['What happens if it goes out in July?', ['results', 'short'], ['driver', 'disengaged']],
     ['Where would the family go if it quit for a few days?', ['people'], ['relater', 'socializer']],
   ]),
-  // ladder rung 4: tie-back in their words
-  qeGroup('ladder', 'any', 'tie', 'both', [
-    ['You said "{quote}". If nothing changes, what does next July look like?', ['story']],
-    ['What would it mean for {person} if this were solved?', ['people'], ['relater', 'socializer']],
-    ['You said "{quote}". What would fixing that be worth to you?', ['results'], ['driver', 'ready', 'analytical']],
-  ]),
+  // ladder rung 4: fix, what solving it would mean to them. The first is a future question, kept here for its id.
+  qeGroup(
+    'ladder',
+    'any',
+    'fix',
+    'both',
+    [
+      ['You said "{quote}". If nothing changes, what does next July look like?', ['story']],
+      ['What would it mean for {person} if this were solved?', ['people'], ['relater', 'socializer']],
+      ['You said "{quote}". What would fixing that be worth to you?', ['results'], ['driver', 'ready', 'analytical']],
+    ],
+    'tie'
+  ).map((q, i) => (i ? q : Object.assign(q, { rung: 'future' }))),
   // dig after a surface answer ("it's fine")
   qeGroup('uncover', 'any', 'facts', 'both', [
     ["What's the system doing that you wish it wasn't?", []],

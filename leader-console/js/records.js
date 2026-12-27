@@ -396,7 +396,7 @@ function visitQuestionsHTML(b) {
     const must = d.must
       .map(
         m =>
-          `<span class="qp-dot${m.asked ? ' on' : ''}${m.rung === 'future' || m.rung === 'tie' ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`
+          `<span class="qp-dot${m.asked ? ' on' : ''}${['future', 'fix', 'tie'].includes(m.rung) ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`
       )
       .join('');
     disc = `<div class="rec-top" style="margin-top:6px"><span class="eyebrow">Discovery</span><span class="pill ${cls}" id="dqTotal">${d.total}/100 · ${esc(d.tier)}</span></div>

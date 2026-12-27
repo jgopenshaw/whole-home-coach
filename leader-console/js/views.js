@@ -131,8 +131,23 @@ function qeBuilderHTML(s, who) {
   return `<div class="card" id="qeBuild" style="display:grid;gap:10px"><div class="edhead"><div><h3>Question coach <span class="pill ai">Shown in app</span></h3>
     <div class="tip">One next question at a time on this step, built from what the homeowner just said and shaped to the buyer type. The ${esc(who)} can hide it with one tap.</div></div>
     <button class="btn small ${c.on ? '' : 'primary'}" data-act="qebon">${c.on ? 'Turn off' : 'Turn on'}</button></div>
-    ${c.on ? `<div class="lbl"><span>Questions it picks on this step</span><div class="chips" role="radiogroup" aria-label="Question coach stage">${stages.map(k => `<button type="button" role="radio" aria-checked="${c.stage === k}" class="${c.stage === k ? 'on' : ''}" data-act="qebstage" data-k="${k}">${esc(QE_STAGE_LABEL[k])}</button>`).join('')}</div></div>` : '<div class="tip">Off on this step.</div>'}
+    ${c.on ? `<div class="lbl"><span>Questions it picks on this step</span><div class="chips" role="radiogroup" aria-label="Question coach stage">${stages.map(k => `<button type="button" role="radio" aria-checked="${c.stage === k}" class="${c.stage === k ? 'on' : ''}" data-act="qebstage" data-k="${k}">${esc(QE_STAGE_LABEL[k])}</button>`).join('')}</div></div>${qeMustBuilderHTML(s, c)}` : '<div class="tip">Off on this step.</div>'}
   </div>`;
+}
+/* Discovery in the Expert template: the must-asks that are always on, and the switch for the whole-home ones (off by
+   default). Saved on the step as qe.wholeHome. */
+function qeMustBuilderHTML(s, c) {
+  if (s.questionSet !== 'expert.discovery' || c.stage !== 'uncover') return '';
+  const always = ['System experience', 'Comfort', 'Dust', 'Power bills', 'Household'],
+    extra = Questions.QE_WHOLE_HOME.map(x => x[1]),
+    on = !!(s.qe && s.qe.wholeHome);
+  const list = (label, items, cls) =>
+    `<ul class="qeb-must ${cls}" aria-label="${label}">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  return `<div class="lbl"><span>Must-asks, always on</span>${list('Must-asks, always on', always, '')}</div>
+    <div class="qeb-whole" id="qeWhole"><div class="edhead"><div><b>Whole-home must-asks</b>
+      <div class="tip">Also ask about noise, hot water, water quality and electrical. Turn this on if your company works on more than heating and cooling.</div></div>
+      <button class="btn small ${on ? 'primary' : ''}" data-act="qebwhole" aria-pressed="${on}" aria-label="Whole-home must-asks">${on ? 'On' : 'Off'}</button></div>
+      ${on ? `${list('Whole-home must-asks', extra, 'on')}<div class="tip">Asked after the five above. The rep’s count becomes “Must-asks 4 of 9”.</div>` : ''}</div>`;
 }
 /* Step guidance (Expert in the Room, PR 4): which of the three questions the step builds, why it exists and why it
    works, key lines with placeholders, the check-in, watch-outs and what the app records. Optional on every template;
@@ -527,14 +542,22 @@ Object.assign(ACT, {
     const s = bStep(V.sel);
     if (!s) return;
     const c = QEUI.conf(s, B.track);
-    s.qe = { on: !c.on, stage: c.stage };
+    s.qe = Object.assign({}, s.qe, { on: !c.on, stage: c.stage });
     bsave();
     renderBuilder();
   },
   qebstage: a => {
     const s = bStep(V.sel);
     if (!s) return;
-    s.qe = { on: true, stage: a.dataset.k };
+    s.qe = Object.assign({}, s.qe, { on: true, stage: a.dataset.k });
+    bsave();
+    renderBuilder();
+  },
+  qebwhole: () => {
+    const s = bStep(V.sel);
+    if (!s) return;
+    const c = QEUI.conf(s, B.track);
+    s.qe = Object.assign({ on: c.on, stage: c.stage }, s.qe, { wholeHome: !(s.qe && s.qe.wholeHome) });
     bsave();
     renderBuilder();
   },

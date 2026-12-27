@@ -17,6 +17,7 @@ const FILES = [
   'questions-company.js',
   'questions-discovery.js',
   'questions-practice.js',
+  'questions-expert.js',
   'questions.js',
 ];
 for (const f of FILES) vm.runInContext(readFileSync(join(root, 'field-app/js', f), 'utf8'), ctx, { filename: f });
@@ -912,6 +913,387 @@ ok('no sales close questions on the tech track', !Q.next(st) || !/right company/
     'buyer labels: no outside personality-system names on screen',
     !/Driver|Socializer|Relater|Analytical/.test(shown),
     shown
+  );
+}
+// ---- the ladder's top rung is "fix"; anything saved as "tie" is read as fix
+ok('the rungs', Q.rung('tie') === 'fix' && Q.rung('effect') === 'effect' && Q.rung(null) === null);
+ok(
+  'no library question says tie, and the ids did not change',
+  !Q.QE_LIBRARY.some(q => q.rung === 'tie') && ['1', '2', '3'].every(i => ids.includes('ladder.any.tie.' + i))
+);
+{
+  const r = Q.applyLibrary({
+    hidden: ['ladder.any.tie.3'],
+    added: [
+      { id: 'co.1', stage: 'ladder', topic: 'any', rung: 'tie', track: 'both', text: 'What would solving it change?' },
+    ],
+  });
+  ok(
+    'a company question saved as tie loads as fix',
+    r.hidden === 1 && Q.library().find(q => q.id === 'co.1').rung === 'fix',
+    r
+  );
+  Q.applyLibrary(null);
+  const s = run([
+    R('How has the system been treating you?'),
+    H('The bedroom is like an oven.'),
+    R('What would it mean for your daughter if this were solved?'),
+  ]);
+  ok('asking what solving it would mean is the fix rung', s.lastRep.rung === 'fix', s.lastRep);
+  ok(
+    'their words with "if nothing changes" is a future question',
+    run([R('You said "like an oven". If nothing changes, what does next July look like?')]).lastRep.rung === 'future'
+  );
+}
+
+// ---- The Expert in the Room: its own library and order (js/questions-expert.js)
+{
+  const E = Q.QE_EXPERT;
+  const VALS = {
+    company_name: 'Demo Home Services',
+    office_call_label: 'call the office',
+    top_pain: 'the bedroom is an oven',
+    pain_2: 'the bills',
+    pain_3: 'the dust',
+    reason_1: 'the reviews',
+    reason_2: 'my neighbor',
+    reason_3: 'you called back',
+    quote: 'like an oven',
+    person: 'My daughter',
+    room: 'The upstairs bedroom',
+    priority: 'quiet',
+    desired_outcome: 'sleep through the night',
+    lead_source: 'Partner program',
+  };
+  const step = (key, x, opts) =>
+    Q.setExpert(Q.newState(Object.assign({ track: 'sales', month: 12 }, opts)), Object.assign({ key }, x));
+  /** Ask what the engine suggests and answer it, until it has nothing left. Returns every suggestion. */
+  const play = (s, answers, max) => {
+    const out = [];
+    for (let i = 0; i < (max || 60); i++) {
+      const r = Q.next(s);
+      if (!r) break;
+      out.push(r);
+      Q.update(s, R([r.question, r.then].filter(Boolean).join(' ')));
+      if (r.scripted && !r.then) continue;
+      const hit = (answers || []).find(([re]) => re.test(r.question));
+      Q.update(s, H(hit ? hit[1] : 'Okay.'));
+    }
+    return out;
+  };
+  const idsOf = list => list.map(r => r.id);
+
+  // the library itself
+  const range = (step, from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `x${step}.${String(from + i).padStart(2, '0')}`);
+  const BRIEF = [
+    [2, 1, 19],
+    [3, 1, 8],
+    [4, 1, 13],
+    [5, 1, 7],
+    [5, 10, 27],
+    [5, 30, 36],
+    [5, 40, 44],
+    [5, 50, 54],
+    [5, 60, 62],
+    [5, 65, 73],
+    [5, 75, 76],
+    [5, 80, 88],
+    [5, 90, 92],
+    [7, 1, 12],
+    [8, 1, 18],
+    [9, 1, 7],
+    [10, 1, 11],
+    [11, 1, 6],
+    [11, 10, 13],
+    [11, 20, 22],
+    [11, 30, 37],
+    [11, 40, 42],
+    [11, 50, 51],
+    [11, 60, 63],
+  ].flatMap(r => range(...r));
+  const have = E.map(q => q.id);
+  ok(
+    'expert: every question of the brief is loaded once, plus the second half of 5.80',
+    JSON.stringify([...have].sort()) === JSON.stringify([...BRIEF, 'x5.80b'].sort()),
+    { missing: BRIEF.filter(i => !have.includes(i)), extra: have.filter(i => !BRIEF.includes(i)), n: have.length }
+  );
+  ok(
+    'expert: every question is tagged as a seed, with a step, a stage and a known type',
+    E.every(
+      q =>
+        q.source === 'seed' &&
+        (Q.QE_FLOW[q.set] || ['discovery', 'objections'].includes(q.set)) &&
+        q.stage &&
+        ['open', 'confirm', 'permission', 'label', 'scripted'].includes(q.type)
+    )
+  );
+  const bad = E.map(q => {
+    const s = step(q.set, { vals: VALS }, { stage: q.stage });
+    if (q.stage === 'qualify') s.qualify = true;
+    const text = Q.fill(q, s, null);
+    return text && Q.rowOk(q, text, s) ? null : q.id + ': ' + text;
+  }).filter(Boolean);
+  ok('expert: every question passes the rules', !bad.length, bad);
+  ok(
+    'expert: the rules still catch a bad one',
+    !Q.rowOk({ type: 'open' }, 'Are you happy with the system?', step('discovery')) &&
+      !Q.rowOk({ type: 'confirm' }, 'Does this fix the dust, or?', step('checkin'))
+  );
+  const text = id => E.find(q => q.id === id).text;
+  ok(
+    'expert: the approved rewrites are the ones loaded',
+    text('x2.10') === 'What did they tell you about their experience with us?' &&
+      text('x5.15') === 'Who in the home is most sensitive to the heat or dust?' &&
+      text('x9.01') === 'How do you feel about us as a company so far?' &&
+      text('x9.04') === 'Do these two options fix {{top_pain}} and {{pain_2}}?' &&
+      text('x11.12') === 'What happened the last time you got three bids?'
+  );
+  ok(
+    'expert: other templates never get these questions, and it never gets theirs',
+    !Q.library().some(q => have.includes(q.id)) &&
+      play(step('discovery')).every(r => have.includes(r.id) || r.id === 'summary.recap')
+  );
+  ok('expert: a step this version does not know uses the general library', !!Q.next(step('unknown_step')));
+
+  // nothing made up: with nothing captured, no step shows a placeholder or a hole
+  for (const key of [...Object.keys(Q.QE_FLOW), 'discovery', 'objections'])
+    for (const open of key === 'objections' ? Object.keys(Q.QE_OBJECTION_FLOW) : [null]) {
+      const shown = play(
+        step(key, { open, company: 'yes', solution: 'yes', isolated: true, agreed: true, partner: true })
+      );
+      const all = shown.flatMap(r => [r.question, r.then || '', ...r.alternates.map(a => a.text)]);
+      ok(
+        `expert: ${key}${open ? ' (' + open + ')' : ''} with nothing captured shows no blanks`,
+        shown.length > 0 && !all.some(t => /\{|\}|undefined|null|""|\s[?.,]/.test(t)),
+        all
+      );
+    }
+  ok(
+    'expert: a missing value uses the shorter wording',
+    Q.fill(
+      E.find(q => q.id === 'x9.04'),
+      step('checkin', { vals: { top_pain: 'the dust' } }),
+      null
+    ) === 'Do these two options fix "the dust"?'
+  );
+  ok(
+    'expert: or the question is not shown',
+    Q.fill(
+      E.find(q => q.id === 'x9.04'),
+      step('checkin'),
+      null
+    ) === null
+  );
+
+  // step 4: a set line that never takes a customer detail
+  {
+    const s = step('contract', { vals: VALS });
+    const got = play(s, [[/three things/, 'Yes, that sounds right.']]);
+    ok(
+      'step 4: the three things first, as words to say, then its question',
+      got[0].id === 'x4.01' && got[0].scripted && got[0].then === "Does that sound like what you're looking for too?",
+      got[0]
+    );
+    ok(
+      'step 4: in order, with no customer detail',
+      idsOf(got).join() === 'x4.01,x4.05,x4.09,x4.10' &&
+        !got.some(r => /oven|bills|dust|reviews|daughter/.test(r.question)),
+      got.map(r => r.question)
+    );
+    const more = idsOf(play(step('contract', { bids: true, missing: true })));
+    ok(
+      'step 4: the bids line and "can they join us" only when they apply',
+      more.includes('x4.13') && more.includes('x4.11') && !idsOf(got).includes('x4.13') && !idsOf(got).includes('x4.11')
+    );
+  }
+
+  // step 2: price or other bids brought up early
+  {
+    const s = step('arrive');
+    Q.next(s);
+    Q.update(s, R('What had you reach out to us?'));
+    Q.update(s, H('We are getting a few quotes. We want other bids first.'));
+    ok('step 2: other bids: agree first, then ask what they compare', Q.next(s).id === 'x2.16', Q.next(s));
+    const p = step('arrive');
+    Q.update(p, R('What had you reach out to us?'));
+    Q.update(p, H('Well, it depends on your price.'));
+    ok('step 2: "it depends on your price" gets the price guard line', Q.next(p).id === 'x2.18', Q.next(p));
+    ok('step 2: and no price questions', !idsOf(play(p)).some(i => /^x11\.3/.test(i)));
+    ok(
+      'step 2: their reasons are played back only once there are two',
+      !idsOf(play(step('arrive', { vals: { reason_1: 'the reviews' } }))).includes('x2.14') &&
+        play(step('arrive', { vals: { reason_1: 'the reviews', reason_2: 'my neighbor' } })).find(r => r.id === 'x2.14')
+          .question === 'So you invited us because "the reviews" and "my neighbor". Did I get that right?'
+    );
+  }
+
+  // step 5: the sub-stages, for every buyer type
+  const TALK = [
+    [/treating you/, 'It runs all day.'],
+    [/uncomfortable/, "My daughter's bedroom is like an oven."],
+    [/dust do you/, 'It is on everything, I hate it.'],
+    [/power bills/, 'We paid $400 in July.'],
+    [/Who lives here/, 'My wife and two kids.'],
+    [/talked to/, 'We talked to one other company.'],
+  ];
+  for (const buyer of Object.keys(Q.QE_BUYERS)) {
+    const s = step('discovery', {}, { buyer });
+    const got = play(s, TALK);
+    const subs = got.map(r => Q.subOf(r));
+    const first = k => subs.indexOf(k);
+    ok(
+      `step 5 (${buyer}): situation, must-asks, outcome, qualify, summary, in that order`,
+      first('situation') === 0 &&
+        subs.lastIndexOf('situation') < first('must') &&
+        subs.lastIndexOf('must') < first('outcome') &&
+        subs.lastIndexOf('outcome') < first('qualify') &&
+        subs.lastIndexOf('qualify') < first('summary'),
+      subs
+    );
+    ok(`step 5 (${buyer}): all five must-asks`, got.filter(r => r.must).length === 5);
+    const budget = got.findIndex(r => /invest|budget|\bpay\b|monthly|financ/i.test(r.question));
+    ok(
+      `step 5 (${buyer}): no budget question before Qualify`,
+      budget > first('qualify') &&
+        !got.slice(0, first('qualify')).some(r => r.alternates.some(a => /monthly|invest/.test(a.text))),
+      idsOf(got)
+    );
+    ok(`step 5 (${buyer}): nothing is asked twice`, new Set(idsOf(got)).size === got.length, idsOf(got));
+    // a buyer who has checked out is never pushed to the future or the fix (js/questions-library.js)
+    const light = buyer === 'disengaged';
+    ok(
+      `step 5 (${buyer}): ${light ? 'no push past effect' : 'the top pain reaches Fix'}`,
+      s.topics.comfort.rung === (light ? 'effect' : 'fix'),
+      s.topics
+    );
+    ok(
+      `step 5 (${buyer}): who lives there is not played back as a problem`,
+      /oven/.test(got.find(r => r.id === 'summary.recap').question) &&
+        !/two kids/.test(got.find(r => r.id === 'summary.recap').question)
+    );
+    ok(
+      `step 5 (${buyer}): every part is ticked at the end`,
+      Q.subProgress(s, null).every(x => x.done || (light && x.key === 'ladder')),
+      Q.subProgress(s, null)
+    );
+  }
+  {
+    const s = step('discovery', { done: { situation: true } });
+    ok('step 5: ticking a sub-stage moves on', Q.subOf(Q.next(s)) === 'must');
+    Q.update(s, R('Where in the home is it uncomfortable?'));
+    Q.update(s, H("My daughter's bedroom is like an oven."));
+    const r = Q.next(s);
+    ok(
+      'step 5: a door they open is climbed at once',
+      Q.subOf(r) === 'ladder' && /your daughter/.test(r.question) && r.alternates.length === 2,
+      r
+    );
+    const strip = Q.subProgress(s, 'ladder');
+    ok(
+      'step 5: the strip counts the must-asks and marks where you are',
+      strip.length === 6 && strip[1].n === 1 && strip[1].of === 5 && strip.find(x => x.now).key === 'ladder',
+      strip
+    );
+    ok('step 5: no strip on other steps', Q.subProgress(step('contract'), null).length === 0);
+    const alone = play(step('discovery', { done: { situation: true, must: true, ladder: true, outcome: true } }), [
+      [/live with this decision/, "Just me, it's my call."],
+    ]);
+    ok(
+      'step 5: "just me" skips how they decide together',
+      idsOf(alone).includes('x5.80') && !idsOf(alone).includes('x5.80b'),
+      idsOf(alone)
+    );
+    const known = idsOf(
+      play(
+        step('discovery', { done: { situation: true, must: true }, has: { timing: true, quotes: true, budget: true } })
+      )
+    );
+    ok('step 5: what the rep has written down is not asked again', !known.some(i => /^x5\.8[2-7]$/.test(i)), known);
+    const s2 = step('discovery');
+    ok(
+      'step 5: the rule check blocks a budget question before Qualify',
+      !Q.checkQuestion('What budget do you have in mind?', s2).ok
+    );
+  }
+
+  // the whole-home switch
+  {
+    const extra = Q.QE_WHOLE_HOME.map(x => x[0]);
+    const off = play(step('discovery'), TALK),
+      on = play(step('discovery', { whole: true }), TALK);
+    ok('whole-home off: none of the four extra must-asks', !off.some(r => extra.includes(r.topic)));
+    ok(
+      'whole-home on: all four, after the five',
+      on
+        .filter(r => r.must)
+        .map(r => r.topic)
+        .slice(5)
+        .join() === extra.join(),
+      on.filter(r => r.must).map(r => r.topic)
+    );
+    ok('whole-home on: the count goes to nine', Q.mustKeys(step('discovery', { whole: true })).length === 9);
+  }
+
+  // step 9: the partner question
+  {
+    const vals = { lead_source: 'Partner program', top_pain: 'the dust' };
+    ok(
+      'step 9: the partner question for a partner lead',
+      idsOf(play(step('checkin', { vals, partner: true }))).includes('x9.03')
+    );
+    ok('step 9: and for no other lead', !idsOf(play(step('checkin', { vals }))).includes('x9.03'));
+    ok('step 9: no price before two yeses', !idsOf(play(step('checkin', { vals, company: 'yes' }))).includes('x9.07'));
+    ok(
+      'step 9: a no on the company asks what they need to see',
+      idsOf(play(step('checkin', { vals, company: 'no' }))).includes('x9.05')
+    );
+  }
+
+  // step 11: the office call
+  {
+    const office = ['x11.61', 'x11.62', 'x11.63'];
+    const yes = { company: 'yes', solution: 'yes', agreed: true, open: 'price', vals: VALS };
+    const price = (x, answer) =>
+      play(step('objections', Object.assign({}, yes, x)), [[/what else would keep/, answer]]);
+    const good = price({}, 'Nothing else, just the price.');
+    ok(
+      'step 11: price in order, and the office call last',
+      idsOf(good).join() === ['x11.01', 'x11.02', 'x11.30', 'x11.33', 'x11.34', 'x11.36', ...office].join(),
+      idsOf(good)
+    );
+    ok(
+      'step 11: the office call has its chip and the reminder; nothing before it does',
+      good.every(r => office.includes(r.id) === (!!r.note && r.chip === 'Price is the only open question')) &&
+        good.filter(r => r.note).length === 3
+    );
+    const none = (name, list) =>
+      ok('step 11: no office call ' + name, !idsOf(list).some(i => office.includes(i)), idsOf(list));
+    none('when something else is open', price({}, 'Well, my wife needs to see it.'));
+    none('on a no with a but', price({}, 'Nothing else, but I want to look at another brand.'));
+    none('when the company is not a yes', price({ company: 'no' }, 'Nothing else.'));
+    none('when the solution was never confirmed', price({ solution: null }, 'Nothing else.'));
+    none('before the isolating question is answered', price({}, 'Hm.'));
+    for (const open of ['quotes', 'spouse', 'timing', 'think', 'solution', 'company'])
+      none(`on the ${open} objection`, play(step('objections', Object.assign({}, yes, { open, isolated: true }))));
+    ok('step 11: the rep can mark the price as isolated', idsOf(price({ isolated: true }, 'Okay.')).includes('x11.62'));
+    ok(
+      'step 11: the upfront agreement is quoted only if there was one',
+      !idsOf(price({ agreed: false }, 'Nothing else, just the price.')).some(i => i === 'x11.01' || i === 'x11.63')
+    );
+    ok('step 11: nothing to ask until they object', Q.next(step('objections')) === null);
+    const s = step('findings', { vals: VALS });
+    Q.update(s, R('What surprises you about that?'));
+    Q.update(s, H('Nothing, but we need to think about it.'));
+    ok('an objection on another step is met with step 11 questions', Q.next(s).id === 'x11.03', Q.next(s));
+  }
+
+  // buyer types change the order, not the questions
+  ok(
+    'step 7: a buyer type gets the question that suits it first',
+    play(step('findings', { vals: VALS }, { buyer: 'driver' })).some(r => r.id === 'x7.12') &&
+      play(step('findings', { vals: VALS }, { buyer: 'socializer' })).some(r => r.id === 'x7.11') &&
+      play(step('findings', { vals: VALS }, { buyer: 'analytical' })).some(r => r.id === 'x7.06')
   );
 }
 console.log(`${n - fails.length}/${n} passed`);

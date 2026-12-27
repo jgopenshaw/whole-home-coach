@@ -200,7 +200,7 @@ async function qpFinish() {
 function qpFlagHTML(t) {
   if (!t.flags || !t.flags.length)
     return t.rung
-      ? `<div class="txcue qp-good">${esc({ facts: 'Facts rung', effect: 'Effect rung', future: 'Future rung', tie: 'Tie-back' }[t.rung] || '')}: nice, one level deeper.</div>`
+      ? `<div class="txcue qp-good">${esc({ facts: 'Facts rung', effect: 'Effect rung', future: 'Future rung', fix: 'Fix rung' }[t.rung] || '')}: nice, one level deeper.</div>`
       : '';
   const name = {
     stacked: 'Stacked',
@@ -289,7 +289,7 @@ function qpRunHTML() {
       ${QP.busy ? '<div class="tx ho"><span class="sp">Homeowner</span><span class="muted">…</span></div>' : ''}</div>
     ${
       QP.coach && s
-        ? `<div class="cue" id="qpCoach"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">${esc(s.rung ? { facts: 'Facts', effect: 'Effect', future: 'Future', tie: 'Tie-back' }[s.rung] : s.stage)}</span></div>
+        ? `<div class="cue" id="qpCoach"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">${esc(s.rung ? { facts: 'Facts', effect: 'Effect', future: 'Future', fix: 'Fix' }[s.rung] : s.stage)}</span></div>
       <div><b>${esc(s.question)}</b></div><div class="tip">${esc(s.why || '')}</div>${(s.alternates || []).map(a => `<div class="tip">${a.style === 'softer' ? 'Softer' : 'Deeper'}: ${esc(a.text)}</div>`).join('')}</div>`
         : ''
     }

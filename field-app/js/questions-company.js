@@ -90,7 +90,7 @@ function qeLibCheck(x) {
   if (text.length > 160) return { ok: false, reason: 'At most 160 characters' };
   if (!QE_STAGES.includes(x.stage) && x.stage !== 'ladder') return { ok: false, reason: 'Pick a stage' };
   if (!QE_LIB_TOPICS.includes(x.topic)) return { ok: false, reason: 'Pick a topic' };
-  if (x.rung != null && !QE_RUNGS.includes(x.rung)) return { ok: false, reason: 'Pick a ladder rung' };
+  if (x.rung != null && !QE_RUNGS.includes(qeRung(x.rung))) return { ok: false, reason: 'Pick a ladder rung' };
   if (!['sales', 'tech', 'both'].includes(x.track)) return { ok: false, reason: 'Pick who asks it' };
   const filled = text
     .replace(/\{quote\}/g, '"it gets hot upstairs"')
@@ -125,7 +125,7 @@ function qeApplyLibrary(lib) {
       id: /^co\.[a-z0-9-]{1,40}$/.test(String(x.id || '')) ? x.id : 'co.' + (i + 1),
       stage: x.stage,
       topic: x.topic,
-      rung: x.rung || null,
+      rung: qeRung(x.rung) || null,
       track: x.track,
       text: String(x.text).replace(/\s+/g, ' ').trim(),
       tags: ['company'],
