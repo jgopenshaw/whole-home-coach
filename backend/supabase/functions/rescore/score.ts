@@ -7,7 +7,10 @@ import {
   fmtAt,
   isDoneVal,
   prioritiesFrom,
+  qeApplyLibrary,
   qeDiscoveryScore,
+  qeWrittenOk,
+  qeWrittenTopic,
   salesScore,
   scoreTier,
   stepAt,
@@ -103,7 +106,7 @@ function moment(m: Any, lines: Line[]) {
   return l ? { ms: l.ms, rid: l.rid, at: l.at } : m.at ? { ms: null, rid: null, at: m.at } : null;
 }
 
-export type Scored = { scores: Any[]; priorities: Any[]; uses: Any[]; summary: Any };
+export type Scored = { scores: Any[]; priorities: Any[]; uses: Any[]; written: Any[]; summary: Any };
 
 /** Scores one visit from rescore_input() rows. */
 export function scoreVisit(inp: Any): Scored {
@@ -199,7 +202,9 @@ export function scoreVisit(inp: Any): Scored {
     });
   }
   // discovery (upgrade 32): the questions asked, replayed through the Question Engine. No customer words are kept.
+  // The company's own questions count under their ids; the rules are shared between requests, so set them every time.
   let uses: Any[] = [];
+  qeApplyLibrary(inp.library || {});
   if (track === 'tech' || track === 'sales') {
     const d: Any = discovery(inp, conv, track, data);
     if (d) {
@@ -223,6 +228,7 @@ export function scoreVisit(inp: Any): Scored {
     scores,
     priorities,
     uses,
+    written: writtenQuestions(inp, lines),
     summary: {
       track,
       lines: conv.length,
@@ -233,6 +239,34 @@ export function scoreVisit(inp: Any): Scored {
       fired: fireList.length,
     },
   };
+}
+/** The clean copies of the AI questions the rep asked (field_data.written), checked again here: a phone could be out of
+ *  date, or send anything. Each must use everyday words only and repeat nothing the homeowner said. */
+export function writtenQuestions(inp: Any, lines: Line[]): Any[] {
+  const sent = Array.isArray(inp.field_data?.written) ? inp.field_data.written.slice(0, 12) : [];
+  const words = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/’/g, "'")
+      .match(/[a-z']+/g) || [];
+  // live speech from the phone doesn't say who spoke: a line with most of the question's words is the rep asking it
+  const asking = (l: Line, own: string[]) => {
+    const said = new Set(words(l.text));
+    return l.role === 'unknown' && own.filter(w => said.has(w)).length >= own.length * 0.75;
+  };
+  const heard = (text: string) => {
+    const own = words(text.replace(/\{\{\w+\}\}/g, ' '));
+    return lines.filter(l => l.role !== 'employee' && !asking(l, own)).map(l => l.text);
+  };
+  return sent
+    .map((w: Any) => ({
+      text: String(w?.text || '').trim(),
+      stage: w?.stage,
+      rung: w?.rung ?? null,
+      opened: w?.opened === true,
+    }))
+    .filter((w: Any) => (w.stage === 'ladder' || w.rung === null) && qeWrittenOk(w, heard(w.text)).ok)
+    .map((w: Any) => ({ ...w, topic: qeWrittenTopic(w) }));
 }
 /** The discovery score row for a visit and its question uses (the learning loop), or null when the employee asked no questions. */
 export function discovery(inp: Any, conv: Line[], track: string, data: Record<string, Any>): Any {

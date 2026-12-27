@@ -18,6 +18,7 @@ const SOURCES = [
   ['field-app/js/questions-discovery.js', 'questions-discovery'], // the discovery score after a call
   ['field-app/js/questions-practice.js', 'questions-practice'], // practice scenarios and the scripted homeowner
   ['field-app/js/questions-expert.js', 'questions-expert'], // the questions and rules of The Expert in the Room
+  ['field-app/js/questions-written.js', 'questions-written'], // questions the AI wrote: clean copies a company can keep
   ['field-app/js/questions.js', 'questions'], // the Question Engine: library, signals, the six rules, the next question per buyer type
 ];
 const EXPORTS = [
@@ -66,6 +67,8 @@ const EXPORTS = [
   'qeApplyYield',
   'qeYieldBonus',
   'qeRung',
+  'qeWrittenOk',
+  'qeWrittenTopic',
 ];
 const OUT = 'backend/supabase/functions/rescore/rules.gen.ts';
 

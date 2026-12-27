@@ -175,6 +175,15 @@ work too.
   question, the console looks for it in the transcript.
 - **Privacy:** these questions never go to the learning store. See `DATA_PRIVACY.md`.
 
-## Coming in the next upgrades
+## Questions the coach wrote (0.46.0)
 
-Engine-written questions can be promoted into the library.
+In Discovery the AI may word a better question than the template's. When a rep asks one, a manager can add it to the company's library, and every rep gets it.
+
+1. **The phone keeps a clean copy** (`js/questions-written.js`). The homeowner's words, the person and the room become the blanks `{{quote}}`, `{{person}}` and `{{room}}`. What is left may only use words on a fixed everyday list (`QE_EVERYDAY`), may not repeat four words in a row the homeowner said, and may not touch health, loss or money trouble. If anything fails, nothing is kept. Only ladder and outcome questions are kept, and only with recording consent.
+2. **The server checks it again** against the whole conversation (`writtenQuestions` in the `rescore` function) and saves it in `engine_questions`. It keeps nothing without consent or when the company has outside AI off.
+3. **A manager or admin reviews it** in Admin > Question library, under Written by the coach: Add to library, Change wording or Not this one. Nothing is added by itself. The list gives totals, never the rep or the visit.
+4. **An added question joins the Discovery questions** of this template for that company, with `source: engine` and `set: discovery` in `tenants.question_library`. It works without the AI, is held back when a blank can't be filled, and the learning loop ranks it (its uses are counted under its own id).
+
+The same page lists the template's own questions by step. They are read only.
+
+Deleting a visit deletes what it added to the review list. A question already in the library stays: it holds no customer words. New must-asks can't be added this way, and the AI writes no questions outside Discovery that could be.

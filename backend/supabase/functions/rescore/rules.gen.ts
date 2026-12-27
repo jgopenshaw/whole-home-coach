@@ -1458,8 +1458,10 @@ function qeYieldOf(id) {
 
 /* ---- the company's library (Settings > Question library, upgrade 31) ----
    A company can hide built-in questions and add its own. Must-asks are not in the library and stay.
-   Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules. */
-let QE_CUSTOM = { hidden: new Set(), added: [] };
+   Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules.
+   A question the AI wrote and a manager added (0.46.0) has set 'discovery': it joins The Expert in the Room's Discovery
+   questions (QE_CUSTOM.expert, js/questions-written.js) and is not used on other templates. */
+let QE_CUSTOM = { hidden: new Set(), added: [], expert: [] };
 const QE_LIB_TOPICS = [
   'general',
   'any',
@@ -1483,6 +1485,26 @@ function qeLib() {
     ? QE_LIBRARY.filter(q => !QE_CUSTOM.hidden.has(q.id)).concat(QE_CUSTOM.added)
     : QE_LIBRARY;
 }
+/** Does a filled-in question pass the six rules at this stage? {ok, reason, rule} */
+function qeSixRules(text, st) {
+  const r = qeCheckQuestion(text, st),
+    f = r.flags.find(f => f.type !== 'long_for_buyer');
+  return r.ok
+    ? { ok: true }
+    : { ok: false, reason: (f && f.fix) || 'It breaks one of the six rules', rule: f && f.type };
+}
+/** A question for The Expert in the Room: a ladder or outcome question of its Discovery step. */
+function qeExpertLibCheck(x, text) {
+  if (x.set !== 'discovery') return { ok: false, reason: 'Only Discovery questions can be added' };
+  if (x.stage !== 'outcome' && !(x.stage === 'ladder' && QE_RUNGS.includes(x.rung)))
+    return { ok: false, reason: 'Only ladder and outcome questions can be added' };
+  if (!QE_LIB_TOPICS.includes(x.topic)) return { ok: false, reason: 'Pick a topic' };
+  const slots = text.match(/\{\{\w+\}\}/g) || [];
+  const filled = qeExampleFill(text);
+  if (/[{}[\]]/.test(filled) || new Set(slots).size !== slots.length)
+    return { ok: false, reason: 'Use each blank once: their words, the person, the room' };
+  return qeSixRules(filled, qeNewState({ track: 'sales', stage: x.stage === 'ladder' ? 'uncover' : x.stage }));
+}
 /** Is one company question usable? {ok, reason} */
 function qeLibCheck(x) {
   if (!x || typeof x !== 'object') return { ok: false, reason: 'Empty' };
@@ -1491,6 +1513,7 @@ function qeLibCheck(x) {
     .trim();
   if (!text) return { ok: false, reason: 'Write the question' };
   if (text.length > 160) return { ok: false, reason: 'At most 160 characters' };
+  if (x.set != null) return qeExpertLibCheck(x, text);
   if (!QE_STAGES.includes(x.stage) && x.stage !== 'ladder') return { ok: false, reason: 'Pick a stage' };
   if (!QE_LIB_TOPICS.includes(x.topic)) return { ok: false, reason: 'Pick a topic' };
   if (x.rung != null && !QE_RUNGS.includes(qeRung(x.rung))) return { ok: false, reason: 'Pick a ladder rung' };
@@ -1504,11 +1527,7 @@ function qeLibCheck(x) {
     return { ok: false, reason: 'Only {quote}, {person}, {season} and {number} can be filled in' };
   const st = qeNewState({ track: x.track === 'tech' ? 'tech' : 'sales' });
   st.stage = x.stage === 'ladder' ? 'uncover' : x.stage;
-  const r = qeCheckQuestion(filled, st),
-    f = r.flags.find(f => f.type !== 'long_for_buyer');
-  return r.ok
-    ? { ok: true }
-    : { ok: false, reason: (f && f.fix) || 'It breaks one of the six rules', rule: f && f.type };
+  return qeSixRules(filled, st);
 }
 /** Load the company's library: {hidden:[ids], added:[{id,stage,topic,rung,track,text,fit}]}. Returns what was kept and what was turned away. */
 function qeApplyLibrary(lib) {
@@ -1516,6 +1535,7 @@ function qeApplyLibrary(lib) {
     (lib && Array.isArray(lib.hidden) ? lib.hidden : []).map(String).filter(id => QE_LIBRARY.some(q => q.id === id))
   );
   const added = [],
+    expert = [],
     rejected = [];
   (lib && Array.isArray(lib.added) ? lib.added : []).slice(0, 200).forEach((x, i) => {
     const c = qeLibCheck(x);
@@ -1524,7 +1544,7 @@ function qeApplyLibrary(lib) {
       return;
     }
     const fit = (Array.isArray(x.fit) ? x.fit : []).filter(b => QE_BUYERS[b] && b !== 'neutral');
-    added.push({
+    const row = {
       id: /^co\.[a-z0-9-]{1,40}$/.test(String(x.id || '')) ? x.id : 'co.' + (i + 1),
       stage: x.stage,
       topic: x.topic,
@@ -1534,10 +1554,12 @@ function qeApplyLibrary(lib) {
       tags: ['company'],
       fit,
       company: true,
-    });
+    };
+    if (x.set) expert.push(Object.assign(row, { set: x.set, part: x.stage, type: 'open', source: 'engine' }));
+    else added.push(row);
   });
-  QE_CUSTOM = { hidden, added };
-  return { hidden: hidden.size, added: added.length, rejected };
+  QE_CUSTOM = { hidden, added, expert };
+  return { hidden: hidden.size, added: added.length, expert: expert.length, rejected };
 }
 
 // ---- from field-app/js/questions-discovery.js (questions-discovery) ----
@@ -2972,10 +2994,12 @@ const QE_WHEN = {
 };
 const qeWhen = (s, w) => !w || QE_WHEN[w](s, s.expert);
 const qeExpertRow = id => QE_EXPERT.find(q => q.id === id) || null;
-/** The questions that may show on this step now. Every step can also meet an objection. */
+/** The questions that may show on this step now, with the company's own. Every step can also meet an objection. */
 function qeExpertRows(s) {
   if (!s.expert) return [];
-  return QE_EXPERT.filter(q => (q.set === s.expert.key || q.set === 'objections') && qeWhen(s, q.when));
+  return QE_EXPERT.concat(QE_CUSTOM.expert).filter(
+    q => (q.set === s.expert.key || q.set === 'objections') && qeWhen(s, q.when)
+  );
 }
 /** A text with its placeholders filled, or null when one is missing. The homeowner's words go in quotes. */
 function qeExpertFillText(text, s, topic) {
@@ -3002,8 +3026,13 @@ function qeExpertFillText(text, s, topic) {
     });
   return missing ? null : out;
 }
-const qeExpertFill = (q, s, topic) =>
-  qeExpertFillText(q.text, s, topic) || (q.without ? qeExpertFillText(q.without, s, topic) : null);
+function qeExpertFill(q, s, topic) {
+  if (q.company && q.text.includes('{{person}}')) {
+    const your = qeExpertFillText('{{person}}', s, topic);
+    if (!your || !qePersonFits(q.text, your)) return null;
+  }
+  return qeExpertFillText(q.text, s, topic) || (q.without ? qeExpertFillText(q.without, s, topic) : null);
+}
 /** The six rules on one row (filled in). A scripted line or a label is not a question, so only its follow-up is checked. */
 function qeRowOk(q, text, s) {
   if (q.type === 'label') return true;
@@ -3015,8 +3044,8 @@ function qeRowOk(q, text, s) {
   return !qeCheckQuestion(text, s).flags.some(f => !allow.includes(f.type));
 }
 /** The template row whose question the rep just asked, or null. Compares the question sentence only; one with a blank
-    (their own words) matches on the words around the blank. */
-function qeTemplateRow(text) {
+    (their own words) matches on the words around the blank. rows: the questions to look in, if not the template's. */
+function qeTemplateRow(text, rows) {
   const words = t =>
     String(t)
       .toLowerCase()
@@ -3024,7 +3053,7 @@ function qeTemplateRow(text) {
       .match(/[a-z']+/g) || [];
   for (const said of qeAsks(text)) {
     const heard = new Set(words(said));
-    for (const q of QE_EXPERT) {
+    for (const q of rows || QE_EXPERT) {
       const ask = qeAsks(q.text).pop();
       if (!ask) continue;
       const own = words(ask.replace(/\{\{\w+\}\}/g, ' '));
@@ -3272,7 +3301,8 @@ function qeSummaryNext(s) {
   }
   return qeFlowNext(s, 'discovery', s.summarized ? QE_SUMMARY_FLOW.slice(1) : QE_SUMMARY_FLOW);
 }
-const qePartAsked = (s, part) => QE_EXPERT.some(q => q.part === part && s.asked.includes(q.id));
+const qePartAsked = (s, part) =>
+  s.covered.includes(part) || QE_EXPERT.concat(QE_CUSTOM.expert).some(q => q.part === part && s.asked.includes(q.id));
 
 /* ---- Discovery's must-asks and sub-stages ---- */
 const qeWholeHome = s => (s.expert && s.expert.whole ? QE_WHOLE_HOME.map(x => x[0]) : []);
@@ -3310,6 +3340,208 @@ function qeSubProgress(s, now) {
     n: key === 'must' ? n : null,
     of: key === 'must' ? must.length : null,
   }));
+}
+
+// ---- from field-app/js/questions-written.js (questions-written) ----
+/* The only words a kept question may use, besides the blanks. Plain words that say nothing about one home: no names,
+   numbers, relatives, rooms, places, health or money trouble, no "he" or "she". Add a word only if that stays true. */
+const QE_EVERYDAY = new Set(
+  (
+    'a an the and or but if so then than that this these those it its of in on at to for from with without by as about ' +
+    'after before during into out up down off over around between while until since again back away not no yes okay ' +
+    'i me we us you your yours yourself they them their someone anyone everyone nobody one ones ' +
+    "it's that's there there's here you're you've you'd you'll they're what's how's who's where's when's " +
+    'what how when where who which why ' +
+    'am is are was were be been being do does did done doing have has had having can could will would should might must ' +
+    "isn't aren't wasn't weren't don't doesn't didn't haven't hasn't can't couldn't wouldn't shouldn't won't " +
+    'ask asked become bother bothers bothered bothering bring brings causing call called change changes changed changing come ' +
+    'comes came coming cost costs costing deal dealing decide describe end ending expect feel feels felt feeling ' +
+    'figure find finds found finish finished fix fixed fixing get gets got getting give gives gave go goes going went ' +
+    'gone handle handles handling happen happens happened happening hear heard help helps helped helping impact affect ' +
+    'affects affected affecting keep keeps kept keeping know knows last lasts leave left let like liked live living ' +
+    'look looks looked looking make makes made making manage matter matters mattered mean means meant mention mentioned ' +
+    'miss mind move need needs needed notice notices noticed noticing pick plan plans put rely run runs running ran say ' +
+    'says said see sees seen saw set show shows showed sit sitting sleep sleeping slept solve solved solving start ' +
+    'starts started stay stays staying stop stops stopped take takes took taken talk talked talking tell tells told ' +
+    'think thinking thought try tries tried trying turn turns turned understand use uses used using wait waiting wake ' +
+    'waking want wants wanted wish work works worked working worry worries worried worrying ' +
+    'able alone bad best better big bigger biggest worse worst certain comfort comfortable uncomfortable different ' +
+    'difference easy easier hard harder hardest important ideal normal ordinary perfect typical usual usually right ' +
+    'wrong good great fine sure real really true willing worth most more less least much many few enough first next ' +
+    'long longer often always never ever sometimes only just even still yet already too very quite also else both every ' +
+    'each any some all none other another anything something nothing everything alike differently ' +
+    'air airflow heat heating cooling cool cooler cold colder coldest hot hotter hottest warm warmer warmest humid ' +
+    'humidity stuffy system systems unit equipment thermostat filter filters vent vents dust dusty noise noises noisy ' +
+    'far loud louder quiet sound sounds bill bills power energy electric repair repairs repaired replace replaced replacing ' +
+    'breakdown breakdowns problem problems issue issues trouble hassle money ' +
+    'time times day days night nights week weeks month months year years morning mornings afternoon afternoons evening ' +
+    'evenings bedtime today tonight tomorrow weekend weekends summer summers winter winters season middle ' +
+    'home house room rooms space place family friend friends company companies project ' +
+    'thing things part point lot bit kind way ways sort life experience moment situation choice decision outcome result ' +
+    'results challenge concern concerns priority relief rest routine heading'
+  ).split(' ')
+);
+const QE_RELATION =
+  '(?:mother|father|sister|brother)-in-law|in-laws|mom|mother|dad|father|wife|husband|daughters?|sons?|kids?|child|children|baby|babies|toddler|teenagers?|teens?|girls?|boys?|grand(?:ma|mother|pa|father|parents|son|sons|daughter|daughters|kids?|child|children|baby)|partner|spouse|parents?|sister|brother|aunt|uncle|cousin|roommate';
+const QE_PERSON_SAID = new RegExp(
+  `\\byour (?:(?:oldest|youngest|older|younger|little|elderly|newborn|teenage|own) )*(?:${QE_RELATION})\\b`,
+  'gi'
+);
+const QE_ROOM_SAID =
+  /\b(?:your|the|that|this) (?:(?:upstairs|downstairs|back|front|main|master|primary|guest|spare|north|south|east|west|corner|home) )*(?:bedroom|office|living room|family room|dining room|bonus room|play ?room|game room|laundry room|kitchen|den|nursery|basement|attic|loft|garage|bathroom|sun ?room|hallway)\b/gi;
+const QE_WRITTEN_SLOTS = ['quote', 'person', 'room'];
+/* What a blank is called on screen, and what it could sound like. */
+const QE_SLOT_LABEL = { quote: 'their words', person: 'the person they named', room: 'the room they named' };
+const QE_SLOT_EXAMPLE = { quote: '"it never cools down"', person: 'your mom', room: 'the bedroom' };
+
+const qePlain = t =>
+  String(t || '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+const qeWordList = t =>
+  qePlain(t)
+    .toLowerCase()
+    .match(/[a-z']+/g) || [];
+/** The question with example words in its blanks. */
+const qeExampleFill = text =>
+  String(text || '')
+    .replace(/["“]\{\{quote\}\}([,.]?)["”]/g, '{{quote}}$1')
+    .replace(/\{\{(quote|person|room)\}\}/g, (m, k) => QE_SLOT_EXAMPLE[k]);
+
+/** Does the text repeat four words in a row the homeowner said? Words that say nothing ("what does that look") don't count. */
+function qeRepeats(text, heard) {
+  const small = new Set([...QE_MIRROR_WEAK, ...'what how when where who which look like feel going would'.split(' ')]);
+  const said = (heard || []).map(h => ` ${qeWordList(h).join(' ')} `);
+  return text.split(/\{\{\w+\}\}/).some(part => {
+    const w = qeWordList(part);
+    return w.some((_, i) => {
+      const four = w.slice(i, i + 4);
+      return four.length === 4 && four.some(x => !small.has(x)) && said.some(h => h.includes(` ${four.join(' ')} `));
+    });
+  });
+}
+/** Is this clean copy safe to keep? {ok, reason}. x: {text, stage, rung}. heard: what the homeowner said, as lines.
+    Run on the phone and again on the server. */
+function qeWrittenOk(x, heard) {
+  const no = reason => ({ ok: false, reason });
+  const text = qePlain(x && x.text);
+  const slots = (text.match(/\{\{\w+\}\}/g) || []).map(m => m.slice(2, -2));
+  if (slots.some(k => !QE_WRITTEN_SLOTS.includes(k)) || new Set(slots).size !== slots.length || slots.length > 2)
+    return no('blanks');
+  const rest = text.replace(/\{\{\w+\}\}('s)?/g, ' _ ').trim();
+  if (/[^A-Za-z' _.,?;:-]/.test(rest)) return no('a number or a sign');
+  // a capital letter in the middle of a sentence is a name; so is one word and a comma at the start ("Will, how…")
+  if (/[^.?\s]\s+(?!I\b|I')[A-Z]/.test(rest)) return no('a name');
+  if (/(^|[.?]\s+)(?!(so|okay|and|then)\b)[a-z']+,/i.test(rest)) return no('a name');
+  const odd = qeWordList(rest).find(w => !QE_EVERYDAY.has(w));
+  if (odd) return no('a word that is not on the everyday list');
+  if (qePainful(text)) return no('a painful subject');
+  if (qeRepeats(text, heard)) return no("the homeowner's own words");
+  const c = qeLibCheck({ set: 'discovery', stage: x.stage, rung: x.rung, topic: 'any', track: 'sales', text });
+  return c.ok ? { ok: true } : no(c.reason);
+}
+/** The question with every customer detail swapped for a blank, or null when that can't be done. */
+function qeCleanWritten(x, heard) {
+  const said = qePlain(x.text);
+  if (qePainful(said) || (heard || []).slice(-1).some(qePainful)) return null;
+  const text = said
+    .replace(/"[^"]*?([,.]?)"/g, '{{quote}}$1')
+    .replace(QE_PERSON_SAID, '{{person}}')
+    .replace(QE_ROOM_SAID, '{{room}}');
+  return qeWrittenOk(Object.assign({}, x, { text }), heard).ok ? text : null;
+}
+/** "How is your kids sleeping": does a question written about one person fit the person named here? */
+function qePersonFits(text, your) {
+  const many = /\b(kids|children|babies|in-laws|\w+[^s]s)$/i.test(your);
+  const one = /\b(is|does|has|was|isn't|doesn't) \{\{person\}\}|\{\{person\}\}('s|’s| is| does| has| was)\b/i.test(
+    text
+  );
+  const more = /\b(are|do|have|were|aren't|don't) \{\{person\}\}|\{\{person\}\} (are|do|have|were)\b/i.test(text);
+  return many ? !one : !more;
+}
+
+/* ---- counting ---- */
+/** The job an AI question does: the one of the coach's question it replaces. rules: that suggestion; x: what the AI
+    said about its own ({rung, topic}). */
+function qeWrittenJob(rules, x) {
+  const must = rules.must && x.topic === rules.topic ? rules.topic : null; // about something else: the must-ask is still open
+  const ladder = rules.stage === 'ladder';
+  return {
+    stage: rules.stage,
+    rung: rules.must ? null : x.rung || null,
+    topic: ladder || must ? rules.topic : x.topic || rules.topic, // the ladder it climbs, whatever the AI calls it
+    must,
+  };
+}
+/** Put an AI question on the card in place of the coach's own. x: {question, rung, topic, why, alternates, id}. */
+function qeSuggestWritten(s, rules, x) {
+  const job = qeWrittenJob(rules, x);
+  const sug = Object.assign({}, rules, {
+    question: x.question,
+    rung: job.rung,
+    topic: job.topic,
+    why: x.why || rules.why,
+    alternates: (x.alternates || []).length ? x.alternates : rules.alternates,
+    source: 'ai',
+    id: x.id,
+  });
+  const texts = [x.question].concat((x.alternates || []).map(a => a.text));
+  s.lastSuggestion = { id: x.id, text: x.question, ai: Object.assign({ texts }, job) };
+  return sug;
+}
+/** The AI question (or its other wording) the rep just asked, or null. */
+function qeWrittenAsked(s, text) {
+  const ai = s.lastSuggestion && s.lastSuggestion.ai;
+  const said = ai && ai.texts.find(t => qeSim(text, t, /"/.test(t)) >= 0.6);
+  return said ? Object.assign({}, ai, { text: said }) : null;
+}
+/** Keep a clean copy for the company to review. Returns its place in s.written, or null. The AI's wording is kept,
+    not what the rep said, which could hold a name. */
+function qeKeepWritten(s, ai) {
+  if (!s.expert || s.expert.key !== 'discovery') return null;
+  if (ai.stage !== 'outcome' && !(ai.stage === 'ladder' && ai.rung)) return null;
+  const heard = s.quotes.map(q => q.text).concat((s.lastAnswer && s.lastAnswer.text) || []);
+  const rung = ai.stage === 'ladder' ? ai.rung : null;
+  const text = qeCleanWritten({ text: ai.text, stage: ai.stage, rung }, heard);
+  if (!text || QE_EXPERT.concat(QE_CUSTOM.expert).some(q => qeSim(q.text, text, true) >= 0.9)) return null; // they have it
+  s.written = s.written || [];
+  const at = s.written.findIndex(w => w.text === text);
+  if (at >= 0) return at;
+  if (s.written.length >= 12) return null;
+  s.written.push({ text, stage: ai.stage, rung, answered: false, opened: false });
+  return s.written.length - 1;
+}
+/** The homeowner answered: did the question open them up? */
+function qeWrittenAnswer(s, opened) {
+  const w = s.lastRep && s.written && s.written[s.lastRep.written];
+  if (!w) return;
+  w.answered = true;
+  w.opened = w.opened || opened;
+}
+
+/* ---- for the review list ---- */
+const QE_ABOUT = [
+  ['dust', /\bdust|\bfilters?\b/i],
+  ['noise', /\bnois|\bloud|\bquiet\b|\bsounds?\b/i],
+  ['bills', /\bbills?\b/i],
+  ['comfort', /\b(hot|cold|warm|cool|heat|humid|stuffy)|comfortable|\brooms?\b/i],
+];
+/** The subject of a ladder question, so "how hot does it get" is not asked about dust: a topic, or 'any'. */
+function qeWrittenTopic(x) {
+  if (x.stage !== 'ladder') return 'general';
+  return (QE_ABOUT.find(([, re]) => re.test(x.text)) || ['any'])[0];
+}
+/** The question for the same spot that is most like this one, from the template and the company's own. */
+function qeClosest(x) {
+  const own = QE_CUSTOM.expert.concat(QE_EXPERT.filter(q => q.set === 'discovery' && q.type === 'open'));
+  const spot = own.filter(q => q.stage === x.stage && (q.rung || null) === (x.rung || null) && q.text !== x.text);
+  const like = q =>
+    qeSim(q.text, x.text, true) +
+    QE_WRITTEN_SLOTS.filter(k => [q, x].every(y => y.text.includes(`{{${k}}}`))).length / 4;
+  const near = spot.map(q => [q, like(q)]).sort((a, b) => b[1] - a[1]);
+  return near.length ? near[0][0] : null;
 }
 
 // ---- from field-app/js/questions.js (questions) ----
@@ -3496,6 +3728,8 @@ function qeNewState(opts) {
     qualify: false, // Discovery has reached Qualify: budget questions may show
     isolated: null, // price is the only open question (step 11)
     awaitIsolated: false,
+    covered: [], // stages an AI question covered ('outcome'): it is in no library, so its id says nothing
+    written: [], // clean copies of the AI questions the rep asked (js/questions-written.js)
   }; // their #1 priority in their words; the upfront agreement: null | 'asked' | 'agreed' | 'open'
   qeSetBuyer(s, o.buyer);
   return s;
@@ -3570,6 +3804,9 @@ function qeMatchLibrary(text, s) {
     }
     return score >= 0.6 ? best : null;
   }
+  // after a visit the whole call is replayed without its steps: the company's own Expert questions are matched here
+  const own = s.knowTemplate && QE_CUSTOM.expert.length ? qeTemplateRow(text, QE_CUSTOM.expert) : null;
+  if (own) return own;
   for (const q of qeLib()) {
     const sc = qeSim(text, q.text);
     if (sc > score) {
@@ -3603,7 +3840,8 @@ function qeUpdate(s, line) {
   const text = String(line.text || '').trim();
   if (!line.tag && qeIsRep(line, s)) {
     const lib = qeMatchLibrary(text, s);
-    const rung = lib && lib.must ? null : (lib && lib.rung) || qeRungOf(text);
+    const ai = qeWrittenAsked(s, text); // an AI question counts as the one it replaced
+    const rung = (ai && ai.rung) || ((lib && lib.must) || (ai && ai.must) ? null : (lib && lib.rung) || qeRungOf(text));
     const ansTopic = s.lastAnswer && s.lastAnswer.topic;
     const mustKey =
       lib && (lib.must || lib.stage === 'must')
@@ -3614,7 +3852,8 @@ function qeUpdate(s, line) {
     const topics = qeTopicsOf(text);
     const libTopic =
       lib && lib.topic !== 'any' && lib.topic !== 'general' && QE_TOPIC_LABEL[lib.topic] ? lib.topic : null; // objection kinds are not topics
-    const topic = mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
+    const aiTopic = ai && ai.topic !== 'general' && QE_TOPIC_LABEL[ai.topic] ? ai.topic : null;
+    const topic = aiTopic || mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
     const allowed = qeAllowed(text, s);
     const flags = qeReviewRep(s.lastAnswer, text, s).filter(f => !allowed.includes(f.type));
     if (lib && lib.id && !s.asked.includes(lib.id)) s.asked.push(lib.id);
@@ -3624,9 +3863,9 @@ function qeUpdate(s, line) {
       !s.asked.includes(s.lastSuggestion.id)
     )
       s.asked.push(s.lastSuggestion.id);
-    if (mustKey) {
-      qeTopic(s, mustKey).asked = true;
-    }
+    if (mustKey) qeTopic(s, mustKey).asked = true;
+    if (ai && ai.must) qeTopic(s, ai.must).asked = true;
+    if (ai && ai.stage === 'outcome') s.covered.push('outcome');
     if (lib && lib.id && /^(frame|summary)\./.test(lib.id) && /okay if|ok if/i.test(lib.text)) s.permissionAsked = true;
     if (/is it (okay|ok|alright) if i ask/i.test(text)) s.permissionAsked = true;
     if (/did i get that right|is that right\?/i.test(text)) s.summarized = true;
@@ -3636,7 +3875,8 @@ function qeUpdate(s, line) {
     }
     if (QE_CONTRACT_RE.test(text) && s.contract !== 'agreed') s.contract = 'asked';
     if (lib && lib.set) qeExpertAsked(s, lib);
-    s.lastRep = { text, topic, rung, lib: (lib && lib.id) || null, flags };
+    const written = ai ? qeKeepWritten(s, ai) : null;
+    s.lastRep = { text, topic, rung, lib: (lib && lib.id) || null, flags, written };
     s.log.push({ who: 'rep', text, flags: flags.map(f => f.type), at: line.at || null });
     return s;
   }
@@ -3678,6 +3918,7 @@ function qeUpdate(s, line) {
   if (rep && rep.rung && rep.topic === 'general' && (QE_RANK[rep.rung] || 0) > (QE_RANK[T.rung] || 0))
     T.rung = rep.rung;
   const doors = a.signals.filter(x => QE_DOORS.includes(x)).length;
+  qeWrittenAnswer(s, doors > 0);
   const facts = qeJustFacts(s, a); // an answer to a home fact question is not a pain, or a quote to play back
   if (!facts)
     T.pain = Math.min(
@@ -3872,7 +4113,7 @@ function qeFill(q, s, topic) {
 function qeScore(q, s, topic, text) {
   const b = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
   let sc = 0;
-  if (q.topic === topic) sc += 3;
+  if (q.topic === topic && !(q.company && q.set)) sc += 3; // most Expert questions are for any topic: one of the company's gets no head start
   for (const tg of q.tags) if (b.prefer.includes(tg)) sc += 2;
   if (q.fit.includes(b.key)) sc += 3;
   if (b.key !== 'neutral' && q.fit.length && !q.fit.includes(b.key)) sc -= 1;
@@ -3891,7 +4132,11 @@ function qePool(s, stage, topic, rung) {
       q.stage === stage &&
       (q.track === 'both' || q.track === s.track) &&
       (rung === undefined || q.rung === rung) &&
-      (topic == null || q.topic === topic || q.topic === 'any' || q.topic === 'general')
+      (topic == null ||
+        q.topic === topic ||
+        q.topic === 'any' ||
+        q.topic === 'general' ||
+        (topic === 'household' && q.text.includes('{{person}}'))) // "my mom is always hot" is about her and the heat
   );
 }
 /** Best three fillable, unasked, rule-passing questions from a pool, ordered for this buyer. */
@@ -4408,7 +4653,7 @@ function qeNext(s) {
   for (const k of b.must)
     if (!qeTopic(s, k).asked && !s.asked.includes('must.' + k)) return qeMust(s, k, 'Must-ask: ' + QE_TOPIC_LABEL[k]);
   // 6. desired outcome, then the recap, then what matters most
-  if (!s.asked.some(id => /^outcome\./.test(id))) {
+  if (!s.covered.includes('outcome') && !s.asked.some(id => /^outcome\./.test(id))) {
     const r = qeOut(s, qeRank(s, qePool(s, 'outcome', 'general'), qeTopPain(s) || 'general'), {
       stage: 'outcome',
       why: 'Discovery is covered: ask what they want',
@@ -4467,4 +4712,4 @@ function qeSummary(s) {
   return { text, items, follow: 'Of those, which matters most to you?' };
 }
 
-export { REP_SP, HO_SP, isDoneVal, evalTriggers, SCORECARD, SC_TIERS, scTier, salesScore, compliance, SCORE_TOPICS, SCORE_TIERS, scoreTier, tagTopics, fmtAt, convLines, prioritiesFrom, talkTime, stepAt, techVisitScore, findObjections, QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, qeBuyerKey, qeTagAnswer, qeNewState, qeSetBuyer, qeUpdate, qeCheckQuestion, qeReviewRep, qeNext, qeSummary, QE_SCENARIOS, qeScriptAnswer, qeFindsHidden, qePracticeScore, qeBrief, qeSetEarlier, qeApplyLibrary, qeLibCheck, qeLib, qeDiscoveryScore, qeApplyYield, qeYieldBonus, qeRung };
+export { REP_SP, HO_SP, isDoneVal, evalTriggers, SCORECARD, SC_TIERS, scTier, salesScore, compliance, SCORE_TOPICS, SCORE_TIERS, scoreTier, tagTopics, fmtAt, convLines, prioritiesFrom, talkTime, stepAt, techVisitScore, findObjections, QE_LIBRARY, QE_MUSTASKS, QE_BUYERS, qeBuyerKey, qeTagAnswer, qeNewState, qeSetBuyer, qeUpdate, qeCheckQuestion, qeReviewRep, qeNext, qeSummary, QE_SCENARIOS, qeScriptAnswer, qeFindsHidden, qePracticeScore, qeBrief, qeSetEarlier, qeApplyLibrary, qeLibCheck, qeLib, qeDiscoveryScore, qeApplyYield, qeYieldBonus, qeRung, qeWrittenOk, qeWrittenTopic };

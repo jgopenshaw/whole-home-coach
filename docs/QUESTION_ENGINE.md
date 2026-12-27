@@ -4,7 +4,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 **Core belief:** customers believe what they say, not what we tell them. So the engine helps the homeowner name their own problems, who they affect, and what happens if nothing changes.
 
-The code is six files, `js/questions*.js`, shared and identical in both apps (the list is at the top of `js/questions.js`). The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
+The code is seven files, `js/questions*.js`, shared and identical in both apps (the list is at the top of `js/questions.js`). The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
 Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). On live visits the AI can word the question better (below); these rules are its guard and its fallback.
 
@@ -345,6 +345,12 @@ The engine's brief (their #1 priority, each pain in their best words, who it aff
 `Questions.applyLibrary({hidden, added})` hides built-in questions by id and adds company questions; `Questions.library()` is what the engine picks from (`qePool`, library matching). Each added question must pass `Questions.libCheck`: a known stage, topic, rung and track, at most 160 characters, only the `{quote}` `{person}` `{season}` `{number}` slots, and the six rules (checked with the slots filled in). Company questions carry the tag `company` and score one point higher when they fit as well as a built-in one. Must-asks are separate and cannot be hidden.
 
 Stored in `tenants.question_library`, changed only through `set_question_library` (managers and admins; shape-checked, logged as `settings.question_library_set`). It is company wording, not customer data, so everyone in the company reads it.
+
+## Questions the AI wrote (0.46.0)
+
+An AI question replaces the coach's own, so once asked it does that question's job: it reaches its ladder rung, ticks the must-ask it reworded, or covers the desired outcome (`qeWrittenJob` in `js/questions-written.js`). If the AI moved to another subject, the must-ask stays open. The AI does not reword the hot water, water quality and electrical must-asks.
+
+In Discovery of The Expert in the Room, a ladder or outcome question the rep asked can join the company's library. How that works, and what is never kept, is in docs/EXPERT_IN_THE_ROOM.md. On other templates an AI question counts but is not kept.
 
 ## Ask this next (live monitor)
 

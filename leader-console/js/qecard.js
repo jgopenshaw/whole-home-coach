@@ -101,6 +101,7 @@ const QE_TAPS = [
 
 const QEUI = (() => {
   const on = () => !!window.Questions;
+  const AI_TOPICS = ['system', 'comfort', 'dust', 'bills', 'household', 'noise']; // the must-asks the server's TOPICS knows
   let aiOff = false; // the server said off or blocked: stop asking for this session
   const aiOn = () =>
     !aiOff &&
@@ -114,6 +115,7 @@ const QEUI = (() => {
   /** Ask the AI for a better-worded question; swap it in only if it is still the moment. */
   function aiAsk(q, step) {
     if (!aiOn() || !q.sug || q.sug.inOrder || q.wait) return;
+    if (q.sug.must && !AI_TOPICS.includes(q.sug.topic)) return; // the AI can't say it kept to hot water: the coach's own wording stays
     if (q.aiAt && Date.now() - q.aiAt < 6000) return;
     const tok = (q.aiTok = (q.aiTok || 0) + 1);
     q.aiAt = Date.now();
@@ -166,16 +168,15 @@ const QEUI = (() => {
         const alts = (x.alternates || [])
           .filter(a => a && a.text && Questions.checkQuestion(a.text, st).ok)
           .slice(0, 2);
-        q.sug = Object.assign({}, rules, {
+        const rung = x.rung && x.rung !== 'none' ? Questions.rung(x.rung) : rules.rung;
+        q.sug = Questions.suggestWritten(st, rules, {
           question: x.question,
-          rung: x.rung && x.rung !== 'none' ? Questions.rung(x.rung) : rules.rung,
-          topic: x.topic || rules.topic,
-          why: x.why || rules.why,
-          alternates: alts.length ? alts : rules.alternates,
-          source: 'ai',
+          rung,
+          topic: x.topic,
+          why: x.why,
+          alternates: alts,
           id: 'ai.' + tok,
         });
-        st.lastSuggestion = { id: q.sug.id, text: q.sug.question };
         if (typeof refresh === 'function') refresh();
       })
       .catch(() => {});
@@ -597,6 +598,14 @@ const QEUI = (() => {
         .slice(0, 5),
     };
   }
+  /** Clean copies of the AI questions the rep asked, for the company's review list (field_data.written). No customer words;
+      the server checks each one again. Nothing once the homeowner has taken back their consent. */
+  function written() {
+    const st = F && F.qe && F.qe.st;
+    return st && F.consent === 'yes' && (st.written || []).length
+      ? st.written.map(w => Object.assign({}, w))
+      : undefined;
+  }
   /** A follow-up or rehash call: load what the homeowner said at the earlier visit on this job (same company only). */
   async function loadEarlier() {
     if (!on() || !F.job || F.qeEarlier !== undefined) return;
@@ -664,7 +673,23 @@ const QEUI = (() => {
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;
   }
-  return { conf, sync, pick, skip, pair, cardHTML, snap, monHTML, asked, tap, state, record, loadEarlier, leaderAsk };
+  return {
+    conf,
+    sync,
+    pick,
+    skip,
+    pair,
+    cardHTML,
+    snap,
+    monHTML,
+    asked,
+    tap,
+    state,
+    record,
+    written,
+    loadEarlier,
+    leaderAsk,
+  };
 })();
 window.QEUI = QEUI;
 

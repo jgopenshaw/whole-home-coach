@@ -570,3 +570,87 @@ Deno.test('learning: library questions asked and what each answer opened, ids an
   );
   eq(scoreVisit(visit({ segments: segs([[62, 'T', "I'll take a look now."]]) })).uses, [], 'no questions, no uses');
 });
+
+Deno.test('questions the AI wrote: checked again before they are saved', () => {
+  const visit = (written: unknown, said = 'It gets hot at night.') =>
+    scoreVisit({
+      interaction: { track: 'sales', started_at: T0 },
+      field_data: { written },
+      segments: [
+        { id: 1, source: 'device_live', start_ms: 1000, speaker: 'employee', text: 'How is that affecting you?' },
+        { id: 2, source: 'device_live', start_ms: 5000, speaker: 'customer', text: said },
+      ],
+    }).written;
+  const q = { stage: 'ladder', rung: 'effect', answered: true, opened: true };
+  eq(
+    visit([{ ...q, text: 'What does bedtime look like for {{person}} on hot nights?', name: 'Martha', opened: 'yes' }]),
+    [
+      {
+        text: 'What does bedtime look like for {{person}} on hot nights?',
+        stage: 'ladder',
+        rung: 'effect',
+        opened: false,
+        topic: 'comfort',
+      },
+    ],
+    'a clean copy is kept, with nothing extra the phone sent'
+  );
+  for (const text of [
+    'How is Martha sleeping?',
+    'What happens at 1234 Maple?',
+    'How do you feel about her asthma?',
+    '{{phone}}?',
+    '',
+  ])
+    eq(visit([{ ...q, text }]), [], 'turned away: ' + text);
+  eq(visit([{ ...q, text: 'How does that feel?', stage: 'must' }]), [], 'only ladder and outcome questions');
+  eq(
+    visit([{ ...q, text: 'What is it like when you wake up hot every night?' }], 'We wake up hot every night.'),
+    [],
+    "the homeowner's own words, found in the whole conversation"
+  );
+  const unknown = (text: string) =>
+    scoreVisit({
+      interaction: { track: 'sales', started_at: T0 },
+      field_data: { written: [{ ...q, text: 'What is it like when you wake up hot every night?' }] },
+      segments: [{ id: 1, source: 'device_live', start_ms: 1000, speaker: 'unknown', text }],
+    }).written.length;
+  eq(
+    unknown('what is it like when you wake up hot every night'),
+    1,
+    'speaker unknown: the rep asking it is not the homeowner'
+  );
+  eq(unknown('we wake up hot every night'), 0, "speaker unknown: the homeowner's words still count");
+  eq(visit('x'), [], 'not a list');
+  eq(visit(undefined), [], 'nothing sent');
+});
+
+Deno.test("a question the company added is scored under its own id, for that company's visit only", () => {
+  const visit = (library: unknown) =>
+    scoreVisit({
+      interaction: { track: 'sales', started_at: T0 },
+      library,
+      segments: [
+        {
+          id: 1,
+          source: 'device_live',
+          start_ms: 1000,
+          speaker: 'employee',
+          text: 'What does bedtime look like for your mom on hot nights?',
+        },
+        {
+          id: 2,
+          source: 'device_live',
+          start_ms: 5000,
+          speaker: 'customer',
+          text: 'She is miserable, she sleeps on the couch.',
+        },
+      ],
+    }).uses.map((u: { question_id: string }) => u.question_id);
+  const text = 'What does bedtime look like for {{person}} on hot nights?';
+  const added = [
+    { id: 'co.e1', set: 'discovery', stage: 'ladder', rung: 'effect', topic: 'comfort', track: 'sales', text },
+  ];
+  eq(visit({ added }), ['co.e1'], 'their company');
+  eq(visit(undefined), [], "the next company's visit does not see it");
+});

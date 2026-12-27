@@ -6,6 +6,7 @@
 // It scores with the same rules the apps use (rules.gen.ts, generated from their shared files) and saves:
 //   scores (scored_by 'transcript'): tech_visit or sales_100, compliance, talk_time
 //   priorities (source 'transcript'): the customer's top priorities with the moments they said them
+//   engine_questions: clean copies of the AI questions the rep asked, checked again (no customer words)
 //   model_runs: one row per run (task 'rescore')
 // Only the server writes transcript scores (database trigger): whoever asks, the scoring itself runs here.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -59,7 +60,9 @@ export async function rescore(id: string) {
   if (error) throw new Error('rescore_input: ' + error.message);
   if (!inp) return { ok: false, error: 'visit not found' };
   const it = inp.interaction;
-  const out = scoreVisit(inp);
+  // the company's own questions, so a rep who asks one gets credit and it earns its place (the learning loop)
+  const { data: ten } = await admin.from('tenants').select('question_library').eq('id', it.tenant_id).maybeSingle();
+  const out = scoreVisit({ ...inp, library: ten?.question_library });
   if (out.scores.length) {
     const rows = out.scores.map(s => ({
       ...s,
@@ -87,6 +90,9 @@ export async function rescore(id: string) {
       .insert(out.uses.map(u => ({ ...u, interaction_id: id, tenant_id: it.tenant_id })));
     if (ue) console.error('question_uses', ue.message); // learning is best effort: the scores above are saved
   }
+  // the AI questions the rep asked, for the company's review list; the database keeps none without consent or outside AI
+  const { error: we } = await admin.rpc('save_engine_questions', { p_id: id, p_rows: out.written });
+  if (we) console.error('engine_questions', we.message); // best effort, as above
   await admin.from('model_runs').insert({
     tenant_id: it.tenant_id,
     interaction_id: id,

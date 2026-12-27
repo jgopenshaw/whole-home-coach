@@ -56,6 +56,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Questions the coach wrote (new in 0.46.0)
+
+- **Your company's library grows from real visits.** When a rep asks a question the AI wrote in Discovery of The Expert in the Room, a copy with the customer details taken out goes to Admin > Question library. A manager or admin adds it, changes the wording, or says no.
+- **Added questions reach every rep** on that step, fill in with each homeowner's own person or words, and work without the AI or a signal.
+- **The same page shows the template's own questions**, by step.
+- **Fixed:** a question the AI wrote now counts for the ladder and the must-asks, and its tag is readable on the dark card.
+- **Privacy:** checked on the phone and again on the server; never in the learning store or another company. Migration `20261227000031_engine_questions.sql`.
+- **Tests:** `tests/browser/written-questions-e2e.mjs`, `tests/questions-unit.mjs`, `score_test.ts`, `backend/tests/engine_questions_test.sql`. See docs/EXPERT_IN_THE_ROOM.md.
+
 ## Ask one better today (new in 0.45.0)
 
 - **The Prepare step of The Expert in the Room** shows one or two weak questions from the rep's last recorded sales visit, why each was weak, and a better one from the template's own questions. One tap picks it, or the rep writes their own. No AI writes anything here.
