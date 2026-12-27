@@ -13,6 +13,7 @@ function tplActive(tr) {
 }
 function libSave() {
   Services.templates.save(LIB);
+  if (window.DRAFTS) DRAFTS.changed(); // signed in: also saved for the company a moment later (js/drafts.js)
 }
 function bsave() {
   B.editedAt = Date.now();
@@ -92,7 +93,7 @@ function templatesHTML() {
       .map(t => {
         const st = tplState(t);
         return `<div class="tpl ${t.id === B.id ? 'cur' : ''}">
-      <button class="tpl-main" data-act="tedit" data-id="${t.id}"><b>${esc(t.name)}</b><small>v${t.version} · ${t.steps.length} steps · ${t.steps.reduce((n, x) => n + x.fields.length, 0)} items${t.steps.some(x => (x.triggers || []).length) ? ` · ${t.steps.reduce((n, x) => n + (x.triggers || []).length, 0)} live triggers` : ''}</small></button>
+      <button class="tpl-main" data-act="tedit" data-id="${t.id}"><b>${esc(t.name)}</b><small>v${t.version} · ${t.steps.length} steps · ${t.steps.reduce((n, x) => n + x.fields.length, 0)} items${t.steps.some(x => (x.triggers || []).length) ? ` · ${t.steps.reduce((n, x) => n + (x.triggers || []).length, 0)} live triggers` : ''}${window.DRAFTS && DRAFTS.byText(t) ? ` · ${esc(DRAFTS.byText(t))}` : ''}</small></button>
       <span class="tpl-side">${st ? `<span class="pill ${st[0]}">${st[1]}</span>` : `<button class="btn small" data-act="tuse" data-id="${t.id}" title="Make this the ${TRACKS[tr].name.toLowerCase()}' process on every phone">Use on phones</button>`}${t.id === B.id ? '<span class="pill plain">Editing</span>' : ''}</span></div>`;
       })
       .join('')}</div>
@@ -105,6 +106,7 @@ function templatesHTML() {
       <button class="btn small" data-act="tdup">Save a copy as a new template</button>
       ${B.builtin ? `<button class="btn small ghost" data-act="reset">Restore built-in version</button>` : ''}
       <button class="btn small ghost danger" data-act="tdel" ${LIB.active[B.track] === B.id ? 'disabled title="Switch the phones to another template first"' : ''}>Delete template</button></div>
+    ${window.DRAFTS ? DRAFTS.lineHTML() : ''}
     ${B.builtin && (B.rev || 1) < (builtinSeed(B).rev || 1) ? `<div class="tip" id="builtinNewer" style="margin-top:8px">A newer built-in version of this template is available${builtinSeed(B).whatsNew ? ` (${esc(builtinSeed(B).whatsNew)})` : ''}. Press "Restore built-in version" to pick it up, then publish. Your own edits to this template are replaced.</div>` : ''}
   </div>`;
 }
@@ -228,6 +230,7 @@ function bExit(s) {
   return s.exit;
 }
 function renderBuilder() {
+  if (window.DRAFTS) DRAFTS.pull(); // the company's latest drafts, at most once a minute
   const s = bStep(V.sel) || B.steps[0];
   V.sel = s.id;
   const sales = isConv(B.track);
@@ -411,12 +414,14 @@ function parseFieldVal(key, el) {
 }
 
 function useTemplate(t, label) {
+  if (window.DRAFTS) DRAFTS.pause(); // publishing moves the company's revision on: no draft saves until we have it
   return Services.process
     .publish(t)
     .then(r => {
       if (r.process && r.process.publishedAt) t.publishedAt = r.process.publishedAt;
       LIB.active[t.track] = t.id;
-      libSave();
+      Services.templates.save(LIB);
+      if (window.DRAFTS) DRAFTS.afterPublish(t.id);
       if (V.demoTrack === t.track || (!V.demoTrack && t.track === 'tech')) {
         if (F.screen !== 'step') P = t;
       }
@@ -429,7 +434,10 @@ function useTemplate(t, label) {
       );
       render();
     })
-    .catch(e => toast('Publish failed: ' + e.message));
+    .catch(e => {
+      if (window.DRAFTS) DRAFTS.resume();
+      toast('Publish failed: ' + e.message);
+    });
 }
 function tplCopy(t, name) {
   const c = JSON.parse(JSON.stringify(t));
@@ -469,6 +477,10 @@ function gInsert(key) {
   }
 }
 Object.assign(ACT, {
+  /* shared drafts (PR 6): someone else changed this template */
+  dctheirs: () => DRAFTS.resolve('theirs'),
+  dccopy: () => DRAFTS.resolve('copy'),
+  dcmine: () => DRAFTS.resolve('mine'),
   /* finish line (PR 5) */
   xon: () => {
     const s = bStep(V.sel);

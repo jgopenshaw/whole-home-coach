@@ -83,8 +83,23 @@ Each step's `exit` says what “finished” means: `{on, text, done, filled, equ
   answer must be, and where another answer sends the rep. On for every step of this template (also copies saved
   before 0.41.0); off on other templates until a leader turns it on.
 
+## Template drafts shared between admins (0.42.0)
+
+Signed in as a leader, manager or admin, the Process Builder saves each template for the company a moment after an
+edit (`save_template_draft`), and loads the company's drafts when the console starts and, at most once a minute, when
+the builder opens (`list_template_drafts`). Code: `leader-console/js/drafts.js`; database:
+`20261227000027_template_drafts.sql` (`rev`, `updated_by`).
+
+- **Save line** under the template name: saved for your company (with the time), saving, offline (saved on this
+  computer, catches up when back online), or demo (this computer only). Reps keep templates on their own computer.
+- **Cards** say who changed each template last.
+- **Two people, one template:** each save names the revision it started from. If someone saved in between, nothing is
+  overwritten; the console asks: load their version, keep both (mine as a copy), or keep mine and replace theirs.
+  A second computer that never saved a template takes the company's version unless it has newer edits, then asks.
+- **Deleting** a template hides it for the whole company (`archive_template`); the row and its published versions stay.
+- **Publishing** is unchanged and moves the revision on; the console picks the new revision up before its next save.
+
 ## Coming in the next upgrades
 
-Template drafts are shared between admins; the Question Engine gets this template's question library and the live
-placeholders; the Prepare step shows the rep's weakest questions from their last visit; and engine-written questions
-can be promoted into the library.
+The Question Engine gets this template's question library and the live placeholders; the Prepare step shows the
+rep's weakest questions from their last visit; and engine-written questions can be promoted into the library.
