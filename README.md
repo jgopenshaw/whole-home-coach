@@ -56,6 +56,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Ask one better today (new in 0.45.0)
+
+- **The Prepare step of The Expert in the Room** shows one or two weak questions from the rep's last recorded sales visit, why each was weak, and a better one from the template's own questions. One tap picks it, or the rep writes their own. No AI writes anything here.
+- **During the visit** the question shows in the step it belongs to, under the next question, with a check once the app hears it or the rep taps it. The next Prepare step says whether they asked it.
+- **Leaders** see “Prepared for this visit” on the visit page.
+- **Fairer scores:** the template's own yes/no lines no longer count as closed or leading questions.
+- **Privacy:** a rep's questions, weak or best, never go to the learning store. Migration `20261227000030_prepare_step.sql`, which also removes the earlier copies.
+- **Tests:** `tests/browser/prepare-e2e.mjs`, `tests/questions-unit.mjs`, `score_test.ts`, `backend/tests/prepare_test.sql`. See docs/EXPERT_IN_THE_ROOM.md.
+
 ## The homeowner's words, kept with one tap (new in 0.44.0)
 
 - **The Expert in the Room only.** The app suggests what the homeowner just said; the rep taps Keep or Not this. Reasons, up to three pains with a ladder each, rooms, people, what they want, priorities and the lead source.

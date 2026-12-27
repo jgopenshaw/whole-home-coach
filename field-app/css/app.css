@@ -603,6 +603,7 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 .qe-altbtn small{color:var(--muted);font-size:var(--fs-xs);font-weight:700;}
 .qe-wait{font-size:var(--fs-xl);font-weight:600;color:var(--ai)}
 .qe-flag{background:var(--warn-soft);border-left:3px solid var(--warn);border-radius:8px;padding:6px 10px;font-size:var(--fs-m)}
+.qe-card .qe-flag{background:#FFF1DC;color:#4A2800}
 .qe-quotes{display:flex;gap:6px;flex-wrap:wrap}.qe-quotes span{font-size:var(--fs-s);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
 .qe-taps{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px}
 .qp-dot.deep{border-color:var(--ai);font-weight:600}
@@ -623,6 +624,7 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 .md-row .tip{margin-top:2px}
 
 /* ---- calm look: visit step ---- */
+.nx-left{opacity:.8;font-weight:500}
 .ph-foot .btn.backbtn{flex:0 1 150px}
 .ph-foot .coachbtn{min-height:64px;border-radius:14px;padding-inline:22px;font-size:var(--fs-l)}
 /* an answered check, folded to one line; tap to change it */
@@ -719,3 +721,44 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 .qe-mirror{background:var(--surface);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-m)}
 .qe-pair{display:grid;gap:8px}
 .qe-pair .btn{justify-content:flex-start;text-align:left;min-height:56px}
+/* Prepare (0.45.0): the question to ask better today */
+.prep{gap:14px}
+.prep p{margin:0}
+.prep .btn{min-height:52px}
+.prep-from span{white-space:nowrap}
+.prep-from,.prep-why{font-size:var(--fs-s);color:var(--muted);line-height:1.45}
+.prep-why b{color:var(--ink);font-weight:600}
+.prep-list{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.prep-list>li{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px;align-content:start}
+.prep-said{display:grid;gap:4px}
+.prep-said span{font-size:var(--fs-s);font-weight:600;color:var(--muted)}
+.prep-said p{font-size:var(--fs-l);line-height:1.4;overflow-wrap:anywhere}
+.prep-ask{background:var(--accent-soft);border-radius:var(--r-sm);padding:14px;display:grid;gap:10px;align-content:start}
+.prep-ask>span{font-size:var(--fs-s);font-weight:600;color:var(--accent)}
+.prep-ask>p{font-size:var(--fs-l);font-weight:600;line-height:1.35}
+.prep-ask>p.prep-tip{font-size:var(--fs-m);font-weight:400}
+.prep-own{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px}
+.prep-own>.btn{justify-self:start}
+.prep-own label{font-size:var(--fs-s);font-weight:600;color:var(--muted)}
+.prep-tip{font-size:var(--fs-s);line-height:1.45}
+.prep-tip:empty{display:none}
+.prep-mark{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center;font-size:var(--fs-s);font-weight:700}
+.done>.prep-mark,.prep-done>.prep-mark{background:var(--pass);border-color:var(--pass);color:var(--surface)}
+.prep-last,.prep-done{display:flex;gap:12px;align-items:flex-start}
+.prep-last{background:var(--surface-2);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-s);line-height:1.45}
+.prep-last:not(.done) .prep-mark{border-color:var(--muted)}
+.prep-last b{display:block;font-weight:600}
+.prep-done p{font-size:var(--fs-l);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.prep-head{margin:6px 2px 0;font-size:var(--fs-l);font-weight:600}
+.prep-strip{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:64px;text-align:left;font:inherit;font-size:var(--fs-m);line-height:1.4;color:var(--ink);background:var(--accent-soft);border:0;border-radius:var(--r-sm);padding:14px 16px;cursor:pointer}
+.prep-strip b{display:block;font-size:var(--fs-s);font-weight:600;color:var(--accent)}
+.prep-strip.done{background:var(--pass-soft)}
+.prep-strip.done b{color:var(--pass)}
+@media (min-width:700px){.prep-list:has(li+li){grid-template-columns:repeat(2,minmax(0,1fr))}.prep-list:has(li+li)>li{grid-template-rows:auto auto 1fr}}
+@media (max-width:560px){
+  .nx-left{font-size:var(--fs-s);white-space:nowrap}
+  .ph-foot{gap:8px}
+  .ph-foot .btn,.ph-foot .coachbtn{padding-inline:14px}
+  .ph-foot .btn.backbtn{flex:0 0 auto}
+  .ph-foot .btn.primary{min-width:0;flex-direction:column;gap:0;line-height:1.3}
+}

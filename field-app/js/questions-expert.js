@@ -686,6 +686,33 @@ function qeRowOk(q, text, s) {
   );
   return !qeCheckQuestion(text, s).flags.some(f => !allow.includes(f.type));
 }
+/** The template row whose question the rep just asked, or null. Compares the question sentence only; one with a blank
+    (their own words) matches on the words around the blank. */
+function qeTemplateRow(text) {
+  const words = t =>
+    String(t)
+      .toLowerCase()
+      .replace(/’/g, "'")
+      .match(/[a-z']+/g) || [];
+  for (const said of qeAsks(text)) {
+    const heard = new Set(words(said));
+    for (const q of QE_EXPERT) {
+      const ask = qeAsks(q.text).pop();
+      if (!ask) continue;
+      const own = words(ask.replace(/\{\{\w+\}\}/g, ' '));
+      if (ask.includes('{{') ? own.length >= 4 && own.every(w => heard.has(w)) : qeSim(said, ask, true) >= 0.8)
+        return q;
+    }
+  }
+  return null;
+}
+/** The habits a line may show because the template itself asks it that way. */
+function qeAllowed(text, s) {
+  const row = s.expert || s.knowTemplate ? qeTemplateRow(text) : null;
+  if (!row) return [];
+  const yesNo = { confirm: ['closed'], permission: ['closed'], scripted: ['closed', 'long', 'not_question'] }[row.type];
+  return (row.allow || []).concat(yesNo || []);
+}
 /** The next question of a flow, with what else could be asked in the same part. Changes nothing. */
 function qeFlowPick(s, set, flow) {
   for (const [part, n, why, label, when] of flow) {

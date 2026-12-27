@@ -268,6 +268,8 @@ export function discovery(inp: Any, conv: Line[], track: string, data: Record<st
       summarized: d.summarized,
       // the employee's own question (their words, not the customer's) and when they asked it
       best: d.best ? { text: d.best.text, rung: d.best.rung, topic: d.best.topic, moment: pt(d.best) } : null,
+      // up to two of the employee's own weak questions, for their next Prepare step (never in the learning store)
+      weak: d.weak.map((w: Any) => ({ kind: w.kind, text: w.text, topic: w.topic, better: w.better, moment: pt(w) })),
       // a moment and a topic only: the question the engine would have asked has any quote replaced
       missed: d.missed.map((m: Any) => ({ topic: m.topic, signals: m.signals, ask: m.ask, moment: pt(m) })),
     },

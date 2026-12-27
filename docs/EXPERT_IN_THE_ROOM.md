@@ -154,7 +154,27 @@ work as before, and copies of the template work too.
   `field_data.qe`, which the job notes, the follow-up email and later calls use.
 - **Privacy:** these words never go to the learning store. See `DATA_PRIVACY.md`.
 
+## The Prepare step (0.45.0)
+
+Step 1 shows the rep a question from their last visit to ask better today. Code: `field-app/js/prepare.js` (field app
+only). It draws the fields `e_better_q` and `e_recap`, so the finish line works as before, and copies of the template
+work too.
+
+- **What it reviews:** the latest sales visit in the last 30 days that has been scored since 0.45.0. One still being scored is
+  skipped, so the visit before it shows, with its date.
+- **Which questions:** up to two, each a different habit: a missed opening first, then leading, closed and two at once. How they
+  are chosen: `QUESTION_ENGINE.md`, "The questions to ask better next time".
+- **The better question** is one of the template's own, on the same subject. When none fits, the tip shows and the rep
+  writes their own. “Write my own” is always there, with a gentle tip from the six rules.
+- **Nothing to review:** a starter question. **Nothing weak:** their best question, and one a level deeper. **No signal:** the last
+  review kept on this device, for this person only. **Demo mode:** a sample, marked as one.
+- **During the visit** the question shows in the step whose question set has it (Discovery for the rep's own), under the Next
+  question card. It never replaces the next question. It gets a check when the app hears it (60% of the words) or the
+  rep taps it. Saying it on the Prepare step is practice and does not count.
+- **Saved with the visit** in `field_data.prepare`. Leaders see “Prepared for this visit”; if the phone did not hear the
+  question, the console looks for it in the transcript.
+- **Privacy:** these questions never go to the learning store. See `DATA_PRIVACY.md`.
+
 ## Coming in the next upgrades
 
-The Prepare step shows the rep's weakest questions from their last visit, and engine-written questions can be promoted
-into the library.
+Engine-written questions can be promoted into the library.

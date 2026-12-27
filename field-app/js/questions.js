@@ -341,7 +341,8 @@ function qeUpdate(s, line) {
     const libTopic =
       lib && lib.topic !== 'any' && lib.topic !== 'general' && QE_TOPIC_LABEL[lib.topic] ? lib.topic : null; // objection kinds are not topics
     const topic = mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
-    const flags = qeReviewRep(s.lastAnswer, text, s);
+    const allowed = qeAllowed(text, s);
+    const flags = qeReviewRep(s.lastAnswer, text, s).filter(f => !allowed.includes(f.type));
     if (lib && lib.id && !s.asked.includes(lib.id)) s.asked.push(lib.id);
     if (
       s.lastSuggestion &&
@@ -1239,6 +1240,11 @@ if (typeof window !== 'undefined')
     mustAsked: qeMustAsked,
     mirror: qeMirror,
     expertRow: qeExpertRow,
+    deeper: qeDeeper,
+    painful: qePainful,
+    asks: qeAsks,
+    alike: qeSim,
+    season: qeSeason,
     topicsOf: qeTopicsOf,
     justFacts: qeJustFacts,
     subOf: qeSubOf,
