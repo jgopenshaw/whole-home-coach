@@ -644,10 +644,12 @@ const QE_WHEN = {
 };
 const qeWhen = (s, w) => !w || QE_WHEN[w](s, s.expert);
 const qeExpertRow = id => QE_EXPERT.find(q => q.id === id) || null;
-/** The questions that may show on this step now. Every step can also meet an objection. */
+/** The questions that may show on this step now, with the company's own. Every step can also meet an objection. */
 function qeExpertRows(s) {
   if (!s.expert) return [];
-  return QE_EXPERT.filter(q => (q.set === s.expert.key || q.set === 'objections') && qeWhen(s, q.when));
+  return QE_EXPERT.concat(QE_CUSTOM.expert).filter(
+    q => (q.set === s.expert.key || q.set === 'objections') && qeWhen(s, q.when)
+  );
 }
 /** A text with its placeholders filled, or null when one is missing. The homeowner's words go in quotes. */
 function qeExpertFillText(text, s, topic) {
@@ -674,8 +676,13 @@ function qeExpertFillText(text, s, topic) {
     });
   return missing ? null : out;
 }
-const qeExpertFill = (q, s, topic) =>
-  qeExpertFillText(q.text, s, topic) || (q.without ? qeExpertFillText(q.without, s, topic) : null);
+function qeExpertFill(q, s, topic) {
+  if (q.company && q.text.includes('{{person}}')) {
+    const your = qeExpertFillText('{{person}}', s, topic);
+    if (!your || !qePersonFits(q.text, your)) return null;
+  }
+  return qeExpertFillText(q.text, s, topic) || (q.without ? qeExpertFillText(q.without, s, topic) : null);
+}
 /** The six rules on one row (filled in). A scripted line or a label is not a question, so only its follow-up is checked. */
 function qeRowOk(q, text, s) {
   if (q.type === 'label') return true;
@@ -687,8 +694,8 @@ function qeRowOk(q, text, s) {
   return !qeCheckQuestion(text, s).flags.some(f => !allow.includes(f.type));
 }
 /** The template row whose question the rep just asked, or null. Compares the question sentence only; one with a blank
-    (their own words) matches on the words around the blank. */
-function qeTemplateRow(text) {
+    (their own words) matches on the words around the blank. rows: the questions to look in, if not the template's. */
+function qeTemplateRow(text, rows) {
   const words = t =>
     String(t)
       .toLowerCase()
@@ -696,7 +703,7 @@ function qeTemplateRow(text) {
       .match(/[a-z']+/g) || [];
   for (const said of qeAsks(text)) {
     const heard = new Set(words(said));
-    for (const q of QE_EXPERT) {
+    for (const q of rows || QE_EXPERT) {
       const ask = qeAsks(q.text).pop();
       if (!ask) continue;
       const own = words(ask.replace(/\{\{\w+\}\}/g, ' '));
@@ -944,7 +951,8 @@ function qeSummaryNext(s) {
   }
   return qeFlowNext(s, 'discovery', s.summarized ? QE_SUMMARY_FLOW.slice(1) : QE_SUMMARY_FLOW);
 }
-const qePartAsked = (s, part) => QE_EXPERT.some(q => q.part === part && s.asked.includes(q.id));
+const qePartAsked = (s, part) =>
+  s.covered.includes(part) || QE_EXPERT.concat(QE_CUSTOM.expert).some(q => q.part === part && s.asked.includes(q.id));
 
 /* ---- Discovery's must-asks and sub-stages ---- */
 const qeWholeHome = s => (s.expert && s.expert.whole ? QE_WHOLE_HOME.map(x => x[0]) : []);

@@ -96,6 +96,7 @@ const VS = (() => {
       listen: F.listen,
       process: { id: P.id || null, name: P.name, version: P.version, publishedAt: P.publishedAt || null },
       qe: window.QEUI ? QEUI.record() : undefined,
+      written: window.QEUI ? QEUI.written() : undefined,
       captures: window.CAPS ? CAPS.record() : undefined, // what they told us (js/captures.js)
       prepare: window.PREP ? PREP.record() : undefined, // the question to ask better today (js/prepare.js)
       exits: F.exits && Object.keys(F.exits).length ? F.exits : undefined, // finish lines (PR 5)

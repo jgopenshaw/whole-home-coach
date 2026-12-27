@@ -652,6 +652,7 @@ Object.assign(ACT, {
   cosave: () => admCoSave(),
   admtab: b => {
     ADM.tab = b.dataset.v;
+    if (ADM.tab === 'questions') Object.assign(QW, { data: null, error: '', edit: null, done: null }); // a fresh list each time
     renderAdmin();
   },
   admscope: b => {

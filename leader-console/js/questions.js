@@ -29,12 +29,13 @@
    Pure: no DOM, no network, no F/P/V globals, so the phone, the console
    and the server (scripts/gen-server-rules.mjs) all run the same rules.
 
-   The engine is in six files, loaded in this order:
+   The engine is in seven files, loaded in this order:
      questions-library.js    1-3 above: stages, buyer types, the library, the must-asks
      questions-company.js    the company's own library and the learning loop
      questions-discovery.js  the discovery score after a call
      questions-practice.js   practice scenario cards and the scripted homeowner
      questions-expert.js     the questions and rules of The Expert in the Room (used only by that template)
+     questions-written.js    questions the AI wrote: counting them, and the clean copies a company can keep
      questions.js            4-7 above: signals, the call state, the six rules, the next question
    Library ids are stable: add new questions at the end of a group.
    ========================================================= */
@@ -222,6 +223,8 @@ function qeNewState(opts) {
     qualify: false, // Discovery has reached Qualify: budget questions may show
     isolated: null, // price is the only open question (step 11)
     awaitIsolated: false,
+    covered: [], // stages an AI question covered ('outcome'): it is in no library, so its id says nothing
+    written: [], // clean copies of the AI questions the rep asked (js/questions-written.js)
   }; // their #1 priority in their words; the upfront agreement: null | 'asked' | 'agreed' | 'open'
   qeSetBuyer(s, o.buyer);
   return s;
@@ -296,6 +299,9 @@ function qeMatchLibrary(text, s) {
     }
     return score >= 0.6 ? best : null;
   }
+  // after a visit the whole call is replayed without its steps: the company's own Expert questions are matched here
+  const own = s.knowTemplate && QE_CUSTOM.expert.length ? qeTemplateRow(text, QE_CUSTOM.expert) : null;
+  if (own) return own;
   for (const q of qeLib()) {
     const sc = qeSim(text, q.text);
     if (sc > score) {
@@ -329,7 +335,8 @@ function qeUpdate(s, line) {
   const text = String(line.text || '').trim();
   if (!line.tag && qeIsRep(line, s)) {
     const lib = qeMatchLibrary(text, s);
-    const rung = lib && lib.must ? null : (lib && lib.rung) || qeRungOf(text);
+    const ai = qeWrittenAsked(s, text); // an AI question counts as the one it replaced
+    const rung = (ai && ai.rung) || ((lib && lib.must) || (ai && ai.must) ? null : (lib && lib.rung) || qeRungOf(text));
     const ansTopic = s.lastAnswer && s.lastAnswer.topic;
     const mustKey =
       lib && (lib.must || lib.stage === 'must')
@@ -340,7 +347,8 @@ function qeUpdate(s, line) {
     const topics = qeTopicsOf(text);
     const libTopic =
       lib && lib.topic !== 'any' && lib.topic !== 'general' && QE_TOPIC_LABEL[lib.topic] ? lib.topic : null; // objection kinds are not topics
-    const topic = mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
+    const aiTopic = ai && ai.topic !== 'general' && QE_TOPIC_LABEL[ai.topic] ? ai.topic : null;
+    const topic = aiTopic || mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
     const allowed = qeAllowed(text, s);
     const flags = qeReviewRep(s.lastAnswer, text, s).filter(f => !allowed.includes(f.type));
     if (lib && lib.id && !s.asked.includes(lib.id)) s.asked.push(lib.id);
@@ -350,9 +358,9 @@ function qeUpdate(s, line) {
       !s.asked.includes(s.lastSuggestion.id)
     )
       s.asked.push(s.lastSuggestion.id);
-    if (mustKey) {
-      qeTopic(s, mustKey).asked = true;
-    }
+    if (mustKey) qeTopic(s, mustKey).asked = true;
+    if (ai && ai.must) qeTopic(s, ai.must).asked = true;
+    if (ai && ai.stage === 'outcome') s.covered.push('outcome');
     if (lib && lib.id && /^(frame|summary)\./.test(lib.id) && /okay if|ok if/i.test(lib.text)) s.permissionAsked = true;
     if (/is it (okay|ok|alright) if i ask/i.test(text)) s.permissionAsked = true;
     if (/did i get that right|is that right\?/i.test(text)) s.summarized = true;
@@ -362,7 +370,8 @@ function qeUpdate(s, line) {
     }
     if (QE_CONTRACT_RE.test(text) && s.contract !== 'agreed') s.contract = 'asked';
     if (lib && lib.set) qeExpertAsked(s, lib);
-    s.lastRep = { text, topic, rung, lib: (lib && lib.id) || null, flags };
+    const written = ai ? qeKeepWritten(s, ai) : null;
+    s.lastRep = { text, topic, rung, lib: (lib && lib.id) || null, flags, written };
     s.log.push({ who: 'rep', text, flags: flags.map(f => f.type), at: line.at || null });
     return s;
   }
@@ -404,6 +413,7 @@ function qeUpdate(s, line) {
   if (rep && rep.rung && rep.topic === 'general' && (QE_RANK[rep.rung] || 0) > (QE_RANK[T.rung] || 0))
     T.rung = rep.rung;
   const doors = a.signals.filter(x => QE_DOORS.includes(x)).length;
+  qeWrittenAnswer(s, doors > 0);
   const facts = qeJustFacts(s, a); // an answer to a home fact question is not a pain, or a quote to play back
   if (!facts)
     T.pain = Math.min(
@@ -598,7 +608,7 @@ function qeFill(q, s, topic) {
 function qeScore(q, s, topic, text) {
   const b = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
   let sc = 0;
-  if (q.topic === topic) sc += 3;
+  if (q.topic === topic && !(q.company && q.set)) sc += 3; // most Expert questions are for any topic: one of the company's gets no head start
   for (const tg of q.tags) if (b.prefer.includes(tg)) sc += 2;
   if (q.fit.includes(b.key)) sc += 3;
   if (b.key !== 'neutral' && q.fit.length && !q.fit.includes(b.key)) sc -= 1;
@@ -617,7 +627,11 @@ function qePool(s, stage, topic, rung) {
       q.stage === stage &&
       (q.track === 'both' || q.track === s.track) &&
       (rung === undefined || q.rung === rung) &&
-      (topic == null || q.topic === topic || q.topic === 'any' || q.topic === 'general')
+      (topic == null ||
+        q.topic === topic ||
+        q.topic === 'any' ||
+        q.topic === 'general' ||
+        (topic === 'household' && q.text.includes('{{person}}'))) // "my mom is always hot" is about her and the heat
   );
 }
 /** Best three fillable, unasked, rule-passing questions from a pool, ordered for this buyer. */
@@ -1134,7 +1148,7 @@ function qeNext(s) {
   for (const k of b.must)
     if (!qeTopic(s, k).asked && !s.asked.includes('must.' + k)) return qeMust(s, k, 'Must-ask: ' + QE_TOPIC_LABEL[k]);
   // 6. desired outcome, then the recap, then what matters most
-  if (!s.asked.some(id => /^outcome\./.test(id))) {
+  if (!s.covered.includes('outcome') && !s.asked.some(id => /^outcome\./.test(id))) {
     const r = qeOut(s, qeRank(s, qePool(s, 'outcome', 'general'), qeTopPain(s) || 'general'), {
       stage: 'outcome',
       why: 'Discovery is covered: ask what they want',
@@ -1249,4 +1263,13 @@ if (typeof window !== 'undefined')
     justFacts: qeJustFacts,
     subOf: qeSubOf,
     subProgress: qeSubProgress,
+    suggestWritten: qeSuggestWritten,
+    cleanWritten: qeCleanWritten,
+    writtenOk: qeWrittenOk,
+    writtenTopic: qeWrittenTopic,
+    closest: qeClosest,
+    exampleFill: qeExampleFill,
+    SLOT_LABEL: QE_SLOT_LABEL,
+    EVERYDAY: QE_EVERYDAY,
+    expertAdded: () => QE_CUSTOM.expert,
   };

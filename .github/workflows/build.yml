@@ -100,6 +100,8 @@ jobs:
           grep -q "ALL CAPTURES TESTS PASSED" captures.out
           psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/prepare_test.sql | tee prepare.out
           grep -q "ALL PREPARE TESTS PASSED" prepare.out
+          psql -d pod -v ON_ERROR_STOP=1 -q -f backend/tests/engine_questions_test.sql | tee engineq.out
+          grep -q "ALL ENGINE QUESTIONS TESTS PASSED" engineq.out
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Recording function unit tests and type check

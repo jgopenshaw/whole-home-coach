@@ -55,8 +55,10 @@ function qeYieldOf(id) {
 
 /* ---- the company's library (Settings > Question library, upgrade 31) ----
    A company can hide built-in questions and add its own. Must-asks are not in the library and stay.
-   Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules. */
-let QE_CUSTOM = { hidden: new Set(), added: [] };
+   Each added question is checked: a known stage, topic, rung and track, at most 160 characters, and the six rules.
+   A question the AI wrote and a manager added (0.46.0) has set 'discovery': it joins The Expert in the Room's Discovery
+   questions (QE_CUSTOM.expert, js/questions-written.js) and is not used on other templates. */
+let QE_CUSTOM = { hidden: new Set(), added: [], expert: [] };
 const QE_LIB_TOPICS = [
   'general',
   'any',
@@ -80,6 +82,26 @@ function qeLib() {
     ? QE_LIBRARY.filter(q => !QE_CUSTOM.hidden.has(q.id)).concat(QE_CUSTOM.added)
     : QE_LIBRARY;
 }
+/** Does a filled-in question pass the six rules at this stage? {ok, reason, rule} */
+function qeSixRules(text, st) {
+  const r = qeCheckQuestion(text, st),
+    f = r.flags.find(f => f.type !== 'long_for_buyer');
+  return r.ok
+    ? { ok: true }
+    : { ok: false, reason: (f && f.fix) || 'It breaks one of the six rules', rule: f && f.type };
+}
+/** A question for The Expert in the Room: a ladder or outcome question of its Discovery step. */
+function qeExpertLibCheck(x, text) {
+  if (x.set !== 'discovery') return { ok: false, reason: 'Only Discovery questions can be added' };
+  if (x.stage !== 'outcome' && !(x.stage === 'ladder' && QE_RUNGS.includes(x.rung)))
+    return { ok: false, reason: 'Only ladder and outcome questions can be added' };
+  if (!QE_LIB_TOPICS.includes(x.topic)) return { ok: false, reason: 'Pick a topic' };
+  const slots = text.match(/\{\{\w+\}\}/g) || [];
+  const filled = qeExampleFill(text);
+  if (/[{}[\]]/.test(filled) || new Set(slots).size !== slots.length)
+    return { ok: false, reason: 'Use each blank once: their words, the person, the room' };
+  return qeSixRules(filled, qeNewState({ track: 'sales', stage: x.stage === 'ladder' ? 'uncover' : x.stage }));
+}
 /** Is one company question usable? {ok, reason} */
 function qeLibCheck(x) {
   if (!x || typeof x !== 'object') return { ok: false, reason: 'Empty' };
@@ -88,6 +110,7 @@ function qeLibCheck(x) {
     .trim();
   if (!text) return { ok: false, reason: 'Write the question' };
   if (text.length > 160) return { ok: false, reason: 'At most 160 characters' };
+  if (x.set != null) return qeExpertLibCheck(x, text);
   if (!QE_STAGES.includes(x.stage) && x.stage !== 'ladder') return { ok: false, reason: 'Pick a stage' };
   if (!QE_LIB_TOPICS.includes(x.topic)) return { ok: false, reason: 'Pick a topic' };
   if (x.rung != null && !QE_RUNGS.includes(qeRung(x.rung))) return { ok: false, reason: 'Pick a ladder rung' };
@@ -101,11 +124,7 @@ function qeLibCheck(x) {
     return { ok: false, reason: 'Only {quote}, {person}, {season} and {number} can be filled in' };
   const st = qeNewState({ track: x.track === 'tech' ? 'tech' : 'sales' });
   st.stage = x.stage === 'ladder' ? 'uncover' : x.stage;
-  const r = qeCheckQuestion(filled, st),
-    f = r.flags.find(f => f.type !== 'long_for_buyer');
-  return r.ok
-    ? { ok: true }
-    : { ok: false, reason: (f && f.fix) || 'It breaks one of the six rules', rule: f && f.type };
+  return qeSixRules(filled, st);
 }
 /** Load the company's library: {hidden:[ids], added:[{id,stage,topic,rung,track,text,fit}]}. Returns what was kept and what was turned away. */
 function qeApplyLibrary(lib) {
@@ -113,6 +132,7 @@ function qeApplyLibrary(lib) {
     (lib && Array.isArray(lib.hidden) ? lib.hidden : []).map(String).filter(id => QE_LIBRARY.some(q => q.id === id))
   );
   const added = [],
+    expert = [],
     rejected = [];
   (lib && Array.isArray(lib.added) ? lib.added : []).slice(0, 200).forEach((x, i) => {
     const c = qeLibCheck(x);
@@ -121,7 +141,7 @@ function qeApplyLibrary(lib) {
       return;
     }
     const fit = (Array.isArray(x.fit) ? x.fit : []).filter(b => QE_BUYERS[b] && b !== 'neutral');
-    added.push({
+    const row = {
       id: /^co\.[a-z0-9-]{1,40}$/.test(String(x.id || '')) ? x.id : 'co.' + (i + 1),
       stage: x.stage,
       topic: x.topic,
@@ -131,9 +151,11 @@ function qeApplyLibrary(lib) {
       tags: ['company'],
       fit,
       company: true,
-    });
+    };
+    if (x.set) expert.push(Object.assign(row, { set: x.set, part: x.stage, type: 'open', source: 'engine' }));
+    else added.push(row);
   });
-  QE_CUSTOM = { hidden, added };
-  return { hidden: hidden.size, added: added.length, rejected };
+  QE_CUSTOM = { hidden, added, expert };
+  return { hidden: hidden.size, added: added.length, expert: expert.length, rejected };
 }
 /* @server-rules:end questions-company */

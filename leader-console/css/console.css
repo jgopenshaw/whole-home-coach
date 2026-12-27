@@ -525,6 +525,36 @@ html,body{margin:0}
 .ql-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .ql-fit{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:var(--fs-s)}
 .ql-fit label{display:flex;gap:4px;align-items:center}
+/* Questions the coach wrote, and The Expert in the Room's questions (0.46.0) */
+.qw,.qw-status{grid-column:1/-1}
+.qw{display:grid;gap:14px}
+.qw-status:empty{display:none}
+.qw p{margin:0}
+.qw .tip b{color:var(--ink);font-weight:600}
+.qw-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.qw-list,.qw-group ul{list-style:none;margin:0;padding:0;display:grid}
+.qw-list{gap:18px}
+.qw-list li{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px}
+.qw-q{font-size:var(--fs-l);font-weight:600;line-height:1.5}
+.qw-slot{background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:1px 8px;font-weight:600}
+.qw-acts{display:flex;flex-wrap:wrap;gap:8px}
+.qw .btn,.qw-done .btn{min-height:52px}
+.qw-err{color:var(--fail);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.qw-edit{display:grid;gap:14px}
+.qw-edit label{font-size:var(--fs-s);font-weight:600;color:var(--muted);margin-bottom:-8px}
+.qw-edit .textarea{font-size:var(--fs-l)}
+.qw-check{font-size:var(--fs-s);font-weight:600;color:var(--fail)}
+.qw-check.ok{color:var(--pass)}
+.qw-say{background:var(--accent-soft);border-radius:var(--r-sm);padding:14px;display:grid;gap:6px}
+.qw-say b{font-size:var(--fs-s);color:var(--accent)}
+.qw-say p{font-size:var(--fs-l);min-height:1.5em}
+.qw-group{border-top:1px solid var(--line)}
+.qw-group+.qw-group{margin-top:-14px}
+.qw-group summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+.qw-group summary small{color:var(--muted);font-weight:500;margin-left:4px}
+.qw-group li{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.qw-group li>div{flex:1 1 220px;min-width:0;line-height:1.6}
+.qw-done{background:var(--pass-soft);color:var(--pass);border-radius:var(--r-sm);padding:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 /* Ask this next (live monitor, upgrade 31) */
 .qe-ask{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px}
 .qe-ask .row{display:flex;gap:6px}

@@ -93,7 +93,7 @@ function qlibHTML() {
   const lib = qlLoad(),
     can = qlCan(),
     hid = new Set(lib.hidden);
-  const added = lib.added.map(x => Object.assign({ tags: ['company'], fit: [], company: true }, x));
+  const added = lib.added.filter(x => !x.set).map(x => Object.assign({ tags: ['company'], fit: [], company: true }, x));
   const all = Questions.QE_LIBRARY.concat(added);
   const inTrack = q => QL.track === 'all' || q.track === 'both' || q.track === QL.track;
   const stages = Object.keys(QL_STAGE_LABEL).filter(s => all.some(q => q.stage === s));
@@ -102,9 +102,9 @@ function qlibHTML() {
     chk = qlCheckDraft();
   const opt = (v, cur, label) =>
     `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label)}</option>`;
-  return `<div class="card" id="qlCard" style="display:grid;gap:10px;grid-column:1/-1"><div class="rec-top"><h3>Question library</h3>
-      <span class="pill plain" id="qlCount">${Questions.QE_LIBRARY.length - hid.size} built-in in use · ${hid.size} hidden · ${lib.added.length} yours</span></div>
-    <div class="tip">The questions the Question coach picks from, by stage of the visit. Hide any that don't sound like your company, and add your own wording. Each question you add is checked against the six rules (open, one at a time, neutral, short, no telling, no early budget talk) before it can be saved. The must-asks stay on every visit.${signedIn() ? '' : ' Demo mode: changes stay in this browser.'}</div>
+  return `${qwReviewHTML()}${qwExpertHTML()}<div class="card" id="qlCard" style="display:grid;gap:10px;grid-column:1/-1"><div class="rec-top"><h3>Question library for other templates</h3>
+      <span class="pill plain" id="qlCount">${Questions.QE_LIBRARY.length - hid.size} built-in in use · ${hid.size} hidden · ${added.length} yours</span></div>
+    <div class="tip">The questions the Question coach picks from on templates other than The Expert in the Room, by stage of the visit. Hide any that don't sound like your company, and add your own wording. Each question you add is checked against the six rules (open, one at a time, neutral, short, no telling, no early budget talk) before it can be saved. The must-asks stay on every visit.${signedIn() ? '' : ' Demo mode: changes stay in this browser.'}</div>
     ${qlLearnHTML(lib, can)}
     <div class="ql-stages">${stages
       .map(s => {
@@ -257,6 +257,7 @@ Object.assign(ACT, {
         track: x.track,
         text: x.text,
         fit: x.fit || [],
+        ...(x.set ? { set: x.set, source: x.source, added_at: x.added_at } : {}), // The Expert in the Room (js/qwritten.js)
       })),
     };
     if (!signedIn()) {

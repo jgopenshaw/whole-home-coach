@@ -18,6 +18,7 @@ const FILES = [
   'questions-discovery.js',
   'questions-practice.js',
   'questions-expert.js',
+  'questions-written.js',
   'questions.js',
 ];
 for (const f of FILES) vm.runInContext(readFileSync(join(root, 'field-app/js', f), 'utf8'), ctx, { filename: f });
@@ -1447,6 +1448,227 @@ ok(
     play(step('findings', { vals: VALS }, { buyer: 'driver' })).some(r => r.id === 'x7.12') &&
       play(step('findings', { vals: VALS }, { buyer: 'socializer' })).some(r => r.id === 'x7.11') &&
       play(step('findings', { vals: VALS }, { buyer: 'analytical' })).some(r => r.id === 'x7.06')
+  );
+}
+// ---- questions the AI wrote (0.46.0): counted, cleaned, and used by the whole company once added
+{
+  const step = (extra, opts) => {
+    const s = Q.newState(Object.assign({ track: 'sales', month: 7 }, opts));
+    return Q.setExpert(s, Object.assign({ key: 'discovery' }, extra));
+  };
+  /** The AI's question takes the place of the coach's next one, and the rep asks it. */
+  const askAi = (s, x, said) => {
+    const rules = Q.next(s);
+    Q.suggestWritten(s, rules, Object.assign({ id: 'ai.1', topic: rules.topic, rung: rules.rung }, x));
+    Q.update(s, R(said || x.question));
+    return rules;
+  };
+  const OPEN = [R('Where in the home is it uncomfortable?'), H("My daughter's room is like an oven.")];
+  const feed = (s, lines) => (lines.forEach(l => Q.update(s, l)), s);
+
+  // counting
+  const s = feed(step({ done: { situation: true } }), OPEN);
+  const rules = askAi(s, {
+    question: 'What does bedtime look like for your daughter on the hottest nights?',
+    rung: 'effect',
+  });
+  ok('the coach wanted the Effect question', rules.stage === 'ladder' && rules.rung === 'effect', rules);
+  ok('an AI ladder question has its rung', s.lastRep.rung === 'effect' && s.lastRep.topic === rules.topic, s.lastRep);
+  Q.update(s, H('She sleeps on the couch most nights.'));
+  ok('an AI ladder question moves the coach to the next rung', Q.next(s).rung === 'future', Q.next(s));
+  ok(
+    'the clean copy: no words of theirs, answered and opened',
+    JSON.stringify(s.written) ===
+      JSON.stringify([
+        {
+          text: 'What does bedtime look like for {{person}} on the hottest nights?',
+          stage: 'ladder',
+          rung: 'effect',
+          answered: true,
+          opened: true,
+        },
+      ]),
+    s.written
+  );
+  {
+    const t = step({ done: { situation: true, ladder: true } });
+    const r = askAi(t, { question: 'What has the system been like to live with lately?' });
+    ok(
+      'an AI rewording ticks the must-ask it replaced',
+      r.must && r.topic === 'system' && Q.mustAsked(t, 'system') && Q.next(t).topic !== 'system',
+      [r, t.lastRep]
+    );
+    ok('a must-ask is not kept for review', t.written.length === 0, t.written);
+    const u = step({ done: { situation: true, ladder: true } });
+    askAi(u, { question: 'What has the dust been like lately?', topic: 'dust' });
+    ok('an AI question about something else leaves the must-ask open', !Q.mustAsked(u, 'system'), u.topics);
+  }
+  {
+    const t = step({ done: { situation: true, ladder: true, must: true } });
+    const r = askAi(t, { question: 'What do you want most when this is finished?', rung: null });
+    ok('an AI question covers the outcome', r.stage === 'outcome' && Q.next(t).stage !== 'outcome', Q.next(t));
+    ok('and is kept as an outcome question', t.written[0].stage === 'outcome' && t.written[0].rung === null, t.written);
+  }
+  {
+    const t = feed(step({ done: { situation: true } }), OPEN);
+    askAi(t, { question: 'What does bedtime look like for your daughter?', rung: 'effect' }, 'What time is dinner?');
+    ok('a question the rep did not ask is not kept or counted', !t.written.length && !t.lastRep.rung, t.lastRep);
+    const v = feed(step({ done: { situation: true } }), OPEN);
+    askAi(
+      v,
+      {
+        question: 'What does bedtime look like for your daughter?',
+        alternates: [{ text: 'What do you notice first when the nights get hot?', style: 'softer' }],
+        rung: 'effect',
+      },
+      'What do you notice first when the nights get hot?'
+    );
+    ok("the AI's other wording counts too", v.written.length === 1 && v.lastRep.rung === 'effect', v.written);
+    const w = feed(Q.newState({ track: 'sales', month: 7 }), OPEN);
+    askAi(w, { question: 'What does bedtime look like for your daughter on the hottest nights?', rung: 'effect' });
+    ok('on another template it counts but is not kept', w.lastRep.rung === 'effect' && !w.written.length, w.lastRep);
+  }
+
+  // cleaning: a blank for every customer detail, or nothing is kept
+  const clean = (text, heard) => Q.cleanWritten({ text, stage: 'ladder', rung: 'effect' }, heard || []);
+  for (const [said, want] of [
+    ['You said "it never cools down." Who notices it first?', 'You said {{quote}}. Who notices it first?'],
+    [
+      'When you say “like an oven,” what is that like for your wife?',
+      'When you say {{quote}}, what is that like for {{person}}?',
+    ],
+    ['How is that affecting your mother-in-law at night?', 'How is that affecting {{person}} at night?'],
+    ["What are the nights like in your oldest daughter's room?", "What are the nights like in {{person}}'s room?"],
+    ['How is the heat in the back bedroom affecting you?', 'How is the heat in {{room}} affecting you?'],
+  ])
+    ok('cleaned: ' + said, clean(said) === want, clean(said));
+  for (const [why, said, heard] of [
+    ['a name', 'How is Martha sleeping at night?'],
+    ['a name that is also a word', 'Will, how does that affect you?'],
+    ['a name at the end', 'What bothers you most, Summer?'],
+    ['a number', 'What is it like when it gets to 85 in there?'],
+    ['a number word', 'What was it like when all eleven of you slept there?'],
+    ['a price', 'How do you feel about a $400 bill?'],
+    ['he or she', 'How does she sleep on hot nights?'],
+    ['a street', 'What is it like on Maple Street at night?'],
+    ['a pet', 'How does the parrot handle the heat?'],
+    ['a detail of their life', 'What happens when you cook for the church group?'],
+    ['health', 'How is the dust affecting your asthma?'],
+    ['loss', 'What has it been like since he passed away?'],
+    ['a painful quote', 'You said "we lost my husband." What has that been like?'],
+    ['money trouble', 'What is it like when you struggle with the bills?'],
+    ['a painful answer just before', 'What was that like?', ['My dad passed away in that room.']],
+    [
+      'their words without quotes',
+      'What is it like when you wake up hot every night?',
+      ['We wake up hot every night in July.'],
+    ],
+    ['a closed question', 'Is that affecting you?'],
+    ['two questions', 'How long has that been going on? What have you tried?'],
+    ['another blank', 'What does {{customer_name}} think?'],
+  ])
+    ok('not kept: ' + why, clean(said, heard) === null, clean(said, heard));
+  ok(
+    'the server check turns away anything the phone should not have sent',
+    [
+      'How is Martha sleeping?',
+      'What does {{person}} think of 1234 Maple?',
+      'What does {{phone}} mean to you?',
+      '',
+      null,
+    ].every(text => !Q.writtenOk({ text, stage: 'ladder', rung: 'effect' }, []).ok) &&
+      !Q.writtenOk({ text: 'How does that feel?', stage: 'must', rung: null }, []).ok &&
+      !Q.writtenOk({ text: 'How does that feel?', stage: 'ladder', rung: null }, []).ok
+  );
+  // the list itself: no names, relatives, rooms, numbers, health or money trouble
+  const everyday = [...Q.EVERYDAY];
+  ok(
+    'the everyday list holds nothing about a person',
+    everyday.every(w => /^[a-z']+$/.test(w) && !Q.painful(w)) &&
+      !everyday.some(w =>
+        /^(he|she|his|her|him|hers|mom|dad|wife|husband|son|daughter|kids?|baby|two|three|ten|bedroom|kitchen|street|mark|rose|hope|grace|joy|may|june|april|august|doctor|church)$/.test(
+          w
+        )
+      )
+  );
+  ok(
+    "the template's own ladder and outcome questions use only everyday words",
+    Q.QE_EXPERT.filter(q => ['ladder', 'outcome'].includes(q.stage) && q.type === 'open').every(q =>
+      (
+        q.text
+          .replace(/\{\{\w+\}\}/g, ' ')
+          .toLowerCase()
+          .match(/[a-z']+/g) || []
+      ).every(w => Q.EVERYDAY.has(w))
+    )
+  );
+
+  // added to the library: every rep's Expert steps, nobody else's
+  const row = (id, text, extra) =>
+    Object.assign(
+      {
+        id,
+        set: 'discovery',
+        source: 'engine',
+        stage: 'ladder',
+        topic: 'comfort',
+        rung: 'effect',
+        track: 'sales',
+        text,
+      },
+      extra
+    );
+  const BED = 'What does bedtime look like for {{person}} on the hottest nights?';
+  const lib = Q.applyLibrary({
+    added: [
+      row('co.1', BED),
+      row('co.2', 'What does {{person}} say when you talk about {{person}}?'),
+      row('co.3', 'Are you happy with {{room}}?'),
+      row('co.4', 'What does the house feel like?', { set: 'contract' }),
+      row('co.5', 'What does the house feel like?', { stage: 'must' }),
+    ],
+  });
+  ok(
+    'the library takes the good one and turns the rest away',
+    lib.expert === 1 && lib.added === 0 && lib.rejected.length === 4,
+    lib
+  );
+  ok("it is not mixed into the other templates' library", !Q.library().some(q => q.id === 'co.1'));
+  const mom = [R('Where in the home is it uncomfortable?'), H("It's hot upstairs and my mom sleeps up there.")];
+  const later = feed(step({ done: { situation: true } }), mom);
+  const offered = r => [r.id].concat(r.alternates.map(a => a.id));
+  const nx = Q.next(later);
+  ok('a later visit offers it with their own person', offered(nx).includes('co.1') && nx.rung === 'effect', nx);
+  ok(
+    'filled with the person this homeowner named',
+    Q.fill(Q.expertAdded()[0], later, 'comfort') === 'What does bedtime look like for your mom on the hottest nights?'
+  );
+  const alone = feed(step({ done: { situation: true } }), [mom[0], H("It's like an oven upstairs.")]);
+  ok('held back when nobody was named', Q.fill(Q.expertAdded()[0], alone, 'comfort') === null);
+  Q.update(later, R('What does bedtime look like for your mom on the hottest nights?'));
+  ok('asked and counted like any library question', later.lastRep.lib === 'co.1' && later.lastRep.rung === 'effect');
+  const score = Q.discoveryScore(
+    [
+      { sp: 'R', text: 'What does bedtime look like for your mom on the hottest nights?', ms: 0 },
+      { sp: 'H', text: 'She goes to sleep on the couch, it is miserable.', ms: 5000 },
+    ],
+    { track: 'sales' }
+  );
+  ok('the learning loop hears it by its id', score.uses.length === 1 && score.uses[0].id === 'co.1', score.uses);
+  Q.applyLibrary({ added: [row('co.1', 'How is {{person}} sleeping when it gets hot?')] });
+  const kids = feed(step({ done: { situation: true } }), [mom[0], H("It's hot upstairs and my kids sleep up there.")]);
+  ok(
+    'a question about one person is held back for "your kids"',
+    Q.fill(Q.expertAdded()[0], kids, 'comfort') === null && Q.fill(Q.expertAdded()[0], later, 'comfort') !== null
+  );
+  ok(
+    'the closest question they have',
+    Q.closest({ text: 'How is {{person}} sleeping these nights?', stage: 'ladder', rung: 'effect' }).id === 'co.1'
+  );
+  Q.applyLibrary(null);
+  ok(
+    'the closest one in the template',
+    Q.closest({ text: BED, stage: 'ladder', rung: 'effect' }).text === 'How does that affect {{person}}?'
   );
 }
 console.log(`${n - fails.length}/${n} passed`);
