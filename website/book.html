@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a call | Your Business Name</title>
+    <meta name="description" content="Tell us how your team sells today, and we’ll set up a call." />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="deep">
+      <a class="brand" href="/">Your Business Name</a>
+      <nav aria-label="Main">
+        <a href="/#ways">Training</a>
+        <a href="/#app">Software</a>
+        <a href="/#ebook">Free ebook</a>
+        <a href="/#about">About</a>
+      </nav>
+      <a class="button" href="/book.html">Book a call</a>
+    </header>
+    <main>
+      <section class="page cream">
+        <div class="row">
+          <div>
+            <h1>Book a call</h1>
+            <p class="lead">
+              Tell me a little about your company and I’ll write back with a time to talk. We’ll go through how your
+              team sells today, where calls are being lost, and whether training, software or both would help.
+            </p>
+          </div>
+          <form name="call" method="POST" action="/thanks-call.html" data-netlify="true" netlify-honeypot="bot-field">
+            <p class="trap">
+              <label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label>
+            </p>
+            <label>Your name<input name="name" type="text" autocomplete="name" required /></label>
+            <label>Work email<input name="email" type="email" autocomplete="email" required /></label>
+            <label>Company<input name="company" type="text" autocomplete="organization" required /></label>
+            <label>Phone (optional)<input name="phone" type="tel" autocomplete="tel" /></label>
+            <label>What would you like to improve? (optional)<textarea name="message" rows="4"></textarea></label>
+            <button class="button">Ask for a call</button>
+          </form>
+        </div>
+      </section>
+    </main>
+    <footer class="deep">
+      <div>
+        <span>© 2027 Your Business Name</span>
+        <nav aria-label="Footer">
+          <a href="/#ways">Training</a>
+          <a href="/#app">Software</a>
+          <a href="/#ebook">Free ebook</a>
+          <a href="/#about">About</a>
+          <a href="/privacy.html">Privacy</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

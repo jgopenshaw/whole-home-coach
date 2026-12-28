@@ -26,6 +26,8 @@ Many companies (tenants) share one database; each company's data must stay with 
   copies their marked regions into `backend/supabase/functions/rescore/rules.gen.ts`. Rerun it after changing them.
 - The apps are classic scripts sharing globals, loaded in the order of each `index.html`. A new file goes in both
   `index.html` files (if shared) and in `field-app/sw.js`; a file must not use, while it loads, anything a later file defines.
+- `website/` is the marketing website, separate from the product: plain HTML and one stylesheet, no JavaScript, nothing loaded
+  from another site. It claims only what the software does today: no results, testimonials or ServiceTitan sync.
 - US English in everything people read ("practice", not "practise").
 - The look is calm: large type, quiet surfaces, one clear next step. Text sizes use the scale in each app's CSS
   (`var(--fs-xs)` … `var(--fs-3xl)`), never px, in CSS and in inline styles. Buttons a tech taps are at least 52 px tall.
