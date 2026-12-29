@@ -165,7 +165,7 @@ function visitSeed(track) {
       'Here’s how I’d like to do this. First I’ll take care of {{their_reason}}. While I’m here, I’d also like to do a quick health check of the main systems in your home. It takes {{health_check_time}}, it doesn’t cost anything, and you keep the scorecard. Would that be ok?',
       'If they said yes to the health check: If I find anything, I’ll show you and tell you whether it’s something for now, for later, or nothing to worry about.',
       'If they said yes to the health check: Then it comes down to three questions. Are we the right company? Do we have the right solution? Is the price fair? If any one is a no, just tell me. That’s ok too. Fair enough?',
-      'If all three are a yes, who else would want to be part of the decision?',
+      'Who else would want to be part of the decision?',
     ],
     exit: {
       on: true,

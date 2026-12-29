@@ -33,6 +33,12 @@ Visits (`interactions`) point to the customer only by an internal id. The phone 
 
 Table `buyer_reads`: one row per visit with the buyer type Coach suggested and the type the employee confirmed, the backup, pace and focus, how the customer asked to be presented to, and the order the discovery questions were asked in. Every text column takes only its fixed list of values (a check constraint), so no words, names or notes can be stored there. Read: the employee, their pod leader, managers and admins of the company. Write: the employee who ran the visit. Not part of the learning store. `buyer_learning()` gives each company counts only (per question, per type, per way of presenting). Tested in `backend/tests/buyer_reads_test.sql`.
 
+## Table closes (0.50.0)
+
+Table `price_requests`: one row each time a salesperson asks to change a price (the option, the original price, the amount,
+the salesperson's reason, who answered and when). It is readable by the salesperson, their pod leader and the company's
+managers and admins, written only through checked functions, deleted with the visit, and never copied to the learning store.
+
 ## The learning store
 
 A separate database schema, `learning`, that the apps cannot read or write (no API access, no policies). Only the AI service, with the server key, reads it. A visit is copied there automatically when it is completed, and again when its full transcript with speakers is ready, **only** if the company's agreement allows it (`tenants.ai_tenant_coach` for the company's own coach; `tenants.ai_shared_learning` for the shared model, marked per row as `shared_ok`).
