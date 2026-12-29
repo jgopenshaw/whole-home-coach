@@ -421,7 +421,7 @@ function guideHTML() {
   return '';
 }
 function missedFor(s) {
-  return s.fields.filter(f => f.required && !isAnswered(f));
+  return s.fields.filter(f => f.required && itemOn(f, F.data) && !isAnswered(f));
 }
 function aiCatchMissed(s) {
   if (!s) return;

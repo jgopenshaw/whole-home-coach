@@ -725,9 +725,9 @@ Object.assign(ACT, {
     renderField();
   },
   sync: () => {
-    if (isConv(trackOf(P))) {
+    if (isConv(trackOf(P)) || P.visit) {
       const sales = trackOf(P) === 'sales';
-      const items = sales ? salesSyncItems() : convSyncItems();
+      const items = P.visit ? VISITUI.syncItems() : sales ? salesSyncItems() : convSyncItems();
       const payload = {
         tenantId: Services.tenant.id(),
         jobId: F.job.id,
@@ -735,7 +735,7 @@ Object.assign(ACT, {
         processVersion: P.version,
         items,
         outcome: F.data.f_outcome || 'Not recorded',
-        summary: sales ? salesSummary() : convSummary(),
+        summary: P.visit ? VISITUI.summary() : sales ? salesSummary() : convSummary(),
         compliance: compliance(P, F.data, Object.values(F.fired || {})).pct,
         record: {
           data: noPhotos(F.data),

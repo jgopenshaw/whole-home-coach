@@ -555,10 +555,21 @@ function leaveUnless(steps) {
    score = required items done / required items, in visible steps.
    Any compliance-critical item left open, or compliance-critical trigger fired, caps the score at 50% and marks the call non-compliant. */
 /* @server-rules:begin compliance */
+/** Is this item asked? An item with when: {id, is} waits for another answer (The Whole-Home Visit). */
+const itemOn = (f, data) => !f.when || f.when.is.includes((data || {})[f.when.id]);
+/** The steps that apply on this visit, with only the items that are asked. */
+function openSteps(proc, data) {
+  const d = data || {};
+  return ((proc && proc.steps) || [])
+    .filter(s => (!s.cond || !s.cond.length || s.cond.includes(d.f_systype)) && (!s.sub || d.v_full === 'yes'))
+    .map(s =>
+      (s.fields || []).every(f => itemOn(f, d))
+        ? s
+        : Object.assign({}, s, { fields: s.fields.filter(f => itemOn(f, d)) })
+    );
+}
 function compliance(proc, data, fired) {
-  const steps = ((proc && proc.steps) || []).filter(
-    s => !s.cond || !s.cond.length || s.cond.includes((data || {}).f_systype)
-  );
+  const steps = openSteps(proc, data);
   const per = steps.map(s => {
     const req = s.fields.filter(f => f.required);
     const done = req.filter(f => isDoneVal((data || {})[f.id])).length;

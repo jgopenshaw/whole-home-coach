@@ -29,7 +29,13 @@ const GUIDE_LIVE = {
   desired_outcome: 'what they want',
   priority: 'their priorities',
   lead_source: 'the lead source',
+  // from the lead card picked in step 1 of The Whole-Home Visit (js/lead-cards.js)
+  their_reason: 'why they called',
+  lead_question: 'why they called',
+  lead_bridge: 'why they called',
 };
+/* The field that holds the lead card, and what each placeholder takes from it. */
+const GUIDE_LEAD_PH = { their_reason: 'say', lead_question: 'ask', lead_bridge: 'bridge' };
 /* Which capture field fills each live placeholder in the built-in template. A field may also say so itself (f.ph). */
 const GUIDE_FIELD_PH = {
   e_reason1: 'reason_1',
@@ -48,6 +54,7 @@ const GUIDE_FIELD_PH = {
 const GUIDE = (() => {
   const PH = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;
   const WHEN = /^If they say “([^”]+)”:\s*(.+)$/;
+  const IF_YES = /^If they said yes to the health check:\s*(.+)$/; // The Whole-Home Visit (js/visit-template.js)
   const keysOf = text => [...String(text == null ? '' : text).matchAll(PH)].map(m => m[1]);
   const isCompany = k => !!(window.CompanyProfile && CompanyProfile.field(k));
   const isLive = k => !isCompany(k) && Object.prototype.hasOwnProperty.call(GUIDE_LIVE, k);
@@ -57,6 +64,8 @@ const GUIDE = (() => {
   /** The live values captured so far: { reason_1: 'You were recommended…', … } from the visit's answers. */
   function live(steps, data) {
     const out = {};
+    const card = window.LeadCards && LeadCards.of(data);
+    if (card) for (const [k, from] of Object.entries(GUIDE_LEAD_PH)) if (card[from]) out[k] = card[from];
     for (const s of steps || [])
       for (const f of (s && s.fields) || []) {
         const k = f.ph || GUIDE_FIELD_PH[f.id];
@@ -81,12 +90,15 @@ const GUIDE = (() => {
     const middle = /[^\s.?!:“"]\s*$/.test(before || '');
     return middle && isLive(key) && key !== 'lead_source' && PLAIN.test(v) ? v.charAt(0).toLowerCase() + v.slice(1) : v;
   }
-  /** Key lines to show now, and those held back until something is captured. */
-  function lines(step, liveVals) {
+  /** Key lines to show now, and those held back until something is captured. health: their answer about the health check. */
+  function lines(step, liveVals, health) {
     const show = [],
       held = [];
     const partner = !!(window.CompanyProfile && CompanyProfile.isPartner((liveVals || {}).lead_source));
-    for (const raw of list(step && step.keyLines)) {
+    for (const line of list(step && step.keyLines)) {
+      const yes = line.match(IF_YES);
+      if (yes && health !== 'yes') continue;
+      const raw = yes ? yes[1] : line;
       if (keysOf(raw).includes('lead_source') && !partner) continue; // only a lead that came through a partner
       const need = keysOf(raw).filter(k => isLive(k) && blank((liveVals || {})[k]));
       if (need.length) {
@@ -103,7 +115,7 @@ const GUIDE = (() => {
     if (!held || !held.length) return '';
     const need = [];
     for (const h of held) for (const k of h.need) if (!need.includes(k)) need.push(k);
-    const names = need.map(k => GUIDE_LIVE[k] || k.replace(/_/g, ' '));
+    const names = [...new Set(need.map(k => GUIDE_LIVE[k] || k.replace(/_/g, ' ')))];
     const join = names.length < 3 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names.slice(-1);
     const n = held.length;
     return `${n} more line${n === 1 ? ' appears' : 's appear'} once you capture ${join}.`;
@@ -133,7 +145,9 @@ const GUIDE = (() => {
   const toText = v => list(v).join('\n');
   /** Builder: the placeholders a manager can insert, by kind. */
   function tokens() {
-    const company = window.CompanyProfile ? CompanyProfile.FIELDS.map(f => ({ key: f.key, label: f.marker })) : [];
+    const company = window.CompanyProfile
+      ? CompanyProfile.FIELDS.filter(f => !f.setting).map(f => ({ key: f.key, label: f.marker }))
+      : [];
     const words = Object.keys(GUIDE_LIVE).map(k => ({ key: k, label: k.replace(/_/g, ' ') }));
     return { words, company };
   }

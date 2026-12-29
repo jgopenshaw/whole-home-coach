@@ -197,6 +197,7 @@ const Backend = (() => {
         () => {}
       ); // the age rules and the repair limit (0.47.0); with no signal the last ones kept on the device apply
       if (window.Bundles) Bundles.load(); // the company's projects, prices, free bonuses and rebates (0.48.0)
+      if (window.LeadCards) LeadCards.load(); // why homeowners call, for step 1 of the visit (0.50.0)
       sb.rpc('question_yield', { p_days: 180 }).then(
         r => {
           if (r && r.data && window.Questions) {

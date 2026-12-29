@@ -119,11 +119,60 @@ const COMPANY_FIELDS = [
     placeholder: 'call the office',
     used: 'Step 11, Objections and the office call',
   },
+  {
+    key: 'trades_offered',
+    label: 'Trades you offer',
+    marker: 'trades you offer',
+    group: 'trades',
+    kind: 'trades',
+    used: 'The Whole-Home Visit, step 3',
+  },
+  {
+    key: 'health_check_time',
+    label: 'How long the home health check takes',
+    marker: 'health check time',
+    group: 'trades',
+    kind: 'text',
+    max: 60,
+    placeholder: 'about 30 minutes',
+    used: 'The Whole-Home Visit, step 4',
+  },
+  // settings, not wording: they always have a value, so nothing asks for them to be filled in
+  {
+    key: 'table_close_pct',
+    label: 'The most a price can move (percent)',
+    marker: 'table close limit',
+    group: 'table',
+    kind: 'percent',
+    setting: true,
+    start: 3,
+    most: 25,
+  },
+  {
+    key: 'table_close_approver',
+    label: 'Who can approve',
+    marker: 'who approves a table close',
+    group: 'table',
+    kind: 'choice',
+    setting: true,
+    start: 'manager',
+    options: { manager: 'Managers and admins', lead: 'Managers, admins and pod leaders' },
+  },
 ];
+/* The trades a company can offer, as people say them in the introduction. The keys are the ones in js/trades.js. */
+const OFFERED_TRADES = {
+  hvac: 'heating and air',
+  plumbing: 'plumbing',
+  water: 'water quality',
+  electrical: 'electrical',
+  insulation: 'insulation',
+};
 const COMPANY_GROUPS = [
   ['story', 'Your story'],
   ['proof', 'Proof and lead sources'],
   ['price', 'Price ranges and the office call'],
+  ['trades', 'Trades you offer'],
+  ['table', 'Table close'],
 ];
 // The sample company only (demo mode). Three are left empty so the "Fill this in" markers show.
 const COMPANY_DEMO = {
@@ -144,6 +193,8 @@ const COMPANY_DEMO = {
   price_range_typical: '',
   price_range_high: '',
   office_call_label: 'call the office',
+  trades_offered: ['hvac', 'plumbing', 'water', 'electrical', 'insulation'],
+  health_check_time: 'about 30 minutes',
 };
 const COMPANY_DEMO_KEY = 'whcoach_company_profile_demo';
 
@@ -169,6 +220,7 @@ const CompanyProfile = (() => {
     const f = field(k);
     const v = (p || get())[k];
     if (!f || v == null) return '';
+    if (f.kind === 'trades') return offeredText(v);
     if (f.kind === 'list') return (Array.isArray(v) ? v : []).filter(Boolean).join(', ');
     if (f.kind === 'sources')
       return (Array.isArray(v) ? v : [])
@@ -177,10 +229,23 @@ const CompanyProfile = (() => {
         .join(', ');
     return String(v).trim();
   }
+  /** "heating and air, plumbing, and insulation" */
+  function offeredText(v) {
+    const l = offeredKeys(v).map(k => OFFERED_TRADES[k]);
+    if (l.length < 3) return l.join(' and ');
+    return l.slice(0, -1).join(', ') + ', and ' + l[l.length - 1];
+  }
+  const offeredKeys = v => Object.keys(OFFERED_TRADES).filter(k => (Array.isArray(v) ? v : []).includes(k));
+  /** The table close rules: { pct, approver }. Each has a starting value until an admin changes it. */
+  function tableClose(p) {
+    const c = clean(p || get());
+    return { pct: c.table_close_pct, approver: c.table_close_approver };
+  }
   const isFilled = (k, p) => valueText(k, p) !== '';
   function count(p) {
-    const n = COMPANY_FIELDS.filter(f => isFilled(f.key, p)).length;
-    return { filled: n, total: COMPANY_FIELDS.length, missing: COMPANY_FIELDS.length - n };
+    const l = COMPANY_FIELDS.filter(f => !f.setting),
+      n = l.filter(f => isFilled(f.key, p)).length;
+    return { filled: n, total: l.length, missing: l.length - n };
   }
   /** Tidy what an admin typed into the saved shape (the database checks it again). */
   function clean(input) {
@@ -203,6 +268,11 @@ const CompanyProfile = (() => {
           }))
           .filter(x => x.name)
           .slice(0, 12);
+      else if (f.kind === 'trades') out[f.key] = offeredKeys(v);
+      else if (f.kind === 'percent') {
+        const x = v === '' || v == null ? NaN : +v;
+        out[f.key] = x >= 0 && x <= f.most ? Math.round(x * 100) / 100 : f.start;
+      } else if (f.kind === 'choice') out[f.key] = Object.keys(f.options).includes(v) ? v : f.start;
       else
         out[f.key] = String(v == null ? '' : v)
           .trim()
@@ -308,6 +378,8 @@ const CompanyProfile = (() => {
     valueText,
     isFilled,
     count,
+    offeredText,
+    tableClose,
     clean,
     isPartner,
     plain,

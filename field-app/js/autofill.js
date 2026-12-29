@@ -219,6 +219,10 @@
     /\b(dirty|bad|fail|failed|failing|clogged|plugged|leak|leaking|weak|low|high|bulging|burnt|burned|corroded|loose|broken|not working|slow|cracked|damaged|worn)\b/i;
 
   /* ---------- the questions on the current step ---------- */
+  /** The step on screen; in The Whole-Home Visit's step 6, the area or the part of the tune-up that is open. */
+  const onScreen = () =>
+    (typeof P !== 'undefined' && P && P.visit && window.VISITUI && VISITUI.part()) ||
+    (typeof curStep === 'function' ? curStep() : null);
   function questions(s) {
     const out = [];
     if (s.special === 'hh' && window.HH && HH.fieldsOf) {
@@ -272,7 +276,7 @@
       return out;
     }
     (s.fields || []).forEach(f => {
-      if (f.type === 'photo' || f.type === 'task') return;
+      if (f.type === 'photo' || f.type === 'task' || f.own || f.auto || f.big) return; // big and own: only ever tapped
       if (f.from || (window.CAPS && CAPS.THEIRS.has(f.id)) || (window.PREP && PREP.DRAWN.has(f.id))) return; // the rep keeps these with a tap (js/captures.js, js/prepare.js)
       const q = {
         key: f.id,
@@ -522,7 +526,7 @@
   }
   function line(text, s) {
     const X = st();
-    s = s || (typeof curStep === 'function' ? curStep() : null);
+    s = s || onScreen();
     if (!X || !s || !text || getMode() === 'off') return [];
     let hits = [];
     try {
@@ -651,7 +655,7 @@
         if (!X) return;
         const g = X.afSugg[k];
         if (a.dataset.af === 'use' && g) {
-          const s = typeof curStep === 'function' ? curStep() : null;
+          const s = onScreen();
           const q = s && questions(s).find(x => x.key === k);
           if (q) {
             apply({ q, v: g.v, union: g.union, append: g.append, merge: g.merge });

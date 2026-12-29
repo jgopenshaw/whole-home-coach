@@ -5,6 +5,7 @@
    - Turnover rules: the age rules and the repair limit (js/turnover-admin.js).
    - Company values (AI guiding principles), approved facts and phrases never used.
    - Bundles and bonuses: projects, prices, free bonuses, rebates and the estimate (js/bundles-admin.js).
+   - Lead cards: why homeowners call, for step 1 of The Whole-Home Visit (js/lead-cards-admin.js).
    - The question library.
    Two levels: a platform admin sets the defaults for every company; each company's managers and admins
    adjust their own copy. A company that has not customized follows the platform defaults.
@@ -26,7 +27,7 @@ const ADM = {
   pp: { loaded: false, principles: '', avoid: [], builtin: '', msg: '' },
   co: { draft: null, asks: null, msg: '', busy: false, dirty: false },
 };
-const ADM_SECS = ['hvac', 'air', 'wh', 'water', 'ins', 'load', 'elec'];
+const ADM_SECS = ['hvac', 'air', 'wh', 'plumb', 'water', 'ins', 'load', 'elec'];
 const ADM_ROLES = [
   ['both', 'Everyone'],
   ['tech', 'Technicians'],
@@ -39,7 +40,7 @@ const ADM_KINDS = [
   ['sel', 'Pick list'],
   ['flags', 'Tap-to-flag findings'],
 ];
-const ADM_PLATFORM_TABS = ['checks', 'turnover', 'bundles', 'values']; // the tabs that also hold defaults for every company
+const ADM_PLATFORM_TABS = ['checks', 'turnover', 'bundles', 'leads', 'values']; // the tabs that also hold defaults for every company
 const ADM_DEMO = { company: 'whcoach_admin_company', platform: 'whcoach_admin_platform' };
 const admClone = x => JSON.parse(JSON.stringify(x == null ? null : x));
 
@@ -168,6 +169,7 @@ function renderAdmin() {
     ['checks', 'Home Health checks'],
     ['turnover', 'Turnover rules'],
     ['bundles', 'Bundles and bonuses'],
+    ['leads', 'Lead cards'],
     ['values', 'Values and phrases'],
     ['questions', 'Question library'],
   ];
@@ -202,6 +204,7 @@ function admBodyHTML() {
   if (ADM.tab === 'company' && ADM.scope === 'company') return admCompanyHTML();
   if (ADM.tab === 'turnover') return admTurnoverHTML();
   if (ADM.tab === 'bundles') return admBundlesHTML();
+  if (ADM.tab === 'leads') return admLeadsHTML();
   if (ADM.tab === 'values') return admValuesHTML();
   if (ADM.tab === 'questions') return `<div class="ins">${typeof qlibHTML === 'function' ? qlibHTML() : ''}</div>`;
   return admChecksHTML();
@@ -577,13 +580,15 @@ function admCompanyHTML() {
         : used(f);
     return `<label class="co-f${wide}">${head}<input class="input${empty}" maxlength="${f.max}" data-co="${f.key}" value="${esc(d[f.key] || '')}" placeholder="${esc(f.placeholder || (f.kind === 'price' ? '$' : ''))}" ${dis}>${preview}</label>`;
   };
-  const groups = CompanyProfile.GROUPS.map(
-    ([g, title]) =>
-      `<div class="card co-card"><h3>${esc(title)}</h3><div class="co-grid${g === 'price' ? ' three' : ''}">${CompanyProfile.FIELDS.filter(
-        f => f.group === g
-      )
-        .map(fieldHTML)
-        .join('')}</div></div>`
+  const own = { trades: () => admCoTradesHTML(d, dis, tag, fieldHTML), table: () => admCoTableHTML(d, dis) };
+  const groups = CompanyProfile.GROUPS.map(([g, title]) =>
+    own[g]
+      ? own[g]()
+      : `<div class="card co-card"><h3>${esc(title)}</h3><div class="co-grid${g === 'price' ? ' three' : ''}">${CompanyProfile.FIELDS.filter(
+          f => f.group === g
+        )
+          .map(fieldHTML)
+          .join('')}</div></div>`
   ).join('');
   return `<div class="co-wrap">
     <div class="card co-sum"><div style="flex:1"><h3>Company details for templates</h3><div class="tip">Fill these in once. Templates like The Expert in the Room use them in what reps say. Anything left empty shows on the iPad as “Fill this in”.</div><div class="tip" id="coAiNote">Name, story, promise and proof points are also used by the AI as approved facts.</div></div>
@@ -591,7 +596,47 @@ function admCompanyHTML() {
     ${groups}
     <div class="co-foot"><span class="tip">${signedIn() ? 'Managers and admins can edit. Everyone in the company can read.' : 'Demo: saved on this computer only.'}</span>${ADM.co.msg ? `<span class="tip" id="coMsg">${esc(ADM.co.msg)}</span>` : ''}${can ? `<button class="btn primary" data-act="cosave" ${ADM.co.busy || !ADM.co.dirty ? 'disabled' : ''}>Save</button>` : ''}</div></div>`;
 }
+/* The trades everyone names in the introduction of The Whole-Home Visit, and how long its health check takes. */
+function admCoTradesHTML(d, dis, tag, fieldHTML) {
+  const f = CompanyProfile.field('trades_offered'),
+    on = d.trades_offered || [],
+    names = CompanyProfile.offeredText(on);
+  return `<div class="card co-card" id="coTrades"><h3 class="co-l">Trades you offer ${tag(f)}</h3><div class="tip">Everyone names these in the introduction. Switch off any you don’t do.</div>
+    <div class="co-grid">${Object.keys(OFFERED_TRADES)
+      .map(t => {
+        const name = OFFERED_TRADES[t].charAt(0).toUpperCase() + OFFERED_TRADES[t].slice(1);
+        return `<div class="co-switch"><button type="button" class="hh-tog" role="switch" aria-checked="${on.includes(t)}" aria-label="${name}" data-act="cotrade" data-t="${t}" ${dis}></button><b>${name}</b></div>`;
+      })
+      .join('')}</div>
+    <div class="cue"><div><small>What they’ll say</small><div id="coSay">${names ? `“We take care of the whole home: ${esc(names)}.”` : 'Switch on the trades you offer. Until then the iPad shows “Fill this in” instead of guessing.'}</div></div></div>
+    <div class="co-grid">${fieldHTML(CompanyProfile.field('health_check_time'))}</div></div>`;
+}
+/* The table close: how far a price can move, and who approves it. The database checks both (migration 035). */
+const admCoTableNote = d => {
+  const pct = CompanyProfile.tableClose(d).pct;
+  return pct
+    ? `On an $18,200 option, that is up to $${Math.round((18200 * pct) / 100).toLocaleString('en-US')}.`
+    : 'At 0 percent, no price can move and the table close is off.';
+};
+function admCoTableHTML(d, dis) {
+  const p = CompanyProfile.field('table_close_pct'),
+    a = CompanyProfile.field('table_close_approver');
+  return `<div class="card co-card" id="coTable"><h3>Table close</h3><div class="tip">The only place a price can move, and only for salespeople. ${d[a.key] === 'lead' ? 'Someone you pick here' : 'A manager'} approves every change, and nobody approves their own.</div>
+    <div class="co-grid"><label class="co-f"><span class="co-l">${p.label}</span><input class="input mono" type="number" inputmode="decimal" min="0" max="${p.most}" step="0.5" data-co="${p.key}" value="${esc(d[p.key])}" ${dis}></label>
+      <label class="co-f"><span class="co-l">${a.label}</span><select class="select input" data-co="${a.key}" ${dis}>${Object.entries(
+        a.options
+      )
+        .map(([k, l]) => `<option value="${k}" ${d[a.key] === k ? 'selected' : ''}>${esc(l)}</option>`)
+        .join('')}</select></label></div>
+    <div class="tip" id="coTableNote">${admCoTableNote(d)}</div></div>`;
+}
 async function admCoSave() {
+  const p = CompanyProfile.field('table_close_pct'),
+    v = ADM.co.draft[p.key];
+  if (String(v).trim() === '' || !(+v >= 0 && +v <= p.most)) {
+    ADM.co.msg = `Not saved. The most a price can move goes from 0 to ${p.most} percent.`;
+    return renderAdmin();
+  }
   ADM.co.busy = true;
   renderAdmin();
   const { data, error } = await CompanyProfile.save(ADM.co.draft);
@@ -616,6 +661,8 @@ document.addEventListener('input', e => {
   ADM.co.draft[el.dataset.co] = el.value;
   admCoTouch();
   el.classList.toggle('empty', !el.value.trim());
+  const note = document.getElementById('coTableNote');
+  if (note) note.textContent = admCoTableNote(ADM.co.draft);
   const b = document.querySelector('[data-act=cosave]');
   if (b) b.disabled = false;
 });
@@ -654,6 +701,13 @@ Object.assign(ACT, {
     admCoTouch();
     renderAdmin();
   },
+  cotrade: b => {
+    const l = ADM.co.draft.trades_offered || [],
+      t = b.dataset.t;
+    ADM.co.draft.trades_offered = l.includes(t) ? l.filter(x => x !== t) : l.concat(t);
+    admCoTouch();
+    renderAdmin();
+  },
   cosave: () => admCoSave(),
   admtab: b => {
     ADM.tab = b.dataset.v;
@@ -661,12 +715,13 @@ Object.assign(ACT, {
     renderAdmin();
   },
   admscope: b => {
-    if ((ADM.dirty || TADM.dirty || BADM.dirty) && !confirmDiscard()) return;
+    if ((ADM.dirty || TADM.dirty || BADM.dirty || LADM.dirty) && !confirmDiscard()) return;
     ADM.scope = b.dataset.v;
     if (ADM.scope === 'platform' && !ADM_PLATFORM_TABS.includes(ADM.tab)) ADM.tab = 'checks';
     admStartDraft();
     admTurnoverStart();
     if (BADM.draft) admBundlesStart();
+    if (LADM.draft) admLeadsStart();
     ADM.msg = '';
     renderAdmin();
   },
@@ -860,7 +915,7 @@ document.addEventListener('change', e => {
   renderAdmin();
 });
 window.addEventListener('beforeunload', e => {
-  if (ADM.dirty || TADM.dirty || BADM.dirty) {
+  if (ADM.dirty || TADM.dirty || BADM.dirty || LADM.dirty) {
     e.preventDefault();
     e.returnValue = '';
   }

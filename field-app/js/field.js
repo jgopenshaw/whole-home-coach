@@ -61,34 +61,39 @@ function stepHTML() {
   const vs = visibleSteps();
   if (F.idx >= vs.length) F.idx = vs.length - 1;
   const s = vs[F.idx];
+  if (P.visit) VISITUI.prepare(s); // The Whole-Home Visit (js/visitui.js)
   if (window.CAPS) CAPS.prepare(s); // reads what is new first, so the whole screen shows the same moment
   if (window.PREP) PREP.prepare(s);
   const stt = stepStatus(s);
   const prog = vs
     .map((x, i) => `<i class="${i < F.idx || stepStatus(x).done ? 'done' : ''} ${i === F.idx ? 'cur' : ''}"></i>`)
     .join('');
+  const area = P.visit ? VISITUI.areaHTML(s) : ''; // one area of the home, open in step 6
+  if (area) return area;
   const checks = s.fields.filter(f => f.type === 'check');
   const done = checks.filter(isAnswered).length;
   let special = '';
   if (s.special === 'findings') special = findingsHTML();
   if (s.special === 'proposal') special = proposalHTML();
   if (s.special === 'hh' && window.HH) special = HH.stepHTML(s);
-  const hidden = P.steps.filter(x => x.cond && x.cond.length && !vs.includes(x));
+  if (P.visit) special = VISITUI.stepHTML(s);
+  const hidden = P.steps.filter(x => !x.sub && x.cond && x.cond.length && !vs.includes(x));
   return `<div class="ph-head">
-    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${checks.length ? ` · ${done} of ${checks.length} done` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
-    <div class="ph-head-row"><h2>${esc(s.title)}</h2></div>
+    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${s.head ? ' · ' + esc(s.title) : ''}${checks.length ? ` · ${done} of ${checks.length} done` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
+    <div class="ph-head-row"><h2>${s.head ? VISITUI.head(s) : esc(s.title)}</h2></div>
     <div class="prog">${prog}</div></div>
   ${recBarHTML()}
   <div class="ph-body">
     ${recPanelHTML()}${guideHTML()}${cueHTML()}
     ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${LEAD} has been alerted. Follow his instructions in Coach.</div>` : ''}
-    <div class="goal">${s.time ? `<b>${/^\d/.test(s.time) ? 'About ' : ''}${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${window.PREP ? PREP.cardHTML(s) : ''}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${window.PREP ? PREP.stripHTML(s) : ''}${window.CAPS ? CAPS.cardsHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
+    <div class="goal">${s.time ? `<b>${/^\d/.test(s.time) ? 'About ' : ''}${esc(s.time)}</b>` : ''}${CT(s.goal)}${earnsHTML(s)}</div>${finishLineHTML(s)}${P.visit ? VISITUI.topHTML(s) : ''}${window.PREP ? PREP.cardHTML(s) : ''}${fillinHTML()}${window.BUYERUI ? BUYERUI.cardHTML(s) : ''}${window.QEUI ? QEUI.cardHTML(s) : ''}${window.PREP ? PREP.stripHTML(s) : ''}${window.CAPS ? CAPS.cardsHTML(s) : ''}${keyLinesHTML(s)}${F.consent === 'yes' && (s.fields.some(f => f.type !== 'photo' && f.type !== 'task') || s.special === 'hh') ? AF('strip') : ''}
     ${s.coach ? `<div class="coachtip"><b>Tip</b>${CT(s.coach)}</div>` : ''}
     ${s.id === 's_equip' && F.data.f_systype ? `<div class="banner pass">${hidden.length ? `Skipping ${hidden.map(x => esc(x.title)).join(', ')} for this system type.` : 'All conditional steps apply to this system.'}</div>` : ''}
     ${special}
     ${sendBackHTML(s)}
     ${window.PREP && PREP.on(s) ? '<h3 class="prep-head">Before you go</h3>' : ''}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields)
+      .filter(f => itemOn(f, F.data) && !f.own && !f.auto)
       .filter(f => !(window.CAPS && CAPS.DRAWN.has(f.id)) && !(window.PREP && PREP.on(s) && PREP.DRAWN.has(f.id)))
       .map(fieldHTML)
       .join('')}
@@ -154,7 +159,7 @@ function sendBackHTML(s) {
 function keyLinesHTML(s) {
   if (!window.GUIDE) return '';
   const live = liveNow(),
-    r = GUIDE.lines(s, live);
+    r = GUIDE.lines(s, live, P.visit ? VISIT.health() : '');
   if (!r.show.length && !r.held.length) return '';
   const line = l =>
     `<li>${l.when ? `<span class="kl-when">If they say “${esc(l.when)}”</span>` : ''}${CompanyProfile.html(l.text, live)}</li>`;
@@ -191,7 +196,7 @@ function photosHTML(f, v) {
 }
 const AF = (fn, k) => (window.AutoFill ? AutoFill[fn](k) : '');
 function firstOpenCheck() {
-  const s = curStep();
+  const s = (P.visit && VISITUI.part()) || curStep();
   const f = s && s.fields.find(x => x.type === 'check' && !(F.data[x.id] || {}).r);
   return f ? f.id : null;
 }
@@ -232,7 +237,9 @@ function fieldHTML(f) {
     ctl = `<textarea class="textarea" id="fv-${f.id}" data-fv="${f.id}" rows="3">${esc(v || '')}</textarea>`;
   if (f.type === 'reading')
     ctl = `<div class="reading"><input class="input" inputmode="decimal" id="fv-${f.id}" data-fv="${f.id}" value="${esc(v ?? '')}"><span class="mono">${esc(f.unit || '')}</span></div>`;
-  if (f.type === 'pick' && f.hints) {
+  if (f.type === 'pick' && f.big)
+    ctl = `<div class="hintpick">${f.options.map(o => `<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v === o ? 'on' : ''}" aria-pressed="${v === o}"><b>${esc(o)}</b></button>`).join('')}</div>${P.visit ? VISITUI.underHTML(f) : ''}`;
+  else if (f.type === 'pick' && f.hints) {
     // options with a hint are large two-line buttons; the rest stay as chips under them
     const btn = o =>
       `<button data-act="pick" data-fid="${f.id}" data-o="${esc(o)}" class="${v === o ? 'on' : ''}" aria-pressed="${v === o}">${f.hints[o] ? `<b>${esc(o)}</b><small>${esc(f.hints[o])}</small>` : esc(o)}</button>`;
@@ -412,6 +419,17 @@ function wordsNotes() {
     );
   return out.length > 1 ? out : [];
 }
+/** The tune-up's readings and results, one line each. */
+function testNotes() {
+  const tested = allChecks().filter(x => x.d && x.d.r);
+  if (!tested.length) return [];
+  return ['Test results:'].concat(
+    tested.map(
+      x =>
+        `- ${x.f.label}: ${x.d.r === 'pass' ? 'pass' : x.d.r === 'fail' ? 'FAIL' : 'N/A'}${x.d.v != null && x.d.v !== '' ? ' (' + x.d.v + (x.f.unit ? ' ' + x.f.unit : '') + ')' : ''}${x.d.note ? ' · ' + x.d.note : ''}`
+    )
+  );
+}
 function jobNotes() {
   const d = F.data,
     j = F.job || {},
@@ -421,9 +439,13 @@ function jobNotes() {
       lines.push(k + ': ' + (Array.isArray(v) ? v.join(', ') : v));
   };
   lines.push(`Job ${j.id || ''}${j.booked ? ' · ' + j.booked : ''} · ${new Date().toLocaleDateString()}`);
-  if (isConv(trackOf(P))) {
+  if (isConv(trackOf(P)) || P.visit) {
+    if (P.visit) for (const [k, v] of VISITUI.facts()) add(k, v);
     for (const s of visibleSteps())
-      for (const f of s.fields) if (f.type !== 'task' && f.type !== 'photo' && isAnswered(f)) add(f.label, d[f.id]);
+      for (const f of s.fields)
+        if (!['task', 'photo', 'lead'].includes(f.type) && !f.own && !f.auto && !f.big && itemOn(f, d) && isAnswered(f))
+          add(f.label, d[f.id]);
+    if (P.visit) lines.push(...testNotes());
     add('Outcome', d.f_outcome);
     add('Next step', d.f_install || d.f_slot || d.f_fu);
     lines.push(...wordsNotes());
@@ -442,14 +464,7 @@ function jobNotes() {
       .join(', ')
   );
   lines.push(...wordsNotes());
-  const tested = allChecks().filter(x => x.d && x.d.r);
-  if (tested.length) {
-    lines.push('Test results:');
-    for (const x of tested)
-      lines.push(
-        `- ${x.f.label}: ${x.d.r === 'pass' ? 'pass' : x.d.r === 'fail' ? 'FAIL' : 'N/A'}${x.d.v != null && x.d.v !== '' ? ' (' + x.d.v + (x.f.unit ? ' ' + x.f.unit : '') + ')' : ''}${x.d.note ? ' · ' + x.d.note : ''}`
-      );
-  }
+  lines.push(...testNotes());
   const pp = proposal();
   if (pp.fs.length) {
     lines.push('Recommendations:');
@@ -488,7 +503,7 @@ function jobNotesHTML() {
 }
 function syncHTML() {
   if (REAL()) return jobNotesHTML();
-  if (isConv(trackOf(P))) return salesSyncHTML();
+  if (isConv(trackOf(P)) || P.visit) return salesSyncHTML();
   const pr = proposal();
   const ch = allChecks();
   const tested = ch.filter(x => x.d && x.d.r);
@@ -516,7 +531,7 @@ function syncHTML() {
 }
 function salesSyncHTML() {
   const sales = trackOf(P) === 'sales';
-  const items = sales ? salesSyncItems() : convSyncItems();
+  const items = P.visit ? VISITUI.syncItems() : sales ? salesSyncItems() : convSyncItems();
   const s = F.sync;
   const outcome = F.data.f_outcome || 'Not recorded';
   const sold = outcome === 'Sold today';
@@ -528,7 +543,7 @@ function salesSyncHTML() {
     <div class="q"><div class="q-label"><span>Next step</span></div>
       <dl class="kv"><dt>${sold ? 'Install' : 'Follow-up'}</dt><dd>${esc((sold ? F.data.f_install : F.data.f_fu) || 'Not set')}</dd><dt>Owner</dt><dd>${sold ? 'Install coordinator' : LEAD}</dd></dl></div>
     <div class="q"><div class="q-label"><span>Summary for ${LEAD}</span><span class="pill ai">AI draft</span></div>
-      <div style="font-size:var(--fs-m)">${esc(sales ? salesSummary() : convSummary())}</div></div>
+      <div style="font-size:var(--fs-m)">${esc(P.visit ? VISITUI.summary() : sales ? salesSummary() : convSummary())}</div></div>
     ${window.FU && s && s.done >= items.length ? FU.cardHTML() : ''}
     <button class="btn primary" data-act="coachview">See my call score and practice</button>
     <button class="btn" data-act="restart">Done: back to today's jobs</button>

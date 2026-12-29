@@ -215,6 +215,7 @@ const QEUI = (() => {
     const open = KIND[d.e_obj_type] || KIND[d.e_obj_q] || KIND[d.e_open] || null;
     return {
       key: m[1],
+      visit: !!P.visit, // The Whole-Home Visit (js/visit-template.js)
       whole: !!(step.qe && step.qe.wholeHome),
       partner: !!(window.CompanyProfile && live.lead_source && CompanyProfile.isPartner(live.lead_source)),
       vals: Object.assign(company, live),

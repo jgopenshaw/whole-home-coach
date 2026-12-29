@@ -1,7 +1,7 @@
 /* Whole-Home Coach: Home Health sections (shared: identical in both apps)
    Home Health sections are process steps (special:'hh', hh:'<section>') that the
    leader adds, switches on or off, and trims item by item in the process builder.
-   Sections: cooling & heating, air quality and return dust, water heater, water
+   Sections: cooling & heating, air quality and return dust, water heater, plumbing, water
    quality, attic insulation, heat load, electrical panel, plus the Home Score
    scorecard and the bundle builder.
    - Homes can have several HVAC systems: cooling and air quality are recorded per
@@ -162,6 +162,7 @@
         'Very hard water with no working softener',
       ],
     },
+    plumb: { keys: [], notes: [] },
     water: {
       keys: ['hard', 'soft', 'softAge'],
       notes: ['Hardness: moderately hard, hard and very hard', 'Softener age against Turnover rules'],
@@ -186,8 +187,8 @@
       coach: 'Only include items backed by a finding. Show the monthly option next to the total.',
     },
   };
-  const ORDER = ['hvac', 'air', 'wh', 'water', 'ins', 'elec'];
-  const ALL = ['hvac', 'air', 'wh', 'water', 'ins', 'load', 'elec', 'score', 'bundle'];
+  const ORDER = ['hvac', 'air', 'wh', 'plumb', 'water', 'ins', 'elec'];
+  const ALL = ['hvac', 'air', 'wh', 'plumb', 'water', 'ins', 'load', 'elec', 'score', 'bundle'];
   const PER = new Set(['hvac', 'air']);
   /* ---------------- ratings (js/turnover-rules.js) ----------------
      A score gives a rating by its range. A system's rating is the worse of that and its age rule. */
@@ -273,18 +274,38 @@
   };
   const unitName = u => (units()[u] && units()[u].name) || 'System ' + (u + 1);
   const procSteps = () => (typeof P !== 'undefined' && P && P.steps ? P.steps : []);
-  const isOn = m => procSteps().some(s => s.special === 'hh' && s.hh === m && s.on !== false);
+  /** The Whole-Home Visit (js/visit-template.js) has no step for each section: its rules say what is open to whom. */
+  const visit = () => (typeof P !== 'undefined' && P && P.visit && window.VISIT ? window.VISIT : null);
+  const isOn = m =>
+    visit() ? visit().isOpen(m) : procSteps().some(s => s.special === 'hh' && s.hh === m && s.on !== false);
   const stepOf = m => procSteps().find(s => s.special === 'hh' && s.hh === m);
   const techMode = () => (typeof trackOf === 'function' && typeof P !== 'undefined' ? trackOf(P) === 'tech' : true);
   /** A check with when: [other check, answers] shows only once the other check has one of those answers. */
   const shown = (f, d) => !f.when || f.when[1].includes(d[f.when[0]]);
   function fieldsOf(m, s) {
     s = s || stepOf(m);
-    const off = (s && s.off) || [];
-    return (MODS[m] ? MODS[m].fields : []).filter(
-      f => !off.includes(f.k) && (!f.m || (f.m === 'sales' ? !techMode() : techMode()))
-    );
+    const off = (s && s.off) || [],
+      v = visit();
+    if (v) return visitFields(m, v);
+    return (MODS[m] ? MODS[m].fields : [])
+      .filter(f => !f.visit && !off.includes(f.k) && (!f.m || (f.m === 'sales' ? !techMode() : techMode())))
+      .map(f => withOptions(f, o => !o.visit));
   }
+  /** The same check with only some of its options (the same object when nothing is left out). */
+  const withOptions = (f, keep) => (f.o && !f.o.every(keep) ? Object.assign({}, f, { o: f.o.filter(keep) }) : f);
+  /** In The Whole-Home Visit: readings and anything that needs opening only for the person trained for this area. */
+  function visitFields(m, v) {
+    const hands = v.handsOn(m),
+      tuneUp = m === 'hvac' && v.fullTuneUp(), // it asks the system type itself
+      sees = f =>
+        (hands || !(f.hands || f.m === 'tech')) && !(f.m === 'sales' && techMode()) && !(tuneUp && f.k === 'sysType');
+    return (MODS[m] ? MODS[m].fields : []).filter(sees).map(f => {
+      const g = withOptions(f, o => hands || !o.hands);
+      if (g.t !== 'flags') return g;
+      return Object.assign({}, g, { o: g.o.concat(O(NOTHING, 'Nothing unusual')) });
+    });
+  }
+  const NOTHING = 'nothing'; // "Nothing unusual": the area was looked at, and it clears the other flags
 
   /* ---------------- scoring ---------------- */
   const cmp = (v, op, x) =>
@@ -569,6 +590,8 @@
     return e && e.setup && e.until > Date.now() ? e : null;
   };
   const setup = () => (shownEst() || {}).setup || Bundles.get();
+  /** The project they called about: the rep's pick, else (in The Whole-Home Visit) the lead card's. */
+  const baseId = () => st().base ?? ((visit() && visit().card()) || {}).base ?? '';
   const lower = x => x.charAt(0).toLowerCase() + x.slice(1);
   /**
    * Does the health check support this? 'yes', 'some' (keep an eye on it), 'no', or 'unknown' when it was not checked.
@@ -628,10 +651,11 @@
   /** What the base job picker calls a project: systems go by their trade, since that is what people call about. */
   const callName = p => (isSystem(p) ? BUNDLE_TRADES[p.trade] : p.name);
 
-  function bundle() {
+  /** over: {b, pick, giveBase} for one of The Whole-Home Visit's three options, instead of what the bundle step holds. */
+  function bundle(over) {
     const s = setup(),
       sc = scores(),
-      S = st(),
+      S = Object.assign({}, st(), over),
       b = S.b,
       N = units().length,
       est = shownEst(),
@@ -640,7 +664,7 @@
       sells = p => Trades.canSell(who, p.trade);
     const projects = s.projects.filter(p => p.on && (!priced || Bundles.offered(s, p))),
       // what they called about; in a trade this salesperson can't sell, that job is turned over (js/trades.js)
-      called = projects.find(p => p.base && p.id === S.base) || null,
+      called = projects.find(p => p.base && p.id === baseId()) || null,
       picked = called && sells(called) ? called : null,
       // no reason for the call: the bundle starts from the heating and cooling system
       system = projects.find(isSystem) || null;
@@ -741,6 +765,77 @@
     return it ? { name: project(b.s, it.p).name, gain: gainText(b.next.gain), days: daysLeft(b.s) } : null;
   }
   const project = (s, id) => s.projects.find(p => p.id === id);
+
+  /* ---------------- The Whole-Home Visit: three options, step 8 (js/visit-template.js, js/visitui.js) ----------------
+     Option 1 is what they called about. Option 2 adds what needs taking care of now, option 3 everything the health
+     check supports. The rep can change what is in one (S.opt[id][project] = true or false) and take one away (S.out[id]). */
+  const OPTIONS = [
+    { id: '1', name: 'What you called about', sub: 'Done right, and nothing else.' },
+    { id: '2', name: 'The priority bundle', sub: 'Plus what needs taking care of now, and what matters most to you.' },
+    { id: '3', name: 'The whole-home bundle', sub: 'Plus everything to plan for.' },
+  ];
+  /** Every option with something in it, as bundles: {id, title, kept, …bundle()}. editing: the one being changed now. */
+  function options(editing) {
+    const S = st(),
+      plain = bundle({ giveBase: false }),
+      theirs = i => plain.picked && i.isBase,
+      base = plain.items.filter(i => theirs(i) && i.on),
+      extra = plain.items.filter(i => !theirs(i) && !i.held && i.rec && !i.free).sort((a, b) => b.level - a.level),
+      now = extra.filter(i => i.level === 3),
+      adds = { 1: [], 2: now.length ? now : extra.slice(0, 1), 3: extra },
+      seen = new Set();
+    return OPTIONS.filter(o => o.id === '1' || isOn('bundle'))
+      .map(o => {
+        const b = {};
+        plain.items.forEach(i => (b[i.k] = base.includes(i) || adds[o.id].includes(i)));
+        Object.keys(S.b).forEach(k => k.startsWith('stage_') && (b[k] = S.b[k]));
+        Object.assign(b, (S.opt || {})[o.id]);
+        const r = bundle({ b, giveBase: !!(S.give || {})[o.id] });
+        return Object.assign(r, {
+          id: o.id,
+          title: o.name,
+          sub: o.sub,
+          kept: !(S.out || {})[o.id],
+          rows: r.items.filter(i => i.on),
+        });
+      })
+      .filter(o => {
+        const what = o.rows.map(i => i.k).join();
+        if (o.id === editing) return true;
+        return !!what && !seen.has(what) && !!seen.add(what); // two options that would be the same show once
+      });
+  }
+  /** Prices are shown in step 10: from now on today's prices, bonuses and choices hold until the estimate runs out. */
+  function freezeOptions() {
+    const S = st(),
+      l = options();
+    if (shownEst() || !l.length || !l[0].priced) return;
+    S.opt = Object.fromEntries(l.map(o => [o.id, Object.fromEntries(o.items.map(i => [i.k, !!i.on]))]));
+    const now = Date.now();
+    S.est = { at: now, until: now + l[0].s.days * DAY, setup: JSON.parse(JSON.stringify(l[0].s)), paid: 0, reb: {} };
+  }
+  /** An option's money. off: what the table close took off its total (js/visitui.js). */
+  function optionMoney(o, off) {
+    const e = shownEst() || {},
+      rebates = (e.reb || {})[o.id] || [];
+    return Object.assign(
+      { rebates },
+      Bundles.money(o.s, { total: o.total - (off || 0), paid: o.free ? e.paid || 0 : 0, rebates })
+    );
+  }
+  /** One area's rating, the worst when there are several systems, or null until it is looked at: {level, reason, age, all}. */
+  function areaRating(m) {
+    const l = (PER.has(m) ? units().map((_, u) => scoreMod(m, u)) : [scoreMod(m)]).filter(Boolean);
+    if (!l.length) return null;
+    const r = l.reduce((a, b) => (level(b) > level(a) || (level(b) === level(a) && b.s < a.s) ? b : a));
+    return {
+      level: level(r),
+      reason: reason(r),
+      age: r.rule ? r.rule.age : null,
+      sound: !r.f.some(f => !f.age),
+      all: !PER.has(m) || l.length === units().length,
+    };
+  }
   const daysLeft = s => (shownEst() ? Math.max(1, Math.ceil((shownEst().until - Date.now()) / DAY)) : s.days);
 
   /** The estimate as they see it: what is in it, what is free, and the money. */
@@ -782,8 +877,9 @@
     } else if (a === 'stage') S.b['stage_' + units()[+D.u].id] = D.o;
     else if (a === 'base') {
       // the old base job was in the bundle because they called about it; it goes back to what the findings say
-      Object.keys(S.b).forEach(k => S.base && (k === S.base || k.startsWith(S.base + '_')) && delete S.b[k]);
-      S.base = S.base === D.k ? '' : D.k;
+      const old = baseId();
+      Object.keys(S.b).forEach(k => old && (k === old || k.startsWith(old + '_')) && delete S.b[k]);
+      S.base = old === D.k ? '' : D.k;
       S.giveBase = false;
     } else if (a === 'give') S.giveBase = !bundle().free;
     else if (a === 'pickbonus') S.pick = Object.assign({}, S.pick, { [D.k]: D.o });
@@ -792,8 +888,9 @@
     else if (a === 'rebate') {
       const e = shownEst(),
         r = e && e.setup.rebates.find(x => x.id === D.k);
-      if (r) e.rebates = e.rebates.concat(Object.assign({}, r));
-    } else if (a === 'unrebate') shownEst() && st().est.rebates.splice(+D.i, 1);
+      if (r && D.opt) (e.reb[D.opt] = e.reb[D.opt] || []).push(Object.assign({}, r));
+      else if (r) e.rebates = e.rebates.concat(Object.assign({}, r));
+    } else if (a === 'unrebate') shownEst() && (D.opt ? st().est.reb[D.opt] || [] : st().est.rebates).splice(+D.i, 1);
     else return false;
     return true;
   }
@@ -1283,11 +1380,22 @@
     if (m === 'score') body = scoreHTML();
     if (m === 'bundle') body = bundleHTML();
     const r = MODS[m] && m !== 'load' ? scoreMod(m) : null;
-    const mv = m === 'bundle' && st().estOpen && shownEst() ? [] : moves(m); // the homeowner is looking at the estimate
-    return `${r ? ratingHTML(m, r) : ''}
+    const mv =
+      m === 'bundle' && st().estOpen && shownEst()
+        ? [] // the homeowner is looking at the estimate
+        : visit()
+          ? moves(m).filter(x => x.mod === 'elec') // that visit has its own question for each area; a flagged panel still shows
+          : moves(m);
+    const rating = r ? ratingHTML(m, r) : '',
+      found =
+        r && r.f.length
+          ? `<div class="q"><div class="q-label"><span>Findings</span></div>${r.f.map(f => `<div class="q-help" style="margin:0;color:${f.d >= 25 ? 'var(--fail)' : f.d >= 12 ? 'var(--warn)' : 'inherit'}">• ${E(f.t)}</div>`).join('')}</div>`
+          : '';
+    if (s.part === 'rating') return rating + (r && r.f.length > 1 ? found : ''); // The Whole-Home Visit puts it last
+    return `${s.part ? '' : rating}
       ${mv.map(x => `<div class="cue"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">Home Health</span></div><div><b>${E(x.t)}.</b> ${x.say({ tags: tags(), sc: scores() })}</div></div>`).join('')}
       ${body}
-      ${r && r.f.length ? `<div class="q"><div class="q-label"><span>Findings</span></div>${r.f.map(f => `<div class="q-help" style="margin:0;color:${f.d >= 25 ? 'var(--fail)' : f.d >= 12 ? 'var(--warn)' : 'inherit'}">• ${E(f.t)}</div>`).join('')}</div>` : ''}`;
+      ${s.part ? '' : found}`;
   }
   function done(s) {
     if (!hasF() || !s || s.special !== 'hh') return false;
@@ -1435,7 +1543,13 @@
       return `<div class="card" style="display:grid;gap:8px"><h3>${E((SPECIAL[m] || {}).name || 'Home Health')}</h3><div class="tip">${m === 'score' ? 'Builds the Home Score from every Home Health section switched on in this process, worst first.' : 'Builds the bundle around what they called about, with the projects the health check supports, the free bonuses and the estimate. Set it up in Admin > Bundles and bonuses.'}</div></div>`;
     const off = s.off || [];
     return `<div class="card" style="display:grid;gap:6px"><div class="edhead"><div><h3>Home Health items</h3><div class="tip">Switch off any item you do not want in this process. "Technician" items show only on the technician track, "Comfort consultant" items only on the sales track. To add or reword checks, use the Admin tab. ${PER.has(m) ? 'Recorded separately for each HVAC system in the home.' : ''}</div></div></div>
-      ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: (f.o || []).length + ' tap-to-flag findings' }[f.t] || ''}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
+      ${MODS[m].fields
+        .filter(f => !f.visit)
+        .map(
+          f =>
+            `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: (f.o || []).length + ' tap-to-flag findings' }[f.t] || ''}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`
+        )
+        .join('')}</div>`;
   }
   function libraryHTML(steps) {
     const have = new Set((steps || []).filter(x => x.special === 'hh').map(x => x.hh)),
@@ -1483,7 +1597,12 @@
     } else if (a === 'flag') {
       const d = bag(D.m),
         arr = Array.isArray(d[D.k]) ? d[D.k] : [];
-      d[D.k] = arr.includes(D.o) ? arr.filter(x => x !== D.o) : arr.concat(D.o);
+      d[D.k] = arr.includes(D.o)
+        ? arr.filter(x => x !== D.o)
+        : D.o === NOTHING
+          ? [NOTHING]
+          : arr.filter(x => x !== NOTHING).concat(D.o);
+      if (visit() && !d[D.k].length) delete d[D.k]; // nothing tapped: this area isn't looked at yet
     } else if (a === 'stories') {
       st().home.stories = D.o;
     } else if (a === 'unit') {
@@ -1578,8 +1697,9 @@
       const e = st().est,
         v = Math.max(0, Math.min(n(t.value) || 0, Bundles.MAX.money));
       if (!e) return true;
+      const rebates = D.opt ? (e.reb || {})[D.opt] || [] : e.rebates;
       if (D.hhe === 'paid') e.paid = v;
-      else if (e.rebates[+D.i]) e.rebates[+D.i].amount = v;
+      else if (rebates[+D.i]) rebates[+D.i].amount = v;
       save();
       if (commit) rerender();
       return true;
@@ -1623,6 +1743,20 @@
     overall,
     catName,
     bundle,
+    options,
+    freezeOptions,
+    optionMoney,
+    areaRating,
+    ratingPill,
+    scoreHTML,
+    findingLine,
+    callName,
+    baseId,
+    heldHTML,
+    heldCallHTML,
+    dateText,
+    state: st,
+    shownEst,
     units,
     estimate,
     delAsk: false,
