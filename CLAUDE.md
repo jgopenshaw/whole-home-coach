@@ -38,9 +38,10 @@ Many companies (tenants) share one database; each company's data must stay with 
 
 - `WHOLE_HOME_VISIT.md`: the process the product is built around, the source of truth for its wording
 - `VISIT_TEMPLATE.md`: The Whole-Home Visit template, lead cards, the table close, and the homeowner's scorecard, home plan
-  and PDF (`js/visit-template.js`; field app: `js/scorecard.js`, `js/homes.js`)
+  and PDF (`js/visit-template.js`; field app: `js/scorecard.js`, `js/homes.js`); turnovers (`js/turnover-jobs.js`; field
+  app: `js/turnover-send.js`, `js/turnover-ui.js`; console: `js/turnovers-page.js`)
 - `EXPERT_IN_THE_ROOM.md`, `QUESTION_ENGINE.md`, `KNOW_YOUR_BUYER.md`: the template, the questions, buyer types
-- `ADMIN_CONSOLE.md`: Admin settings, turnover rules, the two levels (platform and company)
+- `ADMIN_CONSOLE.md`: Admin settings, turnover rules, the Turnovers page and the measures (console: `js/measures.js`), the two levels (platform and company)
 - `AI_INTEGRATION.md`, `AI_GUIDING_PRINCIPLES.md`, `DATA_PRIVACY.md`, `RECORDING_AND_CONSENT.md`: AI, privacy, consent
 - `CONNECTIVITY.md`, `BACKGROUND_NOISE.md`, `PHONE_SETUP.md`, `PILOT_DRY_RUN.md`: in the field
 

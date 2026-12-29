@@ -29,6 +29,7 @@ const ROLE_DESC = {
 /* Leave the current step for the next one (or the end of the visit). */
 function advanceStep() {
   const vs = visibleSteps();
+  if (P.visit && F.idx === vs.length - 1 && TURNUI.stop()) return; // a water call without a test (js/turnover-ui.js)
   aiCatchMissed(vs[F.idx]);
   if (F.idx < vs.length - 1) F.idx++;
   else {
@@ -159,6 +160,7 @@ let MYV = { rows: null, err: '' };
 const NV = { open: false, v: {}, err: {} };
 async function loadMyVisits() {
   if (!REAL()) return;
+  TURNS.load(true);
   const m = Backend.me();
   try {
     const { data, error } = await Backend.db()
@@ -236,6 +238,7 @@ function renderTodayReal() {
    ${inProg ? `<div class="banner ai" style="margin-bottom:20px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : F.screen === 'brief' ? 'not started' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
    ${inProg ? '' : updateBannerHTML()}
    ${window.HOMES && HOMES.asking() ? HOMES.askHTML() : NV.open ? nvHTML() : `<button class="btn primary nv-open" data-act="nvopen" ${inProg && F.t0 && F.screen !== 'sync' ? 'disabled title="Finish the visit in progress first"' : ''}>+ Start a new visit</button>`}
+   ${TURNUI.todayHTML()}
    <div class="secthead" style="margin-top:28px"><span>Your visits</span><span>${MYV.rows ? rows.length : ''}</span></div>
    <div class="card visitlist">${
      MYV.rows === null
@@ -263,6 +266,7 @@ function renderToday() {
     return;
   }
   if (!document.body.classList.contains('in-visit')) $('#tabbar').hidden = false;
+  if (TURNUI.handoffOpen()) return TURNUI.renderHandoff();
   if (REAL()) return renderTodayReal();
   const hist = Services.serviceTitan.history();
   const inProg = F.job && (F.t0 || F.screen !== 'brief');
@@ -304,6 +308,7 @@ function renderToday() {
      .join('')}</div>`
        : ''
    }
+   ${TURNUI.todayHTML()}
    ${
      hist.length
        ? `<div class="secthead" style="margin-top:28px"><span>Recently synced</span></div><div class="card" style="padding:6px 14px">${hist

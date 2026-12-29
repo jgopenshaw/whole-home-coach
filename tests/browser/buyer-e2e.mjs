@@ -586,6 +586,7 @@ const signedIn = async (page, fake) => {
   // scoreboard: what the company's own visits teach
   await p.evaluate(() => {
     V.view = 'scoreboard';
+    SB.tab = 'results';
     renderScoreboard();
   });
   await p.waitForSelector('#buyerLearn table', { timeout: 8000 });

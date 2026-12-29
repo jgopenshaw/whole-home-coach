@@ -46,7 +46,7 @@ it, under 50 Take care of it now) and its age rule. The number score itself neve
 - **What it says:** age means wear and a risk of failure. The app never says a fault was found when none was, and "end of its typical life" is only said of heating and cooling from 13 years.
 - **Softener age** is asked under Water quality when the home has a softener (working or bypassed).
 - Hiding a system's age check, under Home Health checks, switches its age rule off.
-- **The repair limit** ($3,000, counting one repair) is saved now and used once turnover prompts are added.
+- **The repair limit** ($3,000, counting one repair): from this price, turning the repair over is the main button on The Whole-Home Visit (see `VISIT_TEMPLATE.md`, Turnovers).
 - Saved with `set_turnover_rules` (managers and admins, checked and logged); a direct edit of the `tenants` row is refused.
   Phones load the rules when the app opens and keep the last ones for when there is no signal. Built-in values and code:
   `js/turnover-rules.js`. Tests: `backend/tests/turnover_rules_test.sql`, `tests/browser/turnover-rules-e2e.mjs`.
@@ -87,7 +87,35 @@ Set on the **Team** page, not in the Admin tab. The rules are in `js/trades.js`.
 - **Bundle projects** use the trade set in Bundles and bonuses. "Air and ducts" belongs to heating and cooling.
 - **When the usual base job is turned over,** the first project they can sell becomes the base job, so one project alone still earns no free bonus.
 - **On The Whole-Home Visit** they also decide which checks each person does (see `VISIT_TEMPLATE.md`).
-- **Not yet:** sending the turnover, and technicians never seeing a replacement price on the older templates (upgrade 7).
+- **One true thing to say about them** (0.53.0): one sentence, 160 characters at most. It shows when someone turns a job over to that person. Only managers and admins write it (`set_member_vouch`, checked and logged).
+- **Not yet:** technicians never seeing a replacement price on the older templates.
+
+## The Turnovers page (0.53.0)
+
+Under **Today** in the console (`js/turnovers-page.js`), for pod leaders, managers and admins. A pod leader sees the ones sent
+from or to their pod.
+
+- **Each turnover waits** until someone puts it on the company's calendar and taps "It's on the calendar". Whole-Home Coach doesn't write to the calendar itself. The person who set it, and the next person, see it on their iPads.
+- **Pick someone or change the time:** only people approved for that trade are listed. After a change it waits again.
+- **No address or phone number** is kept here. Look them up by job number.
+- **Repairs over the limit, fixed the same day** are listed below, so a leader can see how often it happens.
+- There is no alert when the console is closed. Someone has to look at the page every day.
+
+## How visits are run (0.53.0)
+
+The Scoreboard opens on it (`js/measures.js`); the sales numbers are behind **Results**. The counts come from
+`visit_measures`, by role, for finished visits on The Whole-Home Visit only.
+
+| Measure | Counts |
+|---|---|
+| Completed health check | Finished visits where every area was rated |
+| Accepted the check | Yes, out of the visits where the homeowner was asked |
+| Turnovers with a time set | Turnovers with a day and a time, out of the visits that needed one |
+| Plans with a next visit | Home plans with a date |
+| Reviews and complaints that mention pressure | Added by hand by a leader, with a date and the person it's about |
+
+- **Practice visits:** a leader turns off "Count this visit in the numbers" on the visit's page.
+- **Demo mode** shows sample numbers, labeled. A signed-in company sees only its own.
 
 ## Two levels
 

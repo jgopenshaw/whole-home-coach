@@ -5,8 +5,8 @@
    Set by managers and admins in Admin › Turnover rules:
    - for five systems, the age from which a system is never rated better than a chosen rating. Age is evidence of wear:
      the wording says "at risk of failure" and never that a fault was found.
-   - the repair limit, and whether it counts one repair or every repair quoted in that trade on the visit. Saved now;
-     the turnover prompts use it in a later upgrade.
+   - the repair limit, and whether it counts one repair or every repair quoted in that trade on the visit.
+     At the limit, the visit turns the repair over (js/turnover-send.js in the field app).
    A company with no rules of its own follows the platform's, else the built-in ones below. The last rules loaded are
    kept on the device, so they work offline. Signed out (demo), edits stay on this computer and reach the demo phones on
    the pod code. Settings only: nothing here holds customer data.

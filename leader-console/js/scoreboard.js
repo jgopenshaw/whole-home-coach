@@ -3,7 +3,8 @@
    ---------------------------------------------------------
    Baseline vs. pilot, week by week: close rate on
    opportunity calls, average ticket, checklist completion,
-   calls coached. The proof for the paid rollout.
+   calls coached. The proof for the paid rollout. It is behind
+   "Results"; the Scoreboard opens on js/measures.js.
    Baseline = the company's own pre-pilot numbers, entered by
    a manager or admin. Nothing is assumed: until entered, the
    baseline column says so. Definitions: migration
@@ -68,8 +69,9 @@ const SB_METRICS = [
   },
 ];
 function renderScoreboard() {
+  if (SB.tab !== 'results') return VISITNUM.render(); // how visits are run comes first (js/measures.js)
   if (!signedIn()) {
-    $('#app').innerHTML = notLive('Pilot scoreboard');
+    $('#app').innerHTML = `<div class="tp">${VISITNUM.tabsHTML()}${notLive('Pilot scoreboard')}</div>`;
     return;
   }
   if (!['lead', 'manager', 'admin', 'analyst'].includes((Backend.me() || {}).role)) {
@@ -114,7 +116,7 @@ function renderScoreboard() {
   const cell = (v, f) => (v == null ? '<span class="muted">–</span>' : f(v));
   const teams = (RECS.team && RECS.team.teams) || [];
   $('#app').innerHTML =
-    `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}${d && d.pilot_start ? ' · pilot since ' + esc(new Date(d.pilot_start + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</span><h2 style="font-size:var(--fs-3xl)">Pilot scoreboard</h2></div>
+    `${VISITNUM.tabsHTML()}<div class="rec-top" style="margin:14px 0"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}${d && d.pilot_start ? ' · pilot since ' + esc(new Date(d.pilot_start + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</span><h2 style="font-size:var(--fs-3xl)">Pilot scoreboard</h2></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${me.role !== 'lead' && teams.length ? `<select class="input" id="sbTeam" style="max-width:200px"><option value="">Whole company</option>${teams.map(t => `<option value="${t.id}" ${SB.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}
       <select class="input" id="sbWeeks" style="max-width:150px">${[4, 8, 12, 26].map(n => `<option value="${n}" ${SB.weeks === n ? 'selected' : ''}>Last ${n} weeks</option>`).join('')}</select>
       <button class="btn" data-act="sbreload">Refresh</button>${boss ? `<button class="btn" data-act="sbedit">${SB.edit ? 'Close' : 'Enter baseline'}</button>` : ''}</div></div>

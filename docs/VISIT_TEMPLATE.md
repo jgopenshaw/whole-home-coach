@@ -1,4 +1,4 @@
-# The Whole-Home Visit template (0.50.0, questions 0.51.0, scorecard 0.52.0)
+# The Whole-Home Visit template (0.50.0, questions 0.51.0, scorecard 0.52.0, turnovers 0.53.0)
 
 The process in `WHOLE_HOME_VISIT.md`, as two built-in templates: one for **salespeople** and one for **technicians,
 plumbers and electricians**. Both come from one source, `js/visit-template.js`, which is built on The Expert in the Room
@@ -32,7 +32,35 @@ plumbers and electricians**. Both come from one source, `js/visit-template.js`, 
 - **Technicians, plumbers and electricians** see repairs in their own trade only, never a replacement price. Heating and
   cooling repair prices come from the template's price book (step 10 in the Process builder). Plumbers and electricians
   type the repair and the price they quoted.
-- **The turnover** (day, time, their words) is saved in the visit notes. Nothing is sent yet (upgrade 7).
+- **The turnover** goes to the next person and to the console. See the next section.
+
+## Turnovers (0.53.0)
+
+A job is a replacement (`sale`), a water test (`test`) or a repair in another trade (`repair`). The first two go to a
+salesperson approved for that trade, the last to a technician, plumber or electrician in it (`js/turnover-jobs.js`; the
+database checks it again).
+
+**The prompt.** One at a time, with every reason on it: they asked what a new one costs, a repair reached the limit
+(Admin › Turnover rules), a system reached its age, something was found in a trade this person doesn't do, or it is a water
+call. "Not now" puts it away; it waits in step 8. The words name a person only when one person is the clear choice, and
+say a true thing about them only when a manager wrote one on the Team page.
+
+**Setting it up.** Who, a day and a morning, afternoon or evening. The rep checks what goes to the next person, and can
+change it. It can be changed or taken back until the second visit starts. With no signal it is saved on the iPad and sent
+later.
+
+**A repair at the limit.** Step 10 shows the repair price, "Set the visit" is the main button, and "They want it fixed
+today" is the smaller one. Each time that one is used, the console's Turnovers page lists it.
+
+**The next person.** Today shows the visit, and the handoff: why they called, their words, who decides, ages, photos,
+ratings, the plan and what was promised. "Start this visit" copies it into the new visit. The person who sent it sees when
+the visit is on the calendar and how it went. A technician never sees what the replacement sold for.
+
+**Two salespeople.** The second one's projects go into the first one's bundle, and what the homeowner already bought still
+counts toward the free bonus. In step 10 the first can hold the prices and bonuses open for 30 days or until the second
+visit is done, whichever is later. If that visit is canceled, 30 days apply.
+
+**A water call** can't be finished without a water test, a visit set with someone approved for water, or the homeowner's no.
 
 ## The scorecard, the home plan and the PDF (0.52.0)
 
@@ -94,6 +122,6 @@ console open, a sample manager says yes after a moment.
 
 ## Tests
 
-`tests/browser/visit-template-e2e.mjs`, `tests/browser/visit-questions-e2e.mjs`, `tests/browser/scorecard-e2e.mjs`,
+`tests/browser/turnovers-e2e.mjs`, `backend/tests/turnovers_test.sql`, `tests/browser/visit-template-e2e.mjs`, `tests/browser/visit-questions-e2e.mjs`, `tests/browser/scorecard-e2e.mjs`,
 `backend/tests/home_scorecards_test.sql`, `backend/tests/visit_template_test.sql`, and the visit cases in
 `tests/questions-unit.mjs` and `functions/rescore/score_test.ts`.

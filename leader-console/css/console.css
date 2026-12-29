@@ -729,3 +729,30 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .bu-reb:first-child{border-top:0}
 #badmDirty[hidden]{display:none}
 @media (max-width:800px){.bu-reb{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Turnovers, and how visits are run (0.53.0) ---------- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tp{display:grid;gap:18px}
+.tp p,.tp-form p{margin:0}
+.tp-h{font-size:var(--fs-3xl);margin:0}
+.tp-sum{font-size:var(--fs-l);margin-top:6px !important}
+.tp-h3{font-size:var(--fs-xl);margin:8px 0 -6px}
+.tp-table{padding:0;overflow-x:auto}
+.tp-table .rtable td{padding:16px 14px;vertical-align:middle}
+.tp-table .rtable tr:last-child td{border-bottom:0}
+.tp-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tp-form{display:grid;gap:16px;max-width:720px}
+.tp-two,.tp-three{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.nav-n{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--accent);color:#fff;font-size:var(--fs-xs);font-weight:600;text-align:center}
+.ms-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.ms-tabs .on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.ms-pick{display:flex;gap:14px;flex-wrap:wrap}
+.ms-pick:empty{display:none}
+.ms-all{display:flex;gap:12px;align-items:center;white-space:nowrap}
+.ms-bar{width:120px;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.ms-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.ms-fb{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.ms-fb h3{margin:0 0 4px}
+.ms-check{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;align-items:start}
+.ms-check input{width:22px;height:22px;margin:0}
+.ms-check small,.ms-by{display:block;font-size:var(--fs-s);margin-top:4px}

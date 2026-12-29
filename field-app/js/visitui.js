@@ -48,6 +48,7 @@ const VISITUI = (() => {
     if (VISIT.fullTuneUp() && d.f_systype) HH.bag('hvac').sysType = /^Heat pump/.test(d.f_systype) ? 'hp' : 'ac';
     const areas = VISIT.areas(),
       out = { v_checked: areas.length && areas.every(checked) ? 'done' : '' };
+    Object.assign(out, turnData());
     if (VISIT.tech()) out.e_choice = d.v_price_shown || filled(d.v_yes) || d.e_choice ? techChoice() : '';
     else {
       if (s.special === 'v_close' && VISIT.pricesOpen()) HH.freezeOptions();
@@ -61,6 +62,34 @@ const VISITUI = (() => {
     }
     VISIT.sync(out);
     if (window.QEUI) QEUI.sync(s); // every step listens: an area they bring up on the walk counts
+  }
+  /** What was turned over, for the finish line of step 8, the job notes and the measures (reasons only, never words). */
+  function turnData() {
+    const d = D(),
+      t = TURNS.sent(),
+      v = t.length ? TURNS.view(t[0]) : {},
+      over = overLimit(),
+      out = {
+        v_why_turn: TURNS.reasons()
+          .filter(r => r.ask)
+          .map(r => r.k),
+        v_over: over.length && d.v_over ? { total: over.reduce((n, r) => n + r.price, 0) } : '',
+      };
+    if (!out.v_why_turn.length) out.v_why_turn = '';
+    if (!VISIT.tech()) return out;
+    const at8 = F.idx >= visibleSteps().findIndex(s => s.special === 'v_repair');
+    return Object.assign(out, {
+      v_turn: t.length
+        ? 'Set for a day'
+        : TURNS.said().length
+          ? 'They said not now'
+          : at8 && !TURNS.open().length
+            ? 'Nothing to turn over'
+            : '',
+      v_turn_day: TURNS.dayText(v.day),
+      v_turn_time: v.part ? TURNS.PARTS[v.part].name : '',
+      v_turn_words: t.length ? t[0].words : '',
+    });
   }
   const openQuestion = () => (D().e_open && D().e_open !== 'None' ? 'Still open: ' + low(D().e_open) : '');
 
@@ -79,12 +108,14 @@ const VISITUI = (() => {
       return n === 3 ? CT(s.head) : n === 2 ? 'Which of these fits best?' : 'What you called about';
     }
     if (s.special === 'v_close' && HH.options().filter(o => o.kept).length !== 2) return 'Your estimate';
+    if (s.special === 'v_fix' && VISIT.pricesOpen() && overLimit().length && !D().v_over)
+      return 'Two ways to handle this';
     if (!s.head) return esc(s.title);
     return VISIT.card() || !/\{\{their_reason\}\}/.test(s.head) ? CT(s.head) : 'Start with their reason';
   }
 
   /* ---------------- step 1: why they called ---------------- */
-  const topHTML = s => VISITASK.topHTML(s) + leadHTML(s);
+  const topHTML = s => TURNUI.stopHTML(s) + VISITASK.topHTML(s) + TURNUI.fromHTML(s) + leadHTML(s);
   function leadHTML(s) {
     if (!s.fields.some(f => f.type === 'lead')) return '';
     const booked = J().booked,
@@ -188,7 +219,7 @@ const VISITUI = (() => {
   }
   /** One open area, instead of the step. Empty when none is open. */
   function areaHTML(s) {
-    const page = HOMECARD.pageHTML(s);
+    const page = TURNUI.pageHTML(s) || HOMECARD.pageHTML(s);
     if (page) return page;
     const m = s === curStep() && openArea();
     if (!m) return '';
@@ -286,7 +317,7 @@ const VISITUI = (() => {
     const l = HH.options(ui().edit),
       b = HH.bundle();
     if (ui().edit && l.some(o => o.id === ui().edit)) return editHTML(l);
-    const turn = HH.heldCallHTML(b) + (VISIT.health() === 'yes' ? HH.heldHTML(b) : '');
+    const turn = HH.heldCallHTML(b) + (VISIT.health() === 'yes' ? HH.heldHTML(b) : '') + TURNUI.cardHTML();
     if (!l.length)
       return `${basePicker()}${card('<p>Nothing to show yet. Pick what they called about, or check the home in step 6.</p>')}${turn}`;
     return `${b.called ? '' : basePicker()}<div class="v-opts">${l.map(optionHTML).join('')}</div>
@@ -327,12 +358,23 @@ const VISITUI = (() => {
           ''
         )}${o.given.map(g => line(`${esc(g.base ? HH.callName(o.base) : g.name)}, ${money(g.value)} value`, '<span class="v-free">Free</span>')).join('')}</div>
       <div>${off ? line('Total', `<s>${money(o.total)}</s>`) + line('Manager’s price', money(o.total - off), 'sum') : line('Total', money(o.total), 'sum')}
+      ${o.prior ? line(`Approved with ${esc(o.prior.by || 'your teammate')}`, money(o.prior.total)) + line('The whole bundle', money(o.prior.total + o.total - off), 'sum') : ''}
       ${o.free ? `<div class="v-line"><label for="vPaid${o.id}">Already paid for the ${esc(low(HH.callName(o.base)))}</label><span>− $ <input class="input mono" id="vPaid${o.id}" type="number" inputmode="decimal" min="0" value="${e.paid || ''}" placeholder="0" data-hhe="paid"></span></div>` : ''}${rebates('before')}
       ${m.left === m.total ? '' : line('Left to pay', money(m.left), 'sum')}</div>
       <p><b class="v-mo">${money(m.monthly)} a month</b><br><span class="muted">${esc(o.s.finance.label)}</span></p>
       ${check ? `<div>${check}${line('Your cost after the rebate check', money(m.after), 'sum')}</div>` : ''}
       ${left.length ? `<div class="v-chips">${left.map(r => `<button type="button" class="btn small" data-hh="rebate" data-opt="${o.id}" data-k="${esc(r.id)}">+ ${esc(r.name)}</button>`).join('')}</div>` : ''}
       ${pickBtn}</section>`;
+  }
+  /** The second salesperson: what the first one already sold. It counts toward the bonuses, and it doesn't change. */
+  function priorHTML(o) {
+    const x = o.prior,
+      by = esc(x.by || 'your teammate'),
+      news = o.given.map(g => `${esc(g.name)}, a ${money(g.value)} value`);
+    return `${card(
+      `<div class="v-top"><span class="muted"><b>Already approved with ${by}</b></span>${pill('Counts toward the bonuses', 'pass')}</div><div>${x.rows.map(r => line(esc(r.name), money(r.price))).join('')}${x.given.map(g => line(`Free: ${esc(g.name)}`, `$0, a ${money(g.value)} value`)).join('')}</div>${note(`You can’t change ${by}’s work or prices. ${by} sees what you add when you save it.`)}`,
+      'priorWork'
+    )}${news.length ? `<p class="tn-open" id="priorTier"><b>What you add reaches tier ${o.tier}.</b> They also get: ${news.join(' and ')}.</p>` : ''}`;
   }
   const OPEN = {
     None: 'Nothing',
@@ -347,7 +389,9 @@ const VISITUI = (() => {
     const real = l[0].priced;
     return `${real ? '' : `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> A manager or admin sets them in the console (Admin > Bundles and bonuses). Until then, quote on site.</span></div>`}
       ${l.length > 2 ? card(`<p>Ask which one doesn’t fit first, so they choose between two.</p>${goTo('x_options', 'Go to step 8')}`) : ''}
+      ${l[0].prior ? priorHTML(l.find(o => o.id === HH.state().mine) || l[l.length - 1]) : ''}
       <div class="v-opts">${l.map(o => estimateHTML(o, l.length === 1)).join('')}</div>
+      ${TURNUI.holdHTML()}
       ${real && HH.shownEst() ? `<p class="muted">Good until ${HH.dateText(HH.shownEst().until)}.</p>` : ''}
       ${card(
         `${title('Is anything still open?')}<div class="v-chips" role="group" aria-label="Is anything still open?">${Object.entries(
@@ -395,7 +439,7 @@ const VISITUI = (() => {
 
   /* ---------------- steps 8 and 10 for technicians, plumbers and electricians ---------------- */
   /** Repairs in their own trade: what failed in the tune-up, and what they added. Never a replacement. */
-  function repairs() {
+  const quoted = () => {
     const d = D(),
       real = pricesReal(P);
     const found = findings()
@@ -410,91 +454,73 @@ const VISITUI = (() => {
       const typed = (d.v_price || {})[r.id];
       return Object.assign(r, { price: typed != null ? +typed : r.book, yes: !!(d.v_yes || {})[r.id] });
     });
+  };
+  /** The repairs at or over the company's limit: this one, or all of them when the limit is for the whole trade. */
+  function overLimit(l = VISIT.tech() ? quoted() : []) {
+    const rules = TurnoverRules.get(),
+      priced = l.filter(r => r.price > 0);
+    if (rules.limit_per !== 'trade') return priced.filter(r => r.price >= rules.repair_limit);
+    return priced.reduce((t, r) => t + r.price, 0) >= rules.repair_limit ? priced : [];
+  }
+  /** Over the limit, a yes counts only after "They want it fixed today". */
+  function repairs() {
+    const l = quoted(),
+      over = D().v_over ? [] : overLimit(l).map(r => r.id);
+    return l.map(r => Object.assign(r, { over: over.includes(r.id), yes: r.yes && !over.includes(r.id) }));
   }
   const turnText = () =>
-    D().v_turn === 'Set for a day' ? [D().v_turn_day, D().v_turn_time].filter(Boolean).join(', ') || 'day not set' : '';
+    TURNS.sent()
+      .map(TURNS.view)
+      .map(t => [TURNS.jobName(t), t.name && 'with ' + t.name, TURNS.when(t)].filter(Boolean).join(', '))
+      .join('; ');
   function techChoice() {
     const all = repairs(),
       yes = all.filter(r => r.yes);
     if (yes.length) return yes.map(r => r.name + (r.price != null ? ' · ' + money(r.price) : '')).join(', ');
     return openQuestion() || (turnText() ? 'Turnover: ' + turnText() : all.length ? '' : 'No repair today');
   }
-  /** What is worth turning over: anything rated "Plan for it" or worse that isn't a repair they can do. */
-  const turnovers = () =>
-    VISIT.areas()
-      .map(m => ({ m, r: HH.areaRating(m) }))
-      .filter(x => x.r && x.r.level >= 2)
-      .sort((a, b) => b.r.level - a.r.level);
-  const days = () =>
-    Array.from({ length: 14 }, (_, i) => new Date(Date.now() + (i + 1) * 864e5)).filter(d => d.getDay() % 6);
-  const dayText = d => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-  function turnLine(top) {
-    const [a, b] = days()
-      .slice(1, 3)
-      .map(d => d.toLocaleDateString('en-US', { weekday: 'long' }));
-    const when = `Would ${a} or ${b} work better for someone to come and go over your options?`;
-    if (!top) return `If you ever want to know what a bigger change would cost, someone can come and show you. ${when}`;
-    const what = {
-      hvac: 'system',
-      air: 'ductwork',
-      wh: 'water heater',
-      plumb: 'plumbing',
-      water: 'water treatment',
-      elec: 'electrical panel',
-      ins: 'attic insulation',
-    }[top.m];
-    return top.r.age && top.r.sound
-      ? `Your ${what} is ${top.r.age} years old. It’s working today, and I’d like you to have a plan before you need one. ${when}`
-      : `I want you to have real options for your ${what}, not a guess. ${when}`;
-  }
   const repairRow = (r, right) =>
     `<div class="v-row"><div><b>${esc(r.name)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>${right}</div>`;
   function repairHTML() {
     const l = repairs(),
-      d = D(),
-      v = ui(),
-      over = turnovers();
-    if (d.v_turn_words == null && d.e_top_pain) d.v_turn_words = d.e_top_pain; // what they already told you
-    const day = field('v_turn_day'),
-      time = field('v_turn_time'),
-      list = days().map(dayText);
-    if (d.v_turn_day && !list.includes(d.v_turn_day)) list.unshift(d.v_turn_day);
+      v = ui();
     const adding = `<div class="v-tc" id="repairAdd"><label for="rpName"><b>The repair</b></label><input class="input" id="rpName" maxlength="120" data-vrp="name" value="${esc((v.repair || {}).name || '')}"><label for="rpNote"><b>What you found</b></label><input class="input" id="rpNote" maxlength="200" data-vrp="note" value="${esc((v.repair || {}).note || '')}"><div class="v-chips">${btn('vrepairsave', 'Add it', '', 'primary')}${btn('vrepaircancel', 'Cancel')}</div></div>`;
     return `${card(
       `${title('You can fix this today', pill(Trades.name(VISIT.trade()), 'info'))}<div>${l.map(r => repairRow(r, r.mine ? btn('vrepairdel', 'Remove', `data-id="${esc(r.id)}" aria-label="Remove ${esc(r.name)}"`) : '')).join('') || note('No repair written down yet.')}</div>${v.repair ? adding : btn('vrepairadd', 'Add a repair')}${note('The price opens in step 10, after two yeses in step 9.')}`,
       'repairs'
     )}
-    <section class="q" id="turnover">${title('Turn this over')}${VISITASK.savedHTML()}${over
-      .map(
-        x =>
-          `<div class="v-row"><div><b>${areaName(x.m)}</b><small>${esc(x.r.reason)}</small></div>${HH.ratingPill(x.r.level)}</div>`
-      )
-      .join('')}
-      ${say('Say this', `“${esc(turnLine(over[0]))}”`)}
-      <div class="v-chips" role="group" aria-label="Turnover">${(field('v_turn') || { options: [] }).options.map(o => `<button type="button" class="btn ${d.v_turn === o ? 'on' : ''}" data-act="pick" data-fid="v_turn" data-o="${esc(o)}" aria-pressed="${d.v_turn === o}">${esc(o)}</button>`).join('')}</div>
-      ${
-        d.v_turn === 'Set for a day' && day && time
-          ? `<div class="v-two"><div><label for="fv-v_turn_day"><b>${esc(day.label)}</b></label><select class="select input" id="fv-v_turn_day" data-fv="v_turn_day"><option value="">Pick a day</option>${list.map(x => `<option ${d.v_turn_day === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-        <div><label for="fv-v_turn_time"><b>${esc(time.label)}</b></label><input class="input" id="fv-v_turn_time" data-fv="v_turn_time" value="${esc(d.v_turn_time || '')}" placeholder="10:00 AM"></div></div>`
-          : ''
-      }
-      <label for="fv-v_turn_words"><b>Pass on their words</b></label><input class="input" id="fv-v_turn_words" data-fv="v_turn_words" value="${esc(d.v_turn_words || '')}">
-      ${note('Saved in your visit notes for the office.')}</section>
+    ${TURNUI.cardHTML()}
     <p class="muted">Replacement prices never show here. The salesperson presents them.</p>`;
   }
   function fixHTML() {
     if (!VISIT.pricesOpen()) return lockHTML();
     const l = repairs(),
+      over = l.filter(r => r.over),
       yes = l.filter(r => r.yes && r.price != null);
     const price = r =>
       r.book != null
         ? `<b class="v-price">${r.book ? money(r.book) : 'No charge'}</b>`
         : `<span class="v-price"><label for="rp-${esc(r.id)}" class="sr">Your price for ${esc(r.name)}</label>$ <input class="input mono" id="rp-${esc(r.id)}" type="number" inputmode="decimal" min="0" placeholder="Your price" data-vprice="${esc(r.id)}" value="${r.price == null ? '' : r.price}"></span>`;
     return `${card(
-      `${title('Today’s repair', pill(Trades.name(VISIT.trade()), 'info'))}<div>${l.map(r => repairRow(r, price(r) + btn('vyes', r.yes ? 'They said yes' : 'Approve', `data-id="${esc(r.id)}" aria-pressed="${r.yes}" aria-label="${r.yes ? 'They said yes to' : 'Approve'} ${esc(r.name)}"`, r.yes ? 'on' : ''))).join('') || note('No repair written down. Add one in step 8.')}</div>${yes.length > 1 ? line('Approved today', money(yes.reduce((t, r) => t + r.price, 0)), 'sum') : ''}`,
+      `${title('Today’s repair', pill(Trades.name(VISIT.trade()), 'info'))}<div>${l.map(r => repairRow(r, price(r) + (r.over ? '' : btn('vyes', r.yes ? 'They said yes' : 'Approve', `data-id="${esc(r.id)}" aria-pressed="${r.yes}" aria-label="${r.yes ? 'They said yes to' : 'Approve'} ${esc(r.name)}"`, r.yes ? 'on' : '')))).join('') || note('No repair written down. Add one in step 8.')}</div>${yes.length > 1 ? line('Approved today', money(yes.reduce((t, r) => t + r.price, 0)), 'sum') : ''}`,
       'todaysRepair'
-    )}${turnText() ? card(`${title('Turned over')}<p>${esc(turnText())}</p>`) : ''}
+    )}${over.length ? limitHTML(over) : ''}${turnText() ? card(`${title('Turned over')}<p>${esc(turnText())}</p>`) : ''}
     <p class="muted">Replacement prices never show here. The salesperson presents them.</p>`;
+  }
+
+  /** A repair at or over the limit: they get the price, and someone goes over the other options with them. */
+  function limitHTML(over) {
+    const total = over.reduce((t, r) => t + r.price, 0),
+      limit = money(TurnoverRules.get().repair_limit),
+      j = TURNS.split('sale:' + VISIT.trade()),
+      who = TURNS.likely(j),
+      n = who ? esc(TURNS.first(who.name)) : 'someone from our team',
+      set = TURNS.sent().some(t => t.key === j.key),
+      [a, b] = TURNS.days().map(d => new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' }));
+    return `<section class="q" id="repairLimit"><p>Your company’s limit for ${TurnoverRules.get().limit_per === 'trade' ? 'repairs on one visit' : 'a repair'} is ${limit}. Give them this price, so they can compare it with what ${who ? n : 'the salesperson'} shows them.</p>
+      <div class="cue">${say('Say this', `“${over.length > 1 ? 'These repairs are' : 'This repair is'} ${money(total)}. Before you decide, I’d like you to see your other options side by side. Would ${a} or ${b} work better for ${n} to go over them?”`)}</div>
+      ${set ? '' : btn('tnset', `Set the visit${who ? ' with ' + TURNS.first(who.name) : ''}`, `data-key="${j.key}"`, 'primary')}
+      ${btn('vover', 'They want it fixed today', '', 'tn-quiet')}${note('For a home with no cooling, or something unsafe. Your leader sees when this is used.')}</section>`;
   }
 
   /* ---------------- one entry for the step screen ---------------- */
@@ -563,7 +589,10 @@ const VISITUI = (() => {
       ['Found and fixed', d.v_fixed],
       ...HOMECARD.facts(),
     ];
+    if (turnText()) out.push(['Turned over', turnText()]);
+    if (TURNS.said().length) out.push(['They said no to', TURNS.said().map(TURNS.jobName).join(', ')]);
     if (VISIT.tech()) {
+      if (d.v_over) out.push(['Over the repair limit', 'They wanted it fixed today']);
       out.push([
         'Repairs',
         repairs()
@@ -571,11 +600,6 @@ const VISITUI = (() => {
             r => `${r.name}${r.price != null ? ' ' + money(r.price) : ''}${r.yes ? ' (approved)' : ' (not approved)'}`
           )
           .join('; '),
-      ]);
-      out.push([
-        'Turnover',
-        d.v_turn &&
-          [d.v_turn, turnText(), d.v_turn_words && `their words: “${d.v_turn_words}”`].filter(Boolean).join(' · '),
       ]);
       out.push(['Still open', openQuestion() && d.e_open]);
     } else {
@@ -622,6 +646,7 @@ const VISITUI = (() => {
     }
     const S = HH.state(),
       kept = HH.options().filter(o => o.kept);
+    if (s.special === 'v_repair') TURNUI.demoFill();
     if (s.special === 'v_options' && kept.length > 2) S.out = Object.assign({}, S.out, { [kept[0].id]: true });
     if (s.special === 'v_close' && VISIT.pricesOpen() && kept.length) S.mine = kept[kept.length - 1].id;
     if (s.special === 'v_fix' && VISIT.pricesOpen())
@@ -718,6 +743,10 @@ const VISITUI = (() => {
       D().v_repairs = (D().v_repairs || []).filter(r => r.id !== x.id);
       if (D().v_yes) delete D().v_yes[x.id];
     }),
+    vover: tap(() => {
+      D().v_over = { total: 0 }; // the total follows the prices (turnData)
+      D().v_yes = Object.assign({}, D().v_yes, Object.fromEntries(overLimit().map(r => [r.id, true])));
+    }),
     vyes: tap(x => {
       D().v_yes = Object.assign({}, D().v_yes, { [x.id]: !(D().v_yes || {})[x.id] });
     }),
@@ -746,6 +775,7 @@ const VISITUI = (() => {
     stepHTML,
     part,
     repairs,
+    overLimit,
     demoFill,
     tiers,
     facts,

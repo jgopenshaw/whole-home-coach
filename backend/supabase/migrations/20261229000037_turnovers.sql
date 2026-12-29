@@ -98,6 +98,7 @@ begin
   select * into i from interactions where id = new.interaction_id;
   if i.id is null then raise exception 'the visit is not there yet' using errcode = '23503'; end if;
   perform private.check_turnover(new.doc);
+  if new.kind = 'repair' then new.doc := new.doc - 'bundle'; end if; -- technicians, plumbers and electricians never see those prices
   if tg_op = 'UPDATE' then
     if new.interaction_id <> old.interaction_id then raise exception 'a turnover stays with its visit' using errcode = '22023'; end if;
     if old.status in ('started', 'done') then return old; end if;
@@ -162,7 +163,7 @@ revoke all on function private.first_name(uuid) from public, anon, authenticated
 
 create or replace function private.turnover_json(t public.turnovers) returns jsonb
 language sql stable security definer set search_path = public, private as $$
-  select jsonb_build_object('id', t.id, 'visit', t.interaction_id, 'kind', t.kind, 'trade', t.trade, 'day', t.day, 'part', t.part,
+  select jsonb_build_object('id', t.id, 'rev', t.rev, 'visit', t.interaction_id, 'kind', t.kind, 'trade', t.trade, 'day', t.day, 'part', t.part,
     'status', t.status, 'at', t.created_at, 'from', private.first_name(t.from_member), 'to', private.first_name(t.to_member),
     'to_id', t.to_member, 'ref', t.customer_ref, 'name', c.name, 'city', c.city, 'state', c.state, 'job', i.external_job_id,
     'why', t.doc->>'why', 'words', t.doc->>'words', 'result', t.result)
@@ -248,6 +249,8 @@ declare tid text := new.field_data #>> '{turnover,id}'; r jsonb := new.field_dat
 begin
   if tid is null or tid !~ '^[0-9a-f-]{36}$' or new.status not in ('in_progress', 'completed') then return null; end if;
   if r is not null and (jsonb_typeof(r) <> 'object' or octet_length(r::text) > 4000) then r := null; end if;
+  -- the sender may be a technician, who never sees the price of a replacement
+  if exists (select 1 from turnovers t join members m on m.id = t.from_member where t.id = tid::uuid and m.role = 'tech') then r := r - 'total'; end if;
   update turnovers set next_visit = new.id, result = coalesce(r, result),
       status = case when status = 'done' or new.status = 'completed' then 'done' else 'started' end
     where id = tid::uuid and tenant_id = new.tenant_id and to_member = new.member_id and interaction_id <> new.id

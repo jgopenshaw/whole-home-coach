@@ -314,6 +314,7 @@ const DISC = {
     .catch(() => {});
   await p.evaluate(() => {
     V.view = 'scoreboard';
+    SB.tab = 'results';
     renderScoreboard();
   });
   await p.waitForSelector('.sb-tile', { timeout: 8000 });

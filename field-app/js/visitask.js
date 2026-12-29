@@ -4,10 +4,10 @@
    What to ask next is decided by the Question Engine (js/questions-visit.js). This draws it and keeps the taps:
      step 5    the six stages, the question or the line to say, the ladder, and which areas nobody has asked about
      step 6    an area nobody asked about shows its question when it opens; one they talked about shows their words
-     any step  "Take care of this first" when something is unsafe or they have no cooling, and for technicians,
-               plumbers and electricians the prompt to set up a salesperson
+     any step  "Take care of this first" when something is unsafe or they have no cooling, then the turnover prompt
+               (js/turnover-ui.js)
    Taps are kept in F.data.v_q as flags, never words: {bridge, recap: 'yes'|'no', done, walk, marks: {area}, skip: {area},
-   turn: {reason: 'saved'|'no'}}. js/visit-template.js (VISIT.talk) hands them to the engine.
+   turn: {reason: 'seen'}}. js/visit-template.js (VISIT.talk) hands them to the engine.
    ========================================================= */
 const VISITASK = (() => {
   const taps = () => F.data.v_q || (F.data.v_q = {});
@@ -149,65 +149,15 @@ const VISITASK = (() => {
     return `${s && s.yesNo ? sayHTML(q, s) : questionHTML(q, s, tapsHTML)}${underHTML(q)}`;
   }
 
-  /* ---------------- any step: safety first, and the turnover prompt ---------------- */
+  /* ---------------- any step: safety first ---------------- */
   function holdHTML() {
     const h = coach() && coach().st.hold;
     return h
       ? `<section class="q v-hold" id="askHold" role="alert"><h3>${esc(h.title)}</h3><p>They said: “${esc(short(h.text))}”</p><p>Get them safe and comfortable before you ask about anything else in the home.</p><div class="v-chips">${btn('vaskhold', 'It’s handled', '', 'primary')}${btn('vaskhold', 'That’s not what they meant')}</div></section>`
       : '';
   }
-  const WHAT = { hvac: 'system', wh: 'water heater', water: 'softener', elec: 'electrical panel' };
-  /** Why someone should turn this over, or nothing. Never for a salesperson: they show the price themselves. */
-  function turnReasons() {
-    if (!VISIT.tech()) return [];
-    const out = [],
-      asked = coach() && coach().st.asksNew,
-      rules = TurnoverRules.get(),
-      prices = VISITUI.repairs()
-        .map(r => r.price)
-        .filter(p => p > 0);
-    if (asked)
-      out.push({ k: 'asked', title: 'They asked what a new one costs', why: `They asked: “${esc(short(asked))}”` });
-    const most = rules.limit_per === 'trade' ? prices.reduce((t, p) => t + p, 0) : Math.max(0, ...prices);
-    if (most >= rules.repair_limit)
-      out.push({
-        k: 'repair',
-        title: 'This repair is a big one',
-        why: 'It reaches your company’s limit for a repair. Let them see their other options too.',
-      });
-    for (const m of VISIT.areas()) {
-      const r = HH.areaRating(m);
-      if (r && r.age && WHAT[m])
-        out.push({
-          k: 'age_' + m,
-          title: `The ${WHAT[m]} is ${r.age} years old`,
-          why: 'At this age it’s at risk of failure. Help them plan for it.',
-        });
-    }
-    return out;
-  }
-  const settled = () => F.data.v_turn === 'Set for a day';
-  function turnHTML(s) {
-    const t = taps().turn || {},
-      x = s.special === 'v_repair' ? null : turnReasons().find(y => !t[y.k] && (y.k === 'asked' || !settled()));
-    if (!x) return '';
-    const later = visibleSteps().indexOf(s) > visibleSteps().findIndex(y => y.special === 'v_repair');
-    return `<section class="q qe-saying" id="askTurn"><div class="v-say"><span>Set up a salesperson</span><h3>${esc(x.title)}</h3></div><p>${x.why}</p>
-      <p class="v-big">“That’s a good question, and I want you to get a real answer, not a guess. Someone from our team can measure the home and show you what your options would cost.”</p>
-      <div class="v-two">${btn('vaskturn', later ? 'Set it up in step 8' : 'Save it for step 8', `data-k="${x.k}" data-v="saved" data-go="${later ? 1 : ''}"`, 'primary')}${btn('vaskturn', 'Not now', `data-k="${x.k}" data-v="no"`)}</div></section>`;
-  }
-  const topHTML = s => holdHTML() + turnHTML(s);
-  /** Step 8: what was saved for the turnover, in one line each. */
-  const savedHTML = () => {
-    const t = taps().turn || {},
-      l = turnReasons().filter(x => t[x.k] === 'saved');
-    const asked =
-      t.asked === 'saved' && !l.some(x => x.k === 'asked') ? [{ title: 'They asked what a new one costs' }] : [];
-    return asked
-      .concat(l)
-      .map(x => `<p class="v-saved">${esc(x.title)}</p>`)
-      .join('');
-  };
+  /** One thing at a time: anything unsafe, or a home with no cooling, comes before a turnover. */
+  const topHTML = s => holdHTML() || TURNUI.promptHTML(s);
 
   /* ---------------- step 6: inside an area ---------------- */
   function areaHTML(m) {
@@ -309,17 +259,7 @@ const VISITASK = (() => {
       Questions.update(coach().st, { sp: 'R', text: Questions.visitAsk(x.m) });
     }),
     vaskskip: on((x, t) => (t.skip = Object.assign({}, t.skip, { [x.m]: true }))),
-    vaskturn: on((x, t) => {
-      const st = coach() && coach().st;
-      t.turn = Object.assign({}, t.turn, { [x.k]: x.v });
-      if (x.k === 'asked' && st) {
-        if (x.v === 'saved' && !F.data.v_turn_words) F.data.v_turn_words = st.asksNew;
-        st.asksNew = null;
-        if (x.v === 'no') delete t.turn.asked; // if they ask again, so does the app
-      }
-      if (x.go) F.idx = visibleSteps().findIndex(s => s.special === 'v_repair');
-    }),
   });
-  return { head, cardHTML, topHTML, areaHTML, savedHTML, demoAnswer };
+  return { head, cardHTML, topHTML, areaHTML, demoAnswer };
 })();
 window.VISITASK = VISITASK;

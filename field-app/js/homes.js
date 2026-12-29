@@ -129,15 +129,7 @@ const HOMES = (() => {
       });
       if (error) throw error;
       const doc = (data && data.doc) || null;
-      home = { doc, photos: {} };
-      await Promise.all(
-        ((doc && doc.areas) || [])
-          .filter(x => x.photo)
-          .map(async x => {
-            const src = await photo(x.photo);
-            if (src) home.photos[x.photo] = src;
-          })
-      );
+      home = { doc, photos: await photos(doc) };
     } catch (e) {
       home = { err: true };
     }
@@ -149,6 +141,29 @@ const HOMES = (() => {
       renderField._keep = true;
       renderField();
     }
+  }
+  /** The photos of a saved scorecard: {path: small data URL}. The ones that don't load are left out. */
+  async function photos(doc) {
+    const out = {};
+    await Promise.all(
+      (REAL() ? (doc && doc.areas) || [] : [])
+        .filter(x => x.photo)
+        .map(async x => {
+          const src = await photo(x.photo);
+          if (src) out[x.photo] = src;
+        })
+    );
+    return out;
+  }
+  /** Starts a visit with this scorecard, from a turnover. It works with no signal; the photos follow. */
+  async function open(doc) {
+    const visit = F;
+    set({ doc, photos: {} });
+    const l = await photos(doc);
+    if (F !== visit || !Object.keys(l).length) return;
+    F.home.photos = l;
+    persistVisit();
+    refresh();
   }
   /** One photo as a small data URL, so the visit still fits on the device. Without it, the area shows a drawing. */
   async function photo(path) {
@@ -199,6 +214,6 @@ const HOMES = (() => {
       localStorage.setItem(KEY, JSON.stringify(l.slice(0, 6)));
     } catch (e) {}
   }
-  return { start, askHTML, asking: () => !!ask, load, save, keepDemo };
+  return { start, askHTML, asking: () => !!ask, load, open, photos, save, keepDemo };
 })();
 window.HOMES = HOMES;

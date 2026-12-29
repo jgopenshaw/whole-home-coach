@@ -56,6 +56,19 @@ do $$ declare bad jsonb; r jsonb; begin
     raise exception 'LEAK: sent from someone else''s visit'; exception when insufficient_privilege or foreign_key_violation then null; end;
 end $$;
 
+-- ---------- no replacement prices for a technician ----------
+do $$ declare id3 uuid := '7e000000-0000-4000-8000-0000000000f3'; begin
+  perform pg_temp.as_u('75');
+  insert into turnovers (id, tenant_id, interaction_id, from_member, to_member, kind, trade, doc) values (id3, '11111111-0000-0000-0000-000000000001',
+    '7e000000-0000-4000-8000-0000000000a1', '99999999-0000-0000-0000-000000000015', '7e000000-0000-4000-8000-000000000003', 'repair', 'electrical', '{"why":"x","bundle":{"total":21000}}');
+  update turnovers set doc = '{"why":"y","bundle":{"total":21000}}' where id = id3;
+  perform pg_temp.as_u('83');
+  if public.open_turnover(id3)->'doc' ? 'bundle' then raise exception 'LEAK: an electrician got the bundle and its prices'; end if;
+end $$;
+reset role;
+delete from turnovers where id = '7e000000-0000-4000-8000-0000000000f3';
+set role authenticated;
+
 -- ---------- who sees it ----------
 do $$ declare u text; r jsonb; begin
   -- a colleague, another company, nobody
@@ -113,11 +126,12 @@ do $$ declare id1 uuid := '7e000000-0000-4000-8000-0000000000f1'; begin
   insert into interactions (id, client_ref, track, started_at, customer_ref, field_data) values ('7e000000-0000-4000-8000-0000000000a2', 'to-2', 'sales', now(), 'job:8001',
     jsonb_build_object('turnover', jsonb_build_object('id', id1), 'data', '{"v_lead":"tuneup"}'::jsonb));
   if (select status from turnovers where id = id1) <> 'started' then raise exception 'not started'; end if;
-  update interactions set status = 'completed', ended_at = now(), field_data = field_data || jsonb_build_object('turnover', jsonb_build_object('id', id1, 'result', '{"outcome":"Sold today"}'::jsonb)) where id = '7e000000-0000-4000-8000-0000000000a2';
+  update interactions set status = 'completed', ended_at = now(), field_data = field_data || jsonb_build_object('turnover', jsonb_build_object('id', id1, 'result', '{"outcome":"Sold today","total":14200}'::jsonb)) where id = '7e000000-0000-4000-8000-0000000000a2';
   if not exists (select 1 from turnovers where id = id1 and status = 'done' and result->>'outcome' = 'Sold today') then raise exception 'not done'; end if;
   update interactions set status = 'completed', summary = 'later' where id = '7e000000-0000-4000-8000-0000000000a2';
   perform pg_temp.as_u('75');
-  if not public.my_turnovers()->'out' @> '[{"status":"done","result":{"outcome":"Sold today"}}]' then raise exception 'the sender does not see how it went'; end if;
+  if not public.my_turnovers()->'out' @> '[{"status":"done","rev":2,"result":{"outcome":"Sold today"}}]' then raise exception 'the sender does not see how it went'; end if;
+  if public.my_turnovers()::text like '%14200%' then raise exception 'LEAK: a technician sees what the replacement sold for'; end if;
   update turnovers set rev = 9, status = 'withdrawn' where id = id1;
   if (select status from turnovers where id = id1) <> 'done' then raise exception 'a finished turnover was taken back'; end if;
 end $$;

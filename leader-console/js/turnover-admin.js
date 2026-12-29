@@ -79,7 +79,7 @@ function admTurnoverHTML() {
     <div class="card co-card"><h3>Repairs that go to a salesperson</h3>
       <label class="to-limit">Repairs of this much or more <span>$ <input class="input mono" type="number" inputmode="numeric" min="1" max="${TurnoverRules.MAX_LIMIT}" step="1" value="${d.repair_limit}" data-to="limit" aria-label="Repair limit in dollars" ${dis}></span></label>
       <div class="chips" role="group" aria-label="What counts toward the limit">${per('repair', 'Count one repair')}${per('trade', 'Count all repairs in that trade on the visit')}</div>
-      <div class="tip">Saved now, not used yet: the app starts using this limit when turnover prompts are added.</div></div>
+      <div class="tip">At this price or more, a technician, plumber or electrician sees the repair price, but turning it over is the main button. “They want it fixed today” stays as the smaller one, and the Turnovers page lists each time it was used.</div></div>
     ${TADM.msg ? `<div class="tip" id="tadmMsg" role="status">${esc(TADM.msg)}</div>` : ''}
     <div class="co-foot">${
       can
