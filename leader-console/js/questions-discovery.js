@@ -96,19 +96,22 @@ const qePainful = t => QE_NO_MIRROR.test(t) || QE_SENSITIVE.test(t);
 /** The question sentences of a line, without the words around them. */
 const qeAsks = t => (String(t || '').match(/[^.!?]+(?:[.!](?=\S)[^.!?]*)*\?/g) || []).map(x => x.trim());
 /** The template's question for the subject of a weak one, or null. */
-function qeBetterFor(text) {
+function qeBetterFor(text, visit) {
+  const area = visit && qeAreaOf(qeVisitTopicsOf(text)[0]);
   const hit = QE_BETTER.find(([re]) => re.test(text));
   if (hit) return hit[1];
+  if (area) return QE_AREAS[area].ask;
   const topic = qeTopicsOf(text).find(k => QE_BETTER_TOPIC[k]);
   return topic ? QE_BETTER_TOPIC[topic] : null;
 }
 /** A weak question as saved with the visit, or null. kind: QE_WEAK. door: the opening they missed; its subject is the one to go back to. */
-function qeWeakRow(q, kind, door) {
+function qeWeakRow(q, kind, door, visit) {
   const asks = qeAsks(q.text);
   const text = (kind === 'stacked' ? asks.slice(-2) : asks.slice(-1)).join(' ');
   if (!text || text.length > 200 || qePainful(q.text)) return null;
   // two at once: the better one is for the first subject they asked about, the one that got lost
-  const better = kind === 'opening' ? qeDeeper(door.rung) : qeBetterFor(kind === 'stacked' ? asks.slice(-2)[0] : text);
+  const better =
+    kind === 'opening' ? qeDeeper(door.rung) : qeBetterFor(kind === 'stacked' ? asks.slice(-2)[0] : text, visit);
   return { kind, text, topic: door ? door.topic : q.topic, better, at: q.at, ms: q.ms };
 }
 /** Up to two rows, best first: never the same habit, question or better question twice. */
@@ -127,7 +130,8 @@ function qeDiscoveryScore(lines, opts) {
   const o = opts || {},
     s = qeNewState({ track: o.track === 'tech' ? 'tech' : 'sales', month: o.month || null });
   if (o.buyer) qeSetBuyer(s, qeBuyerKey(o.buyer));
-  s.knowTemplate = s.track === 'sales'; // a line of The Expert in the Room is not a habit
+  s.visit = qeVisitSet(o.visit); // The Whole-Home Visit: their reason and the areas they agreed to (js/questions-visit.js)
+  s.knowTemplate = s.track === 'sales' || !!s.visit; // a line of The Expert in the Room is not a habit
   const qs = [],
     weak = [],
     doors = [],
@@ -170,10 +174,10 @@ function qeDiscoveryScore(lines, opts) {
           : fl.includes('stacked')
             ? 'stacked'
             : fl.includes('closed') && 'closed';
-        if (sales && kind) weak.push(qeWeakRow(lastQ, kind));
+        if (sales && kind) weak.push(qeWeakRow(lastQ, kind, null, !!s.visit));
       } else lastQ = null;
       if (pend) {
-        const tp = qeTopicsOf(l.text);
+        const tp = qeTopicsOf(l.text, s);
         pend.followed =
           isQ &&
           !fl.includes('move_on') &&
@@ -244,8 +248,11 @@ function qeDiscoveryScore(lines, opts) {
   }
   // an opening in their last words, with no line from the rep after it, is not counted
   const B = QE_BUYERS[s.buyer] || QE_BUYERS.neutral;
+  // this visit asks about their reason, and the other areas when they said yes
+  const topicName = k => (s.visit && qeAreaOf(k) ? QE_AREAS[qeAreaOf(k)].label.toLowerCase() : QE_DISC_TOPIC[k] || k);
+  const must = s.visit ? qeVisitMust(s, qeWide(s)) : B.must;
   const open = qs.filter(q => q.ok).length,
-    mustAsked = B.must.filter(k => s.topics[k] && s.topics[k].asked);
+    mustAsked = must.filter(k => (s.visit ? qeRaised(s, k) : s.topics[k] && s.topics[k].asked));
   const rungOf = k => {
     const a = s.topics[k] && s.topics[k].rung,
       b = climb[k];
@@ -273,15 +280,15 @@ function qeDiscoveryScore(lines, opts) {
   );
   add(
     'must',
-    'Must-asks covered',
-    (W.must * mustAsked.length) / B.must.length,
+    s.visit ? 'Areas covered' : 'Must-asks covered',
+    must.length ? (W.must * mustAsked.length) / must.length : 0,
     W.must,
-    `${mustAsked.length} of ${B.must.length}${
-      B.must.length > mustAsked.length
+    `${mustAsked.length} of ${must.length}${
+      must.length > mustAsked.length
         ? '; not asked: ' +
-          B.must
+          must
             .filter(k => !mustAsked.includes(k))
-            .map(k => QE_DISC_TOPIC[k] || k)
+            .map(topicName)
             .join(', ')
         : ''
     }`
@@ -295,7 +302,7 @@ function qeDiscoveryScore(lines, opts) {
       ? pains
           .map(
             k =>
-              `${QE_DISC_TOPIC[k] || k}: ${{ facts: 'facts', effect: 'effect', future: 'future', fix: 'fix' }[rungOf(k)] || 'opened, not climbed'}`
+              `${topicName(k)}: ${{ facts: 'facts', effect: 'effect', future: 'future', fix: 'fix' }[rungOf(k)] || 'opened, not climbed'}`
           )
           .join(', ')
       : 'No pains opened'
@@ -341,7 +348,12 @@ function qeDiscoveryScore(lines, opts) {
     open,
     buyer: s.buyer,
     habits,
-    must: B.must.map(k => ({ k, asked: mustAsked.includes(k), rung: rungOf(k) || null })),
+    must: must.map(k => ({
+      k,
+      asked: mustAsked.includes(k),
+      rung: rungOf(k) || null,
+      ...(s.visit ? { label: QE_AREAS[qeAreaOf(k)].label } : {}),
+    })),
     best: best ? { text: best.text, at: best.at, ms: best.ms, rung: best.rung, topic: best.topic } : null,
     weak: qeWeakest(weak.filter(Boolean)),
     missed: doors

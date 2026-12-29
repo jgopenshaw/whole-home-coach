@@ -29,12 +29,13 @@
    Pure: no DOM, no network, no F/P/V globals, so the phone, the console
    and the server (scripts/gen-server-rules.mjs) all run the same rules.
 
-   The engine is in seven files, loaded in this order:
+   The engine is in eight files, loaded in this order:
      questions-library.js    1-3 above: stages, buyer types, the library, the must-asks
      questions-company.js    the company's own library and the learning loop
      questions-discovery.js  the discovery score after a call
      questions-practice.js   practice scenario cards and the scripted homeowner
      questions-expert.js     the questions and rules of The Expert in the Room (used only by that template)
+     questions-visit.js      the order of the questions in The Whole-Home Visit (used only by that template)
      questions-written.js    questions the AI wrote: counting them, and the clean copies a company can keep
      questions.js            4-7 above: signals, the call state, the six rules, the next question
    Library ids are stable: add new questions at the end of a group.
@@ -62,7 +63,8 @@ const QE_TOPIC_RE = [
     /\bsystem\b|\bunit\b|\bac\b|\ba\/c\b|\bair condition|\bruns?\b|\brunning\b|\bkept up\b|\bkeeps up\b|\bcycl|\bshuts? off\b|\bworks?\b|\byears old\b/i,
   ],
 ];
-function qeTopicsOf(text) {
+function qeTopicsOf(text, s) {
+  if (s && s.visit) return qeVisitTopicsOf(text); // The Whole-Home Visit hears every area (js/questions-visit.js)
   const t = String(text || '');
   return QE_TOPIC_RE.filter(([, re]) => re.test(t)).map(([k]) => k);
 }
@@ -224,6 +226,10 @@ function qeNewState(opts) {
     isolated: null, // price is the only open question (step 11)
     awaitIsolated: false,
     covered: [], // stages an AI question covered ('outcome'): it is in no library, so its id says nothing
+    visit: null, // The Whole-Home Visit: the areas, their order and what they agreed to (js/questions-visit.js)
+    climbed: {}, // the ladder questions asked, by topic
+    closed: [], // doors with nothing left to ask
+    shrugs: 0, // short answers in a row about their reason
     written: [], // clean copies of the AI questions the rep asked (js/questions-written.js)
   }; // their #1 priority in their words; the upfront agreement: null | 'asked' | 'agreed' | 'open'
   qeSetBuyer(s, o.buyer);
@@ -344,11 +350,12 @@ function qeUpdate(s, line) {
         : lib && QE_MUSTASK_KEYS.includes(lib.topic) && lib.stage !== 'ladder'
           ? lib.topic
           : null;
-    const topics = qeTopicsOf(text);
+    const topics = qeTopicsOf(text, s);
     const libTopic =
       lib && lib.topic !== 'any' && lib.topic !== 'general' && QE_TOPIC_LABEL[lib.topic] ? lib.topic : null; // objection kinds are not topics
     const aiTopic = ai && ai.topic !== 'general' && QE_TOPIC_LABEL[ai.topic] ? ai.topic : null;
-    const topic = aiTopic || mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
+    let topic = aiTopic || mustKey || libTopic || (rung && ansTopic) || topics[0] || ansTopic || 'general';
+    if (s.visit) topic = qeVisitRepTopic(s, text, lib, topic);
     const allowed = qeAllowed(text, s);
     const flags = qeReviewRep(s.lastAnswer, text, s).filter(f => !allowed.includes(f.type));
     if (lib && lib.id && !s.asked.includes(lib.id)) s.asked.push(lib.id);
@@ -358,7 +365,8 @@ function qeUpdate(s, line) {
       !s.asked.includes(s.lastSuggestion.id)
     )
       s.asked.push(s.lastSuggestion.id);
-    if (mustKey) qeTopic(s, mustKey).asked = true;
+    if (mustKey && !s.visit) qeTopic(s, mustKey).asked = true;
+    if (s.visit) qeVisitAsked(s, text, topic, lib);
     if (ai && ai.must) qeTopic(s, ai.must).asked = true;
     if (ai && ai.stage === 'outcome') s.covered.push('outcome');
     if (lib && lib.id && /^(frame|summary)\./.test(lib.id) && /okay if|ok if/i.test(lib.text)) s.permissionAsked = true;
@@ -397,6 +405,8 @@ function qeUpdate(s, line) {
   if (topic === 'household' && rep && QE_TOPIC_LABEL[rep.topic] && rep.topic !== 'general' && rep.topic !== 'household')
     topic = rep.topic; // "my husband sneezes" answers the dust question
   if (rep && qeWholeHome(s).includes(rep.topic)) topic = rep.topic; // "it runs cold after two showers" answers the hot water question
+  if (s.visit) topic = line.tag ? line.tag.topic || topic : qeVisitHeard(s, text, a);
+  if (s.visit && line.tag) qeVisitTapped(s, topic, a);
   a.topic = topic;
   qeExpertHeard(s, text, a);
   // a short yes or no to a permission or agreement question is an answer, not a surface answer to dig into
@@ -409,13 +419,14 @@ function qeUpdate(s, line) {
     a.signals = a.signals.filter(x => x !== 'surface');
   const T = qeTopic(s, topic);
   T.opened = true;
+  if (s.visit) qeVisitRung(s);
   if (rep && rep.rung && rep.topic === topic && (QE_RANK[rep.rung] || 0) > (QE_RANK[T.rung] || 0)) T.rung = rep.rung;
   if (rep && rep.rung && rep.topic === 'general' && (QE_RANK[rep.rung] || 0) > (QE_RANK[T.rung] || 0))
     T.rung = rep.rung;
   const doors = a.signals.filter(x => QE_DOORS.includes(x)).length;
   qeWrittenAnswer(s, doors > 0);
   const facts = qeJustFacts(s, a); // an answer to a home fact question is not a pain, or a quote to play back
-  if (!facts)
+  if (!facts && (!s.visit || line.tag))
     T.pain = Math.min(
       3,
       T.pain +
@@ -429,8 +440,9 @@ function qeUpdate(s, line) {
   for (const q of facts ? [] : a.quotes) {
     if (!s.quotes.some(x => x.text === q)) {
       const id = 'q' + (s.quotes.length + 1);
-      s.quotes.push({ id, topic, text: q, at: line.at || null });
-      T.quotes.push(id);
+      const about = (a.at && a.at[q]) || topic;
+      s.quotes.push({ id, topic: about, text: q, at: line.at || null });
+      qeTopic(s, about).quotes.push(id);
     }
   }
   for (const p of a.people)
@@ -563,7 +575,7 @@ function qeReviewRep(prev, repText, s) {
   } else if (qeWords(t) > 5 && QE_TELLING.test(t)) flags.push(qeFlag('telling'));
   const door = prev && prev.signals && prev.signals.some(x => QE_DOORS.includes(x) || x === 'surface');
   if (door && QE_ACK.test(t)) {
-    const qTopics = qeTopicsOf(q);
+    const qTopics = qeTopicsOf(q, st);
     if (!hasQ || (prev.topic && qTopics.length && !qTopics.includes(prev.topic) && !qeRungOf(q)))
       flags.push(qeFlag('move_on'));
   }
@@ -618,14 +630,15 @@ function qeScore(q, s, topic, text) {
   sc += qeYieldBonus(q.id, b.key); // what has opened homeowners up on this company's calls (upgrade 33)
   return sc;
 }
-function qeAsked(s, q, text) {
+function qeAsked(s, q, text, topic) {
+  if (s.visit && s.expert && q.stage === 'ladder') return qeVisitClimbed(s, q, topic);
   return s.asked.includes(q.id) || s.log.some(l => l.who === 'rep' && qeSim(l.text, text) >= 0.7);
 }
 function qePool(s, stage, topic, rung) {
-  return (s.expert ? qeExpertRows(s) : qeLib()).filter(
+  const rows = (s.expert ? qeExpertRows(s) : qeLib()).filter(
     q =>
       q.stage === stage &&
-      (q.track === 'both' || q.track === s.track) &&
+      (q.track === 'both' || q.track === s.track || (s.expert && s.visit)) && // one visit for every trade
       (rung === undefined || q.rung === rung) &&
       (topic == null ||
         q.topic === topic ||
@@ -633,15 +646,16 @@ function qePool(s, stage, topic, rung) {
         q.topic === 'general' ||
         (topic === 'household' && q.text.includes('{{person}}'))) // "my mom is always hot" is about her and the heat
   );
+  return s.visit && s.expert ? qeVisitPool(rows, topic) : rows;
 }
 /** Best three fillable, unasked, rule-passing questions from a pool, ordered for this buyer. */
 function qeRank(s, pool, topic) {
   const out = [];
   for (const q of pool) {
     const text = qeFill(q, s, topic);
-    if (!text || qeAsked(s, q, text)) continue;
+    if (!text || qeAsked(s, q, text, topic)) continue;
     if (!qeRowOk(q, text, s)) continue;
-    out.push({ q, text, sc: qeScore(q, s, topic, text) });
+    out.push({ q, text, sc: qeScore(q, s, topic, text) + (s.visit ? qeVisitBoost(s, q) : 0) });
   }
   out.sort((a, b) => b.sc - a.sc);
   return out;
@@ -727,7 +741,8 @@ function qeClimb(s, topic, why) {
     const r = qeOut(s, ranked, { rung: 'effect', topic, stage: 'ladder', why });
     if (r) return r;
   }
-  const rung = qeNextRung(T, a, s.buyer);
+  // someone who isn't engaged is never pushed on the future; in The Whole-Home Visit their reason still reaches Fix
+  const rung = qeNextRung(T, a, s.buyer) || (s.visit && T.rung === 'effect' ? 'fix' : null);
   if (!rung) return null;
   const pool = qePool(s, 'ladder', topic, rung);
   const ranked = qeRank(s, pool, topic);
@@ -753,7 +768,7 @@ function qeTopPain(s) {
 function qeBestQuote(s, k) {
   const T = s.topics[k];
   if (!T) return null;
-  const qs = T.quotes.map(id => s.quotes.find(x => x.id === id)).filter(Boolean); // strong words and a number say the most; more context beats less; the latest wins a tie
+  const qs = T.quotes.map(id => s.quotes.find(x => x.id === id)).filter(x => x && (!s.visit || qeOpensDoor(x.text))); // strong words and a number say the most; more context beats less; the latest wins a tie
   const sc = (q, i) =>
     (QE_SIG.vivid.test(q.text) ? 2 : 0) +
     (/\$\s?\d|\d+\s*(degrees?|years?|dollars?|%)/i.test(q.text) ? 2 : 0) +
@@ -1260,6 +1275,13 @@ if (typeof window !== 'undefined')
     alike: qeSim,
     season: qeSeason,
     topicsOf: qeTopicsOf,
+    QE_AREAS,
+    visitAreas: qeVisitAreas,
+    visitOf: qeVisitOf,
+    setVisit: (s, v) => (s.visit = qeVisitSet(v)),
+    visitAsk: area => qeExpertRow(QE_AREAS[area].ask).text,
+    visitRung: (s, topic) => (s.topics[topic] && s.topics[topic].rung) || null,
+    asksNew: qeAsksNew,
     justFacts: qeJustFacts,
     subOf: qeSubOf,
     subProgress: qeSubProgress,

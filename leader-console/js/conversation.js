@@ -272,6 +272,7 @@ function later(fn, ms) {
   return id;
 }
 function linesFor(s) {
+  if (P.visit && s.key === 'discovery') return []; // their answers follow the questions instead (js/visitask.js, DEMO)
   let l = TX[s.key] || (window.HH && HH.TX[s.key]) || [];
   if (trackOf(P) !== 'tech') l = l.map(x => (x[0] === 'T' ? ['R', x[1], x[2]] : x));
   return l;

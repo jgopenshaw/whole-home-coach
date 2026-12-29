@@ -33,6 +33,8 @@ const QE_TOPIC_LABEL = {
   hot_water: 'hot water',
   water_quality: 'water quality',
   electrical: 'electrical',
+  plumbing: 'plumbing',
+  insulation: 'insulation',
   general: 'that',
 };
 

@@ -32,6 +32,15 @@ const CAPS = (() => {
     qualify: 'e_qualify',
     summary: 'e_summary',
   };
+  /* The Whole-Home Visit has other parts (js/questions-visit.js), and some tick two items. */
+  const VISIT_TICKS = {
+    reason: ['e_ladder', 'e_outcome_q'],
+    story: ['v_home_story', 'e_situation'],
+    trades: ['e_mustasks'],
+    back: ['e_summary'],
+    after: ['e_qualify'],
+  };
+  const ticksOf = key => (P.visit ? VISIT_TICKS[key] || [] : [TICKS[key]]);
   const RUNGS = ['facts', 'effect', 'future', 'fix'];
   const NEXT = {
     facts: 'ask how long or how often it happens',
@@ -175,7 +184,7 @@ const CAPS = (() => {
     if (climbing && (waiting || pains().some(p => p.topic === topic) || (row && row.stage !== 'ladder'))) return;
     const pieces = clauses(text),
       vivid = a.signals.includes('vivid_word') && a.quotes[0];
-    const said = vivid || pieces.find(p => Questions.topicsOf(p).includes(topic)) || a.quotes[0] || pieces[0];
+    const said = vivid || pieces.find(p => Questions.topicsOf(p, st).includes(topic)) || a.quotes[0] || pieces[0];
     if (!said || words(said) < 3) return;
     const x = {
       text: cap1(said),
@@ -200,7 +209,7 @@ const CAPS = (() => {
     return PAINS.filter(val).map((id, i) => {
       const text = val(id),
         m = c.meta[id] || {},
-        found = window.Questions ? Questions.topicsOf(text) : [];
+        found = window.Questions ? Questions.topicsOf(text, st) : [];
       const topic = m.topic || found.find(t => !['household', 'system'].includes(t)) || found[0] || null;
       const T = topic && st && st.topics[topic],
         who = topic && st && st.people.filter(p => p.topic === topic).slice(-1)[0];
@@ -355,17 +364,17 @@ const CAPS = (() => {
     if (!q || !has(s, PAINS[0])) return;
     const parts = Questions.subProgress(q.st, q.sub);
     if (!parts.length) return;
-    for (const x of parts) {
-      const id = TICKS[x.key];
-      if (x.done && has(s, id) && F.data[id] !== 'done' && c.ticked[id] === undefined) {
+    // Qualify is over when the coach moves on to the walk
+    const done = parts.concat(P.visit && q.sub === 'after' ? { key: 'after', done: true } : []).filter(x => x.done);
+    for (const id of done.flatMap(x => ticksOf(x.key)))
+      if (has(s, id) && F.data[id] !== 'done' && c.ticked[id] === undefined) {
         F.data[id] = 'done';
         c.ticked[id] = true;
       }
-    }
     c.parts = Questions.subProgress(QEUI.sync(s).st, q.sub).map(x => ({
       key: x.key,
       label: x.label,
-      done: F.data[TICKS[x.key]] === 'done' || x.done,
+      done: F.data[ticksOf(x.key)[0]] === 'done' || x.done,
       n: x.n,
       of: x.of,
     }));
@@ -373,7 +382,12 @@ const CAPS = (() => {
   }
   /** The rep tapped a checklist item: from then on it is theirs. */
   function onTask(id) {
-    if (Object.values(TICKS).includes(id)) C().ticked[id] = false;
+    if (
+      Object.values(P.visit ? VISIT_TICKS : TICKS)
+        .flat()
+        .includes(id)
+    )
+      C().ticked[id] = false;
   }
 
   /* ---------- the cards ---------- */

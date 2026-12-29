@@ -1,4 +1,4 @@
-# The Whole-Home Visit template (0.50.0)
+# The Whole-Home Visit template (0.50.0, questions 0.51.0)
 
 The process in `WHOLE_HOME_VISIT.md`, as two built-in templates: one for **salespeople** and one for **technicians,
 plumbers and electricians**. Both come from one source, `js/visit-template.js`, which is built on The Expert in the Room
@@ -13,8 +13,8 @@ plumbers and electricians**. Both come from one source, `js/visit-template.js`, 
 | 2. Arrive and connect | The first question comes from the lead card |
 | 3. The introduction | Names every trade in Admin › Company details |
 | 4. The upfront contract | Asks for the health check, and saves the yes or no |
-| 5. Discovery | Their reason first. With a yes, the lead card's bridge and the questions about the home |
-| 6. Home assessment | What they called about first, then the other areas in the lead card's order |
+| 5. Discovery | Six stages above the question: their reason, the bridge, the home story, every trade, open doors, and back to their reason (`QUESTION_ENGINE.md`). The areas nobody asked about always show |
+| 6. Home assessment | What they called about first, then the other areas in the lead card's order. An area nobody asked about shows its question; the others show the homeowner's words |
 | 7. Findings | The ratings. After a no, only what they called about |
 | 8. Options | Salespeople: three options, no prices. Everyone else: the repair and the turnover |
 | 9. The check-in | The same two questions |
@@ -60,5 +60,5 @@ console open, a sample manager says yes after a moment.
 
 ## Tests
 
-`tests/browser/visit-template-e2e.mjs`, `backend/tests/visit_template_test.sql`, and the visit cases in
+`tests/browser/visit-template-e2e.mjs`, `tests/browser/visit-questions-e2e.mjs`, `backend/tests/visit_template_test.sql`, and the visit cases in
 `tests/questions-unit.mjs` and `functions/rescore/score_test.ts`.

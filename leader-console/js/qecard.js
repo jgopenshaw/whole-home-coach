@@ -75,6 +75,8 @@ const QE_MUST_LABEL = {
   hot_water: 'Hot water',
   water_quality: 'Water quality',
   electrical: 'Electrical',
+  plumbing: 'Plumbing',
+  insulation: 'Insulation',
 };
 const QE_FLAG_LABEL = {
   stacked: 'Stacked',
@@ -115,7 +117,7 @@ const QEUI = (() => {
   /** Ask the AI for a better-worded question; swap it in only if it is still the moment. */
   function aiAsk(q, step) {
     if (!aiOn() || !q.sug || q.sug.inOrder || q.wait) return;
-    if (q.sug.must && !AI_TOPICS.includes(q.sug.topic)) return; // the AI can't say it kept to hot water: the coach's own wording stays
+    if ((q.sug.must || q.st.visit) && !AI_TOPICS.includes(q.sug.topic)) return; // the AI can't say it kept to hot water: the coach's own wording stays
     if (q.aiAt && Date.now() - q.aiAt < 6000) return;
     const tok = (q.aiTok = (q.aiTok || 0) + 1);
     q.aiAt = Date.now();
@@ -164,19 +166,23 @@ const QEUI = (() => {
         }
         if (x.status !== 'answered' || !x.question) return;
         if (tok !== q.aiTok || q.wait || q.sug !== rules) return; // too late: the rep asked, or the homeowner said more
+        // on one area's ladder, the AI's wording stays on that area
+        const ownArea = t => !st.visit || Questions.topicsOf(t, st).every(k => k === rules.topic);
+        if (!ownArea(x.question)) return;
         if (!Questions.checkQuestion(x.question, st).ok) return; // the same six rules, checked again on the phone
         const alts = (x.alternates || [])
-          .filter(a => a && a.text && Questions.checkQuestion(a.text, st).ok)
+          .filter(a => a && a.text && Questions.checkQuestion(a.text, st).ok && ownArea(a.text))
           .slice(0, 2);
         const rung = x.rung && x.rung !== 'none' ? Questions.rung(x.rung) : rules.rung;
         q.sug = Questions.suggestWritten(st, rules, {
           question: x.question,
           rung,
-          topic: x.topic,
+          topic: st.visit ? rules.topic : x.topic,
           why: x.why,
           alternates: alts,
           id: 'ai.' + tok,
         });
+        if (st.visit) st.lastSuggestion.topic = rules.topic;
         if (typeof refresh === 'function') refresh();
       })
       .catch(() => {});
@@ -215,7 +221,7 @@ const QEUI = (() => {
     const open = KIND[d.e_obj_type] || KIND[d.e_obj_q] || KIND[d.e_open] || null;
     return {
       key: m[1],
-      visit: !!P.visit, // The Whole-Home Visit (js/visit-template.js)
+      visit: P.visit ? VISIT.talk() : null, // The Whole-Home Visit (js/visit-template.js)
       whole: !!(step.qe && step.qe.wholeHome),
       partner: !!(window.CompanyProfile && live.lead_source && CompanyProfile.isPartner(live.lead_source)),
       vals: Object.assign(company, live),
@@ -237,6 +243,7 @@ const QEUI = (() => {
         situation: ticked('e_situation'),
         must: ticked('e_mustasks'),
         ladder: ticked('e_ladder'),
+        story: ticked('v_home_story'),
         outcome: ticked('e_outcome_q') || !!String(d.e_outcome || '').trim(),
         qualify: ticked('e_qualify'),
         summary: ticked('e_summary'),
@@ -278,6 +285,7 @@ const QEUI = (() => {
     let due = !q.sug && !q.wait;
     const ex = c.on ? expertOf(at) : null,
       exKey = JSON.stringify(ex);
+    if (P.visit && !ex) Questions.setVisit(st, VISIT.talk()); // step 6 has no questions of its own, and still listens
     if (exKey !== q.exKey) {
       // a capture or a new step can open or close a question; a leader's or the AI's question on screen stays
       if (!q.wait && (!q.sug || q.sug.source === 'rules' || (st.expert || {}).key !== (ex || {}).key)) due = true;
@@ -376,14 +384,17 @@ const QEUI = (() => {
     q.wait = true;
     q.pauseAt = Date.now();
     q.alt = false;
+    if (ownCard(q)) VISITASK.demoAnswer(q, s);
     setTimeout(() => {
       if (typeof refresh === 'function') refresh();
     }, 3100);
   }
   function tap(kind) {
     const q = state();
+    const last = q.st.lastRep && q.st.lastRep.topic;
     const topic =
       q.tapTopic ||
+      (q.st.visit && (q.wait ? last : (q.sug && q.sug.topic) || last || 'general')) ||
       (q.sug && Questions.mustKeys(q.st).includes(q.sug.topic) ? q.sug.topic : null) ||
       (q.st.lastRep && q.st.lastRep.topic) ||
       'system';
@@ -475,6 +486,9 @@ const QEUI = (() => {
     const mirror = Questions.mirror(a.text) && Questions.mirror(said);
     return `<div class="tip" id="qeSaid">They said: “${esc(said.replace(/[.!]+$/, ''))}”</div>${mirror ? `<div class="qe-mirror" id="qeMirror"><b>Or just mirror:</b> “${esc(mirror)}” Then wait.</div>` : ''}`;
   }
+  /** The Whole-Home Visit calls each topic by its area of the home. */
+  const topicLabel = (st, k) =>
+    ((st.visit && Object.values(Questions.QE_AREAS).find(a => a.topic === k)) || {}).label || QE_MUST_LABEL[k] || k;
   const pairHTML = s => `<div class="qe-q" id="qeQ">${esc(s.question)}</div><div class="tip">Tap the one they pick</div>
       <div class="qe-pair">${s.pair.map((x, i) => `<button class="btn primary" data-act="qepair" data-i="${i}">${esc(x)}</button>`).join('')}</div>
       <div class="qe-acts"><button class="btn small" data-act="qepair" data-i="both">Both matter</button><button class="btn small" data-act="qepass">Skip</button></div>`;
@@ -488,12 +502,33 @@ const QEUI = (() => {
   }
   const hearing = () => F.consent === 'yes' && !(typeof listenMode === 'function' && listenMode() === 'type');
 
+  /** Nothing is recorded: tap the topic and the kind of answer. */
+  function tapsHTML(q) {
+    const st = q.st,
+      s = q.sug,
+      at = q.tapTopic || (q.wait && st.visit && st.lastRep ? st.lastRep.topic : s && s.topic);
+    return `<div class="qe-taps"><div class="eyebrow">No audio: tap what they said</div>
+      <div class="chips" role="radiogroup" aria-label="Topic">${(st.visit
+        ? Questions.visitAreas(st).map(x => x.topic)
+        : Questions.mustKeys(st)
+      )
+        .map(
+          k =>
+            `<button type="button" class="${at === k ? 'on' : ''}" data-act="qetopic" data-k="${k}">${esc(topicLabel(st, k))}</button>`
+        )
+        .join('')}</div>
+      <div class="chips">${QE_TAPS.map(([k, l]) => `<button type="button" data-act="qetap" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+  }
+  /** Discovery in The Whole-Home Visit has a card of its own (js/visitask.js). */
+  const ownCard = q => !!window.VISITASK && !!q.st.visit && !!q.st.expert && q.st.expert.key === 'discovery';
+
   /** The card on the visit step screen. */
   function cardHTML(step) {
     const c = conf(step);
     if (!c.on || !on()) return '';
     const q = sync(step);
     if (!q) return '';
+    if (ownCard(q)) return VISITASK.cardHTML(q, hearing() ? '' : tapsHTML(q));
     if (q.quiet)
       return `<div class="qe-card qe-quiet" id="qeCard"><button class="btn small" data-act="qequiet">Show the question coach</button></div>`;
     const st = q.st,
@@ -503,7 +538,7 @@ const QEUI = (() => {
       .map(k => {
         const T = st.topics[k];
         const r = T && T.rung;
-        return `<span class="qp-dot${T && T.asked ? ' on' : ''}${r === 'future' || r === 'fix' ? ' deep' : ''}" title="${esc(QE_MUST_LABEL[k])}${r ? ': ' + esc(QE_RUNG_LABEL[r]) : ''}">${esc(QE_MUST_LABEL[k])}</span>`;
+        return `<span class="qp-dot${T && T.asked ? ' on' : ''}${r === 'future' || r === 'fix' ? ' deep' : ''}" title="${esc(topicLabel(st, k))}${r ? ': ' + esc(QE_RUNG_LABEL[r]) : ''}">${esc(topicLabel(st, k))}</span>`;
       })
       .join('');
     const quotes = st.quotes.slice(-3).reverse();
@@ -524,16 +559,7 @@ const QEUI = (() => {
       body = `<div class="qe-q" id="qeQ">${esc(s.question)}</div>${heardHTML(q) || `<div class="tip">${esc(s.why || '')}${s.stage && s.stage !== 'ladder' && s.stage !== 'uncover' && !s.inOrder && !subs ? ' · ' + esc(QE_STAGE_LABEL[s.stage] || s.stage) : ''}</div>`}${s.after ? `<div class="qe-then">After a yes, say: <b>${esc(s.after)}</b></div>` : ''}${s.note ? noteHTML(s) : ''}
       <div class="qe-acts"><button class="btn small primary" data-act="qeasked">Asked it</button>${(s.alternates || []).length ? `<button class="btn small" data-act="qealt" aria-expanded="${q.alt}">Other wording</button>` : ''}</div>
       ${q.alt ? `<div class="qe-alts">${s.alternates.map((a, i) => `<button class="qe-altbtn" data-act="qeuse" data-i="${i}"><small>${{ softer: 'Softer', deeper: 'Deeper', say: 'Say' }[a.style] || 'Softer'}</small>${esc(a.text)}</button>`).join('')}</div>` : ''}`;
-    const taps = hearing()
-      ? ''
-      : `<div class="qe-taps"><div class="eyebrow">No audio: tap what they said</div>
-      <div class="chips" role="radiogroup" aria-label="Topic">${Questions.mustKeys(st)
-        .map(
-          k =>
-            `<button type="button" class="${(q.tapTopic || (s && s.topic)) === k ? 'on' : ''}" data-act="qetopic" data-k="${k}">${esc(QE_MUST_LABEL[k])}</button>`
-        )
-        .join('')}</div>
-      <div class="chips">${QE_TAPS.map(([k, l]) => `<button type="button" data-act="qetap" data-k="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    const taps = hearing() ? '' : tapsHTML(q);
     return `<div class="qe-card${say ? ' qe-saying' : ''}" id="qeCard">${say ? sayHTML(s) : head + subs + body}
       ${flag ? `<div class="qe-flag" id="qeFlag"><b>${esc(QE_FLAG_LABEL[flag.type] || flag.type)}.</b> ${esc(flag.fix || '')}</div>` : ''}
       ${subs || (s && s.inOrder) || (st.expert && st.expert.key === 'objections') ? '' : `<div class="qp-dots" aria-label="Must-asks">${must}</div>`}
@@ -644,7 +670,8 @@ const QEUI = (() => {
       quiet: !!q.quiet,
       must: Questions.mustKeys(st).map(k => ({
         k,
-        asked: !!(st.topics[k] && st.topics[k].asked),
+        label: st.visit ? topicLabel(st, k) : undefined,
+        asked: st.visit ? Questions.mustAsked(st, k) : !!(st.topics[k] && st.topics[k].asked),
         rung: (st.topics[k] && st.topics[k].rung) || null,
       })),
       flag: q.flag && Date.now() - q.flag.at < 60000 ? q.flag.type : null,
@@ -669,7 +696,7 @@ const QEUI = (() => {
     return `<div class="card" id="qeMon" style="display:grid;gap:8px"><div class="rec-top"><h3>Question coach</h3><span class="pill plain">${esc(B.name)}</span></div>
       <div class="tip">${d.quiet ? `${esc(who)} has the question coach hidden.` : d.wait ? `${esc(who)} just asked. Waiting for the homeowner.` : d.q ? `On ${esc(who)}'s screen now${d.rung ? ' · ' + esc(QE_RUNG_LABEL[d.rung] || d.rung) : ''}:` : 'No question on screen.'}</div>
       ${d.q && !d.quiet && !d.wait ? `<div class="quote" style="font-size:var(--fs-l)">${d.lead ? '<span class="pill lead">Sent by you</span> ' : ''}${esc(d.q)}${d.why ? `<div class="tip">${esc(d.why)}</div>` : ''}</div>` : ''}
-      <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${['future', 'fix', 'tie'].includes(m.rung) ? ' deep' : ''}">${esc(QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
+      <div class="qp-dots">${(d.must || []).map(m => `<span class="qp-dot${m.asked ? ' on' : ''}${['future', 'fix', 'tie'].includes(m.rung) ? ' deep' : ''}">${esc(m.label || QE_MUST_LABEL[m.k] || m.k)}${m.rung ? ' · ' + esc(QE_RUNG_LABEL[m.rung]) : ''}</span>`).join('')}</div>
       ${(d.quotes || []).length ? `<div class="qe-quotes">${d.quotes.map(x => `<span>“${esc(x)}”</span>`).join('')}</div>` : ''}
       ${d.priority ? `<div class="tip"><b>#1 priority:</b> “${esc(d.priority)}”</div>` : ''}${d.contract ? `<div class="tip">Upfront agreement: ${esc({ agreed: 'agreed', open: 'not settled', asked: 'asked, waiting' }[d.contract] || d.contract)}</div>` : ''}
       ${fl.length ? `<div class="tip">Habits this visit: ${fl.map(([k, n]) => `${esc(QE_FLAG_LABEL[k] || k)} ×${n}`).join(', ')}</div>` : ''}</div>`;

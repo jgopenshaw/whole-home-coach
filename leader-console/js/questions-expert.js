@@ -159,6 +159,30 @@ const QE_EXPERT = [].concat(
       { topic: 'electrical' },
     ],
   ]),
+  // The Whole-Home Visit only (js/questions-visit.js): the home story, and the areas the must-asks above don't cover
+  qeSeed('discovery', 'story', 'situation', null, [
+    ['5.110', 'open', 'What have you already replaced or updated?', { when: 'visit' }],
+    ['5.111', 'open', "What's next on your list for the house?", { when: 'visit' }],
+    ['5.112', 'open', 'What would you hate to have fail without any warning?', { when: 'visit' }],
+    ['5.113', 'open', 'When something big needs replacing, how do you like to plan for it?', { when: 'visit' }],
+  ]),
+  qeSeed('discovery', 'ladder', 'ladder', 'future', [
+    ['5.114', 'open', 'If nothing changes, where do you see that heading?', { when: 'visit' }],
+  ]),
+  qeSeed('discovery', 'missed', 'summary', null, [['5.115', 'open', 'What did I miss?', { when: 'visit' }]]),
+  qeSeed('discovery', 'area', 'must', null, [
+    ['5.120', 'open', 'When something leaks, where does it usually happen?', { topic: 'plumbing', when: 'visit' }],
+    [
+      '5.121',
+      'open',
+      'How does the upstairs feel compared with downstairs in the summer?',
+      { topic: 'insulation', when: 'visit' },
+    ],
+    ['5.122', 'open', 'Which room is the hardest to keep comfortable?', { topic: 'system', when: 'visit' }],
+  ]),
+  qeSeed('discovery', 'look', 'summary', null, [
+    ['5.123', 'open', 'Would it be ok if we took a look at that together?', { when: 'visit' }],
+  ]),
   qeSeed('discovery', 'ladder', 'ladder', 'facts', [
     ['5.20', 'open', 'How long has that been going on?'],
     ['5.21', 'open', 'How often does that happen?'],
@@ -601,13 +625,14 @@ function qeSetExpert(s, x) {
   const was = s.expert || {};
   const known = x && (QE_FLOW[x.key] || x.key === 'discovery' || x.key === 'objections');
   s.expert = known ? Object.assign({ vals: {}, done: {}, has: {} }, x) : null;
+  if (known) s.visit = x.visit ? qeVisitSet(x.visit) : null; // stays on the steps that have no questions of their own
   if (!s.expert) return s;
   // step 11 works on what they just raised, not on something from early in the visit
   if (x.key === 'objections' && was.key !== 'objections')
     s.objection = (s.lastAnswer && s.lastAnswer.objection) || null;
   if (x.open && (x.open !== was.open || !s.objection)) s.objection = x.open; // the rep's pick wins
   // a pain the rep kept is a pain, also when it was typed in and never heard
-  for (const k of x.kept || []) {
+  for (const k of (x.kept || []).filter(k => k || !s.visit)) {
     const T = qeTopic(s, k);
     T.pain = Math.max(T.pain, 1);
     T.opened = true;
@@ -625,6 +650,7 @@ const QE_WHEN = {
   company_no: (s, x) => x.company === 'no',
   solution_no: (s, x) => x.solution === 'no',
   isolated: s => qeIsolated(s),
+  visit: (s, x) => !!x.visit,
   not_visit: (s, x) => !x.visit, // The Whole-Home Visit shows no price before step 10, and has no office call
   price_only: (s, x) => !x.visit && qePriceOnly(s),
   price_agreed: (s, x) => QE_WHEN.price_only(s, x) && QE_WHEN.agreed(s, x), // it quotes the upfront agreement
@@ -887,6 +913,7 @@ function qeExpertNext(s) {
             );
     if (r) return r;
   }
+  if (s.visit && x.key === 'discovery') return qeVisitNext(s);
   return x.key === 'discovery' ? qeExpertDiscovery(s) : qeFlowNext(s, x.key, QE_FLOW[x.key]);
 }
 /** Discovery, in the brief's order: a buying signal, the ladder on what they just opened, an open ladder, then
@@ -959,18 +986,24 @@ const qePartAsked = (s, part) =>
 const qeWholeHome = s => (s.expert && s.expert.whole ? QE_WHOLE_HOME.map(x => x[0]) : []);
 /** Every must-ask for this visit. The Expert template asks all five of every buyer, then the whole-home ones. */
 function qeMustKeys(s) {
+  if (s.visit) return qeVisitMust(s, qeWide(s));
   if (!s.expert) return (QE_BUYERS[s.buyer] || QE_BUYERS.neutral).must;
   return QE_MUSTASK_KEYS.concat(qeWholeHome(s));
 }
-const qeMustAsked = (s, k) => !!(s.topics[k] && s.topics[k].asked) || s.asked.includes('must.' + k);
+const qeMustAsked = (s, k) =>
+  s.visit && qeAreaOf(k)
+    ? qeTalked(s, qeAreaOf(k))
+    : !!(s.topics[k] && s.topics[k].asked) || s.asked.includes('must.' + k);
 /** Which sub-stage a suggestion belongs to. */
 function qeSubOf(r) {
+  if (r && r.visitStage) return r.visitStage;
   const at = { situation: 'situation', must: 'must', outcome: 'outcome', buyer: 'outcome' };
   return r ? at[r.stage] || (['qualify', 'summary'].includes(r.stage) ? r.stage : 'ladder') : null;
 }
 /** The strip above the question: [{key, label, done, now, n, of}]. */
 function qeSubProgress(s, now) {
   if (!s.expert || s.expert.key !== 'discovery') return [];
+  if (s.visit) return qeVisitProgress(s, now);
   const must = qeMustKeys(s),
     n = must.filter(k => qeMustAsked(s, k)).length,
     top = qeTopPain(s),

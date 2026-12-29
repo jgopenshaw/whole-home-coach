@@ -9,6 +9,7 @@ import {
   prioritiesFrom,
   qeApplyLibrary,
   qeDiscoveryScore,
+  qeVisitOf,
   qeWrittenOk,
   qeWrittenTopic,
   salesScore,
@@ -276,7 +277,12 @@ export function discovery(inp: Any, conv: Line[], track: string, data: Record<st
   if (!lines.some(l => l.sp !== 'H' && /\?/.test(l.text))) return null;
   const started = Date.parse(inp.interaction?.started_at || '');
   const buyer = data.f_bstyle || inp.field_data?.qe?.buyer || null;
-  const d: Any = qeDiscoveryScore(lines, { track, buyer, month: started ? new Date(started).getUTCMonth() + 1 : null });
+  const d: Any = qeDiscoveryScore(lines, {
+    track,
+    buyer,
+    month: started ? new Date(started).getUTCMonth() + 1 : null,
+    visit: qeVisitOf(data), // The Whole-Home Visit: their reason, and the areas they agreed to talk about
+  });
   const pt = (x: Any) => (x ? { ms: x.ms, at: x.at, rid: conv.find(l => l.ms === x.ms)?.rid ?? null } : null);
   const row = {
     scorecard: 'discovery',
