@@ -56,6 +56,14 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Trades for each person (new in 0.49.0)
+
+- **Team page:** each technician has one trade (heating and cooling, plumbing or electrical). Each salesperson has a list of the trades they are approved to sell (heating and cooling, plumbing, water, electrical, insulation). Only managers and admins change them, and never their own. Technicians start as heating and cooling. Salespeople start with none picked, and the page asks for them; until then nothing is held back.
+- **"Your part of this visit"** on the iPad's start screen says what this person checks, prices and turns over. It uses the repair limit from Admin > Turnover rules.
+- **The bundle** prices only the trades that salesperson can sell. Other projects the health check supports are listed "For another salesperson" with no price, outside the total and the tiers. A job they called about in another trade is turned over.
+- The trades are kept with the visit and work with no signal. Managers and admins are not limited. In the demo, pick them in the field app's Settings.
+- Migration `20261229000034_member_trades.sql`. `js/trades.js` is shared; see docs/ADMIN_CONSOLE.md. Tests: `tests/browser/trades-e2e.mjs`, `backend/tests/member_trades_test.sql`.
+
 ## Bundles, free bonuses and the estimate (new in 0.48.0)
 
 - **Admin > Bundles and bonuses** replaces Home Health pricing. Managers and admins add, edit, reorder, switch off and remove projects, free bonuses and rebates, and set the tiers, the payment terms and how long an estimate stays good. It is saved in the database for the company; prices saved on a computer before are filled in, ready to save.

@@ -24,6 +24,7 @@ const SECS = {
   'data-routing-e2e.mjs': 28,
   'followup-e2e.mjs': 25,
   'bundles-e2e.mjs': 35,
+  'trades-e2e.mjs': 30,
   'turnover-rules-e2e.mjs': 22,
   'app-update-e2e.mjs': 21,
   'battery-setup-e2e.mjs': 20,
