@@ -7,9 +7,9 @@
    - Homes can have several HVAC systems: cooling and air quality are recorded per
      system; the heat load sizes each system on its own.
    - Visit data lives in F.data.__hh, so it is saved and resumed with the visit.
-   - Prices, bonuses, financing and heat load design conditions are set by the
-     leader in the console (Settings > Home Health pricing) and sent live to every
-     phone on the pod code (relay topic hh/pricing). Defaults below until then.
+   - Projects, prices, free bonuses, rebates, financing and heat load design
+     conditions are the company's setup (js/bundles.js), set by managers and
+     admins in Admin > Bundles and bonuses.
 */
 (function () {
   'use strict';
@@ -215,37 +215,6 @@
     };
   }
 
-  /* ---------------- pricing (set in the console, sent live to phones) ---------------- */
-  const PKEY = 'whcoach_hh_pricing';
-  const DEF_DESIGN = { outdoor: 110, indoor: 75, attic: 145, ductAttic: 15, ductOther: 5 };
-  function defaults() {
-    return {
-      sys: { 2: 11000, 2.5: 11500, 3: 12000, 3.5: 12500, 4: 13000, 5: 14000 },
-      stage: { single: 1, twoStage: 1.25, variable: 1.45 },
-      insRate: 2,
-      wh: 3200,
-      wt: 4500,
-      bonuses: [
-        { at: 1, name: 'Air purification upgrade', value: 800 },
-        { at: 2, name: 'Duct cleaning', value: 900 },
-        { at: 3, name: 'Extended labor warranty', value: 1000 },
-      ],
-      months: 60,
-      apr: 0,
-      finLabel: '0% for 60 months',
-      design: Object.assign({}, DEF_DESIGN),
-    };
-  }
-  function norm(x) {
-    const d = defaults();
-    x = x && typeof x === 'object' ? x : {};
-    return Object.assign({}, d, x, {
-      sys: Object.assign({}, d.sys, x.sys || {}),
-      stage: Object.assign({}, d.stage, x.stage || {}),
-      design: Object.assign({}, DEF_DESIGN, x.design || {}),
-      bonuses: Array.isArray(x.bonuses) ? x.bonuses : d.bonuses,
-    });
-  }
   const store = {
     get(k, d) {
       try {
@@ -261,7 +230,6 @@
       } catch (e) {}
     },
   };
-  let PR = norm(store.get(PKEY, null));
   {
     const c = store.get(CKEY, null);
     if (c && c.doc) {
@@ -269,37 +237,6 @@
       CATSRC = c.src || 'local';
     }
   }
-  const pricing = () => PR;
-  let sendT = null;
-  function savePricing(send) {
-    PR.custom = true;
-    PR.at = Date.now();
-    store.set(PKEY, PR);
-    if (send && window.Relay) {
-      clearTimeout(sendT);
-      sendT = setTimeout(() => {
-        if (Relay.connected && Relay.connected())
-          Relay.send('hh/pricing', PR, true).then(ok => {
-            HH.sent = ok ? Date.now() : 0;
-            paintAdmin();
-          });
-        else {
-          HH.sent = 0;
-          paintAdmin();
-        }
-      }, 600);
-    }
-  }
-  function receivePricing(p) {
-    if (!p || typeof p !== 'object' || (PR.at && p.at && p.at <= PR.at && PR.custom)) return;
-    PR = norm(p);
-    store.set(PKEY, PR);
-    rerender();
-  }
-  if (window.Relay && Relay.on)
-    try {
-      Relay.on('hh/pricing', m => receivePricing(m));
-    } catch (e) {}
   // demo mode: the console's admin edits reach the phones on the pod code (signed in, the database is the source)
   if (window.Relay && Relay.on)
     try {
@@ -548,7 +485,7 @@
       area = n(sp.area);
     if (!area) return null;
     const L = md('load'),
-      ds = PR.design,
+      ds = setup().design,
       tot = homeSqft() || area,
       dT = (+ds.outdoor || 110) - (+ds.indoor || 75),
       aT = (+ds.attic || 145) - (+ds.indoor || 75);
@@ -624,71 +561,221 @@
     };
   }
 
-  /* ---------------- bundle ---------------- */
+  /* ---------------- bundle (the setup and the tier rules: js/bundles.js) ---------------- */
+  const DAY = 864e5;
+  /** The estimate they have been shown, while it is still good. Its setup is frozen: later Admin changes don't move it. */
+  const shownEst = () => {
+    const e = hasF() && F.data.__hh && F.data.__hh.est;
+    return e && e.setup && e.until > Date.now() ? e : null;
+  };
+  const setup = () => (shownEst() || {}).setup || Bundles.get();
+  const lower = x => x.charAt(0).toLowerCase() + x.slice(1);
+  /**
+   * Does the health check support this? 'yes', 'some' (keep an eye on it), 'no', or 'unknown' when it was not checked.
+   * u: one heating and cooling system; without it, any system in the home.
+   */
+  function need(finding, u) {
+    if (finding === 'always') return 'yes';
+    const sc = scores(),
+      us = u == null ? units().map((_, i) => i) : [u];
+    const rating = l => {
+      const levels = l.filter(Boolean).map(level);
+      return !levels.length ? 'unknown' : ['no', 'some', 'yes', 'yes'][Math.max(...levels)];
+    };
+    const any = (bags, bad) => {
+      const pairs = bags.flatMap(d => Object.keys(bad).map(k => [bad[k], d[k]])).filter(([, v]) => filled(v));
+      return !pairs.length ? 'unknown' : pairs.some(([l, v]) => l.includes(v)) ? 'yes' : 'no';
+    };
+    const air = us.map(i => md('air', i));
+    switch (finding) {
+      case 'hvac':
+        return rating(us.map(i => sc['hvac:' + i]));
+      case 'ins':
+        return sc.ins && level(sc.ins) > 0 ? 'yes' : rating([sc.ins]); // insulation is suggested from "Keep an eye on it"
+      case 'wh':
+      case 'water':
+      case 'elec':
+        return rating([sc[finding]]);
+      case 'dust':
+        return any(air, { plenum: ['moderate', 'heavy'], blower: ['dusty', 'caked'] });
+      case 'filter':
+        return any(air, { fCond: ['dirty', 'clogged'], fType: ['none', 'fiberglass', 'washable'] });
+      case 'nowater':
+        return any([md('water')], { ro: ['no'] });
+      case 'nosurge':
+        return any([md('elec')], { surge: ['no'] });
+    }
+    return 'unknown';
+  }
+  /** Why a project is suggested or not, in one line, with its rating when it has one. */
+  function findingLine(finding, u) {
+    const sc = scores(),
+      a = need(finding, u);
+    if (['hvac', 'ins', 'wh', 'water', 'elec'].includes(finding)) {
+      const r = finding === 'hvac' ? sc['hvac:' + (u || 0)] : sc[finding];
+      return { why: r ? reason(r) || 'No problems found' : 'Not inspected', level: r ? level(r) : null };
+    }
+    const words = {
+      dust: ['Dust past the filter', 'No dust past the filter'],
+      filter: ['The filter is dirty, missing or low-capture', 'The filter is fine'],
+      nowater: ['No drinking water system', 'They already have a drinking water system'],
+      nosurge: ['No whole-home surge protector', 'The panel already has one'],
+      always: ['Fits every home', ''],
+    }[finding];
+    return { why: a === 'unknown' ? 'Not checked yet' : words[a === 'no' ? 1 : 0], level: null };
+  }
+  const isSystem = p => p.price === 'size';
+  /** What the base job picker calls a project: systems go by their trade, since that is what people call about. */
+  const callName = p => (isSystem(p) ? BUNDLE_TRADES[p.trade] : p.name);
+
   function bundle() {
-    const pr = PR,
+    const s = setup(),
       sc = scores(),
-      b = st().b,
-      N = units().length;
-    const sizes = Object.keys(pr.sys)
-        .filter(k => +pr.sys[k] > 0)
+      S = st(),
+      b = S.b,
+      N = units().length,
+      est = shownEst(),
+      priced = !!est || Bundles.priced();
+    const projects = s.projects.filter(p => p.on && (!priced || Bundles.offered(s, p))),
+      picked = projects.find(p => p.base && p.id === S.base) || null,
+      // no reason for the call: the bundle starts from the heating and cooling system
+      base = picked || projects.find(isSystem) || null;
+    const sizes = Object.keys(s.sys)
+        .filter(k => s.sys[k] > 0)
         .sort((a, c) => a - c),
-      snap = t => sizes.find(k => +k >= +t - 1e-9) || sizes[sizes.length - 1];
-    const sys = units().map((x, u) => {
-      const z0 = sizeFor(u),
-        z = Object.assign({}, z0, { tons: snap(z0.tons) }),
-        k = 'sys_' + x.id,
-        c = sc['hvac:' + u],
-        fit = sc['fit:' + u],
-        stg = b['stage_' + x.id] || 'single';
-      return {
-        k,
-        u,
-        stg,
-        base: 1,
-        name: `${N > 1 ? unitName(u) + ': ' : ''}${z.tons}-ton system replacement`,
-        sub: `${c ? reason(c) || 'No problems found' : 'Not inspected'} · sized by ${z.src}${fit && fit.f[0] && fit.f[0].d > 0 ? ' · ' + fit.f[0].t : ''}`,
-        price: Math.round((+pr.sys[z.tons] || 0) * (+pr.stage[stg] || 1)),
-        level: c ? level(c) : null,
-        rec: !!c && level(c) >= PLAN,
-      };
-    });
+      snap = t => sizes.find(k => +k >= +t - 1e-9) || sizes[sizes.length - 1] || t;
     const attic = Math.round(units().reduce((t, _, u) => t + specFor(u).ceil, 0) || homeSqft() || 0);
-    const items = sys.concat([
-      {
-        k: 'ins',
-        name: 'Attic insulation to R-38',
-        sub: `${attic.toLocaleString()} sq ft of attic at ${money(pr.insRate)}/sq ft`,
-        price: Math.round(attic * (+pr.insRate || 0)),
-        level: sc.ins ? level(sc.ins) : null,
-        rec: !!sc.ins && level(sc.ins) > 0,
-      },
-      {
-        k: 'wh',
-        name: 'High-efficiency water heater',
-        sub: sc.wh ? reason(sc.wh) || 'No problems found' : 'Not inspected',
-        price: +pr.wh || 0,
-        level: sc.wh ? level(sc.wh) : null,
-        rec: !!sc.wh && level(sc.wh) >= PLAN,
-      },
-      {
-        k: 'wt',
-        name: 'Whole-home water treatment',
-        sub: sc.water ? reason(sc.water) || 'No problems found' : 'Not inspected',
-        price: +pr.wt || 0,
-        level: sc.water ? level(sc.water) : null,
-        rec: !!sc.water && level(sc.water) >= PLAN,
-      },
-    ]);
-    items.forEach(i => {
-      i.on = b[i.k] == null ? i.rec : b[i.k];
+    const line = (p, u) => {
+      const f = findingLine(p.finding, u),
+        it = { p: p.id, k: p.id, name: p.name, sub: f.why, level: f.level, need: need(p.finding, u) };
+      if (isSystem(p)) {
+        const z = sizeFor(u),
+          tons = snap(z.tons),
+          x = units()[u],
+          fit = sc['fit:' + u];
+        it.k = p.id + '_' + x.id;
+        it.u = u;
+        it.stg = b['stage_' + x.id] || 'single';
+        it.name = `${N > 1 ? unitName(u) + ': ' : ''}${tons}-ton ${lower(p.name)}`;
+        it.sub += ` · sized by ${z.src}${fit && fit.f[0] && fit.f[0].d > 0 ? ' · ' + fit.f[0].t : ''}`;
+        it.price = Math.round((s.sys[tons] || 0) * s.stage[it.stg]);
+      } else if (p.price === 'sqft') {
+        it.sub += ` · ${attic.toLocaleString('en-US')} sq ft of attic${priced ? ` at $${p.amount} per sq ft` : ''}`;
+        it.price = Math.round(attic * p.amount);
+      } else it.price = p.amount;
+      it.isBase = !!base && p.id === base.id;
+      it.rec = it.need === 'yes';
+      // something they could also get free starts out of the bundle, so nobody pays for it by default
+      const couldBeFree = s.bonuses.some(x => x.on && x.project === p.id);
+      it.free = couldBeFree && !it.isBase;
+      it.on = b[it.k] == null ? it.rec && !it.free : b[it.k];
+      if (it.need === 'no' && !(picked && it.isBase) && !(est && b[it.k])) it.on = false;
+      return it;
+    };
+    const items = projects.flatMap(p => (isSystem(p) ? units().map((_, u) => line(p, u)) : [line(p)]));
+    if (picked) {
+      // what they called about is always in the bundle; with several systems, at least one is
+      const own = items.filter(i => i.isBase);
+      if (!isSystem(picked)) own[0].on = true;
+      else if (!own.some(i => i.on)) (own.find(i => i.rec) || own[S.cu] || own[0]).on = true;
+    }
+    const on = items.filter(i => i.on),
+      sum = l => l.reduce((t, i) => t + i.price, 0),
+      baseItems = on.filter(i => i.isBase),
+      basePrice = sum(baseItems);
+    const t = Bundles.tiersFor(s, {
+      base: base && base.id,
+      basePrice,
+      projects: [...new Set(on.map(i => i.p))],
+      free: !!S.giveBase,
+      pick: S.pick,
+      need,
+      systems: f => units().filter((_, u) => need(f, u) !== 'no').length,
     });
-    const adds = items.filter(i => !i.base && i.on).length;
-    const bon = (pr.bonuses || []).filter(x => x.name && adds >= +x.at).map(x => [x.name, +x.value || 0]);
-    const total = items.filter(i => i.on).reduce((t, i) => t + i.price, 0),
-      m = +pr.months || 60,
-      r = (+pr.apr || 0) / 1200;
-    return { items, bon, adds, total, mo: r ? (total * r) / (1 - Math.pow(1 + r, -m)) : total / m };
+    const total = sum(on) - (t.free ? basePrice : 0);
+    return {
+      ...t,
+      s,
+      items,
+      picked,
+      base,
+      basePrice,
+      total,
+      priced,
+      mo: Bundles.money(s, { total, rebates: [] }).monthly,
+    };
+  }
+  /** "the duct cleaning and the drinking water system"; a choice reads "your choice of … or …". */
+  function gainText(gain) {
+    const one = g =>
+      g.choice ? 'your choice of ' + g.choice.options.map(o => lower(o.name)).join(' or ') : 'the ' + lower(g.name);
+    const l = gain.map(one);
+    return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || '';
+  }
+  /** The next project worth naming, with what it unlocks, or null. */
+  function nextProject() {
+    const b = bundle();
+    if (!b.priced || !b.next || !b.next.gain.length) return null;
+    const on = new Set(b.items.filter(i => i.on).map(i => i.p)),
+      it = b.items.find(i => i.rec && !i.on && !i.isBase && !i.free && !on.has(i.p) && project(b.s, i.p).counts);
+    return it ? { name: project(b.s, it.p).name, gain: gainText(b.next.gain), days: daysLeft(b.s) } : null;
+  }
+  const project = (s, id) => s.projects.find(p => p.id === id);
+  const daysLeft = s => (shownEst() ? Math.max(1, Math.ceil((shownEst().until - Date.now()) / DAY)) : s.days);
+
+  /** The estimate as they see it: what is in it, what is free, and the money. */
+  function estimate() {
+    const e = shownEst();
+    if (!e) return null;
+    const b = bundle(),
+      rows = b.items.filter(i => i.on && !(b.free && i.isBase));
+    return {
+      until: e.until,
+      rows,
+      given: b.given,
+      free: b.free,
+      base: b.base,
+      rebates: e.rebates,
+      finance: b.s.finance,
+      paid: b.free ? e.paid : 0,
+      ...Bundles.money(b.s, { total: b.total, paid: b.free ? e.paid : 0, rebates: e.rebates }),
+    };
+  }
+  /** Shows the estimate. The first time, today's prices, bonuses and choices are kept with the visit until it runs out. */
+  function openEstimate() {
+    const S = st(),
+      b = bundle();
+    if (!b.priced || !b.items.some(i => i.on)) return;
+    if (!shownEst()) {
+      b.items.forEach(i => (S.b[i.k] = !!i.on));
+      const now = Date.now();
+      S.est = { at: now, until: now + b.s.days * DAY, setup: JSON.parse(JSON.stringify(b.s)), paid: 0, rebates: [] };
+    }
+    S.estOpen = true;
+  }
+  /** Taps on the bundle step and the estimate. Returns false when the tap is not one of them. */
+  function bundleTap(a, D) {
+    const S = st();
+    if (a === 'bitem') {
+      const it = bundle().items.find(i => i.k === D.k);
+      if (it) S.b[D.k] = !it.on;
+    } else if (a === 'stage') S.b['stage_' + units()[+D.u].id] = D.o;
+    else if (a === 'base') {
+      // the old base job was in the bundle because they called about it; it goes back to what the findings say
+      Object.keys(S.b).forEach(k => S.base && (k === S.base || k.startsWith(S.base + '_')) && delete S.b[k]);
+      S.base = S.base === D.k ? '' : D.k;
+      S.giveBase = false;
+    } else if (a === 'give') S.giveBase = !bundle().free;
+    else if (a === 'pickbonus') S.pick = Object.assign({}, S.pick, { [D.k]: D.o });
+    else if (a === 'est') openEstimate();
+    else if (a === 'estback') S.estOpen = false;
+    else if (a === 'rebate') {
+      const e = shownEst(),
+        r = e && e.setup.rebates.find(x => x.id === D.k);
+      if (r) e.rebates = e.rebates.concat(Object.assign({}, r));
+    } else if (a === 'unrebate') shownEst() && st().est.rebates.splice(+D.i, 1);
+    else return false;
+    return true;
   }
 
   /* ---------------- coach moves from findings + what the homeowner said ---------------- */
@@ -822,17 +909,16 @@
       when: c => c.tags.has('price'),
       t: 'Price came up: isolate it first',
       say: () =>
-        `"Setting price aside for a second, does this solve what you wanted solved?" If yes, show the monthly option. Anything beyond your discount authority goes to ${lead()}.`,
+        `"Setting price aside for a second, does this solve what you wanted solved?" If yes, show the monthly payment. The price can move in one place only: the table close, when you call ${lead()}.`,
     },
     {
       mod: 'bundle',
-      when: c => {
-        const b = bundle();
-        return b.adds > 0 && b.items.some(i => !i.base && !i.on && i.rec);
+      when: () => !!nextProject(),
+      t: 'One more project unlocks more for free',
+      say: () => {
+        const x = nextProject();
+        return `"Adding the ${E(lower(x.name))} also gets you ${E(x.gain)}, at no charge. There's no rush: it stays open as long as the estimate, ${x.days} days."`;
       },
-      t: 'One more recommended item unlocks a bonus',
-      say: () =>
-        '"Because we found it today, adding this item moves you to the next tier, so you get the next bonus free."',
     },
     {
       mod: '*',
@@ -867,6 +953,10 @@
 .hh-rate{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.hh-rating>b{font-size:var(--fs-l)}
 .hh-inc{min-width:104px;min-height:52px}.hh-inc.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
 @media (max-width:600px){.hh-offer .t{flex-basis:100%}.hh-offer .hh-inc{margin-left:auto}}
+.hh-go{min-height:52px;width:100%;justify-content:center}.hh-pick{display:flex;flex-wrap:wrap;gap:10px}.hh-pick .btn{min-height:52px}.hh-pick .btn.on,.hh-choice .btn.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.hh-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.hh-bar{display:flex;gap:8px}.hh-bar i{flex:1;height:10px;border-radius:5px;background:var(--line)}.hh-bar i.on{background:var(--pass)}
+.hh-choice{display:flex;flex-wrap:wrap;gap:12px}.hh-choice .btn{flex:1 1 200px;display:grid;gap:2px;text-align:left;justify-items:start;justify-content:start;padding:14px 16px;white-space:normal}.hh-choice small{font-weight:400;color:var(--muted)}.hh-choice b{font-size:var(--fs-l)}
+.hh-est .hh-line>b:last-child{font-variant-numeric:tabular-nums}.hh-less{color:var(--pass)}.hh-est .hh-sum{font-weight:700}.hh-est input{max-width:130px;min-height:52px}.hh-est .hh-x{min-height:52px;min-width:52px}
 .hh-ring{display:flex;gap:12px;align-items:center}.hh-ring b{font-size:var(--fs-3xl);line-height:1;font-variant-numeric:tabular-nums}
 .hh-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.hh-line:first-child{border-top:0}.hh-line .t{flex:1;min-width:160px}.hh-line small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .hh-tog{width:46px;height:28px;border-radius:15px;border:1px solid var(--line);background:var(--surface-2);position:relative;padding:0;flex:none}.hh-tog::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
@@ -948,7 +1038,7 @@
     if (!rows.some(r => r.l))
       return `<div class="banner ai"><span>◆</span><span>Enter the home's square footage above, or each system's, to see the heat load.</span></div>`;
     const ok = rows.filter(r => r.l),
-      ds = PR.design;
+      ds = setup().design;
     let html = `<div class="q"><div class="q-label"><span>Estimated cooling load by system</span></div><div style="overflow-x:auto"><table class="hh-tbl"><thead><tr><th>System</th><th>Area</th><th>Attic</th><th>Load</th><th>Now</th><th>Needs</th><th>R-38</th></tr></thead><tbody>
       ${rows.map(r => `<tr${r.u === st().cu ? ' style="background:var(--accent-soft)"' : ''}><td>${E(r.x.name)}</td>${r.l ? `<td>${Math.round(r.l.area).toLocaleString()}</td><td>${Math.round(r.l.ceil).toLocaleString()}</td><td>${Math.round(r.l.total).toLocaleString()}</td><td>${r.cur ? E(r.cur) + ' t' : '—'}</td><td><b>${r.l.recTons} t</b></td><td>${r.l38.recTons} t</td>` : '<td colspan="6" class="muted">Needs sq ft</td>'}</tr>`).join('')}</tbody></table></div><div class="q-help">Load in BTU/h. "R-38" is the size needed with the attic insulated to R-38.</div></div>
       <div class="hh-cards">${ok
@@ -1000,32 +1090,134 @@
     return `<div class="q"><div class="hh-ring"><b style="color:${ov == null ? 'var(--muted)' : RATINGS[lvl(ov)].color}">${ov == null ? '—' : ov}</b><div><b style="font-size:var(--fs-l)">${ov == null ? 'Nothing inspected yet' : RATINGS[lvl(ov)].name}</b><div class="q-help" style="margin:0">The whole home, across ${n} area${n === 1 ? '' : 's'} checked. Sections switched off in the process are left out.</div></div></div></div>
       <div class="q">${keys.map(row).join('') || '<div class="empty">No Home Health sections are switched on in this process.</div>'}</div>`;
   }
-  function bundleHTML() {
-    const b = bundle();
-    if (window.VS && VS.live() && !PR.custom)
-      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> Your pod leader sets them in the console (Settings > Home Health pricing). Until then, quote on site.</span></div><div class="q">${b.items.map(i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Quote on site</span></div>`).join('')}</div>`;
-    return `<div class="q">${b.items
+  const valuePill = v => `<span class="pill pass">Free, ${money(v)} value</span>`;
+  function itemHTML(i, b) {
+    const fixed = b.picked && i.isBase && (i.u == null || b.items.filter(x => x.isBase && x.on).length === 1) && i.on;
+    const stages = [
+      ['single', 'Single stage'],
+      ['twoStage', '2 stage'],
+      ['variable', 'Variable capacity'],
+    ];
+    const act = fixed
+      ? '<span class="muted">Base job</span>'
+      : i.need === 'no' && !i.on
+        ? ''
+        : `<button type="button" class="btn hh-inc ${i.on ? 'on' : ''}" aria-pressed="${!!i.on}" aria-label="Include ${E(i.name)}" data-hh="bitem" data-k="${E(i.k)}">${i.on ? 'Included' : 'Add'}</button>`;
+    return `<div class="hh-line hh-offer"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small>${
+      i.free && !i.on ? '<small>Can be added as a project, or they may get it free below.</small>' : ''
+    }</div>${i.level == null ? '' : ratingPill(i.level)}<span class="mono"><b>${money(i.price)}</b></span>${act}${
+      i.u != null && i.on
+        ? `<div class="chips" style="flex-basis:100%">${stages
+            .map(
+              ([k, l]) =>
+                `<button type="button" class="${i.stg === k ? 'on' : ''}" aria-pressed="${i.stg === k}" data-hh="stage" data-u="${i.u}" data-o="${k}">${l}</button>`
+            )
+            .join('')}</div>`
+        : ''
+    }</div>`;
+  }
+  function bonusHTML(g) {
+    if (g.base)
+      return `<div class="hh-line"><div class="t"><b>${E(g.name)}</b> <small>What they called about. It takes the tier ${g.tier} spot.</small></div>${valuePill(g.value)}</div>`;
+    if (!g.choice)
+      return `<div class="hh-line"><div class="t"><b>${E(g.name)}</b> <small>Tier ${g.tier} · ${E(findingLine(g.finding).why)}</small></div>${valuePill(g.value)}</div>`;
+    const best = g.choice.options.find(o => o.id === g.choice.best);
+    return `<div class="hh-line" style="display:grid;gap:10px"><b>Tier ${g.tier}: they pick one</b><div class="hh-choice" role="group" aria-label="Tier ${g.tier}: they pick one">${g.choice.options
       .map(
-        i => `<div class="hh-line hh-offer"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="mono"><b>${money(i.price)}</b></span><button type="button" class="btn hh-inc ${i.on ? 'on' : ''}" aria-pressed="${!!i.on}" aria-label="Include ${E(i.name)}" data-hh="bitem" data-k="${i.k}">${i.on ? 'Included' : 'Add'}</button>
-      ${
-        i.base && i.on
-          ? `<div class="chips" style="flex-basis:100%">${[
-              ['single', 'Single stage'],
-              ['twoStage', '2 stage'],
-              ['variable', 'Variable capacity'],
-            ]
-              .map(
-                ([k, l]) =>
-                  `<button type="button" class="${i.stg === k ? 'on' : ''}" data-hh="stage" data-k="${i.k}" data-o="${k}">${l}</button>`
-              )
-              .join('')}</div>`
-          : ''
-      }</div>`
+        o =>
+          `<button type="button" class="btn ${o.id === g.id ? 'on' : ''}" aria-pressed="${o.id === g.id}" data-hh="pickbonus" data-k="${E(g.choice.key)}" data-o="${E(o.id)}"><small>${
+            o !== best
+              ? 'Also open to them'
+              : o.fit === 'yes' && o.finding !== 'always'
+                ? 'Best fit for what you found'
+                : 'Suggested'
+          }</small><b>${E(o.name)}</b><small>${E(findingLine(o.finding).why)}</small><span>Free, ${money(o.value)} value</span></button>`
       )
-      .join('')}</div>
-      <div class="q"><div class="q-label"><span>Free bonuses (${b.adds} add-on${b.adds === 1 ? '' : 's'})</span></div>${b.bon.length ? b.bon.map(x => `<div class="hh-item"><span>${E(x[0])}</span><span class="pill pass">${money(x[1])} value, free</span></div>`).join('') : '<div class="q-help">Add one add-on to unlock the first bonus.</div>'}</div>
-      <div class="hh-tot"><div><span style="opacity:.75;font-size:var(--fs-s)">Bundle total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:var(--fs-xl)">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:var(--fs-xs)">${E(PR.finLabel)}</span></div></div>
-      <div class="q-help">${PR.custom ? 'Prices from the leader console.' : 'Default prices until the leader sets them in the console.'}</div>`;
+      .join('')}</div></div>`;
+  }
+  /** The free base job: offered only when Admin allows it and they have added a project. */
+  function giveHTML(b) {
+    const name = lower(callName(b.base));
+    if (!b.canFree)
+      return b.picked && b.base.giveaway
+        ? `<div class="q-help">Add a project, and the ${E(name)} can be free instead of that tier's bonus.</div>`
+        : '';
+    const swap = b.instead.length
+      ? `It takes the place of ${E(gainText(b.instead).replace('your choice', 'their choice'))} (${money(b.insteadValue)} value).`
+      : 'Nothing else in this tier fits this home.';
+    return `<div class="hh-line"><div class="t"><b>Give the ${E(name)} away?</b> <small>Worth ${money(b.basePrice)}. ${swap}</small></div><button type="button" class="btn hh-inc ${b.free ? 'on' : ''}" aria-pressed="${b.free}" data-hh="give">${b.free ? 'Given away' : 'Make it free'}</button></div>`;
+  }
+  function tiersHTML(b) {
+    const n = b.adds,
+      next = b.next,
+      not = b.skipped.filter(x => x.why === 'not needed here').map(x => lower(x.name));
+    const more = !next
+      ? ''
+      : next.gain.length
+        ? `<div class="cue"><div><b>One more project.</b> They would also get ${E(gainText(next.gain).replace(/your choice/g, 'their choice'))}, ${money(next.value)} value.</div></div>`
+        : '';
+    return `<div class="q"><div class="hh-top"><b>${b.tier ? `Tier ${b.tier} of ${b.s.tiers}` : 'No tier yet'}</b><span class="muted">${n} project${n === 1 ? '' : 's'} added</span></div>
+      <div class="hh-bar" aria-hidden="true">${Array.from({ length: b.s.tiers }, (_, i) => `<i class="${i < b.tier ? 'on' : ''}"></i>`).join('')}</div>
+      ${b.given.length ? `<div>${b.given.map(bonusHTML).join('')}</div>` : b.tier ? '<div class="q-help">No bonus in this tier fits this home.</div>' : '<div class="q-help">Regular price. The first project they add unlocks the first tier.</div>'}
+      ${not.length ? `<div class="q-help">Not offered, because they don't need it: ${E(not.join(', '))}.</div>` : ''}${more}</div>`;
+  }
+  function bundleHTML() {
+    if (st().estOpen && shownEst()) return estimateHTML();
+    const b = bundle(),
+      est = shownEst();
+    const bases = b.s.projects.filter(p => p.base && b.items.some(i => i.p === p.id));
+    const picker = `<div class="q"><div class="q-label"><span>What did they call about?</span></div><div class="hh-pick" role="group" aria-label="What did they call about?">${bases
+      .map(
+        p =>
+          `<button type="button" class="btn ${b.picked === p ? 'on' : ''}" aria-pressed="${b.picked === p}" data-hh="base" data-k="${E(p.id)}">${E(callName(p))}</button>`
+      )
+      .join(
+        ''
+      )}</div>${b.picked ? '' : `<div class="q-help">That is the base job. Until you pick, the bundle starts from ${b.base ? E(lower(callName(b.base))) : 'the projects you add'}.</div>`}</div>`;
+    if (!b.priced)
+      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> A manager or admin sets them in the console (Admin > Bundles and bonuses). Until then, quote on site.</span></div><div class="q">${b.items.map(i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Quote on site</span></div>`).join('')}</div>`;
+    const inBase = i => b.picked && i.isBase,
+      no = i => i.need === 'no' && !i.on && !inBase(i),
+      baseItems = b.items.filter(inBase),
+      others = b.items.filter(i => !inBase(i) && !no(i)),
+      healthy = b.items.filter(no);
+    const list = l => `<div>${l.map(i => itemHTML(i, b)).join('')}</div>`;
+    return `${bases.length ? picker : ''}
+      ${baseItems.length ? `<div class="q"><div class="q-label"><span>Base job</span></div>${list(baseItems)}${giveHTML(b)}</div>` : ''}
+      <div class="q"><div class="q-label"><span>${b.picked ? 'Projects they can add' : 'Projects for this home'}</span></div>${others.length ? list(others) : '<div class="q-help">The health check does not support any other project.</div>'}
+      ${healthy.length ? `<div class="q-help">Not suggested: ${healthy.map(i => `${E(lower(i.name))} (${i.level === 0 ? 'Healthy' : E(lower(i.sub))})`).join(', ')}.</div>` : ''}${!b.picked ? giveHTML(b) : ''}</div>
+      ${tiersHTML(b)}
+      <div class="hh-tot"><div><span style="opacity:.75;font-size:var(--fs-s)">Total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:var(--fs-xl)">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:var(--fs-xs)">${E(b.s.finance.label)}</span></div></div>
+      <button type="button" class="btn primary hh-go" data-hh="est" ${b.items.some(i => i.on) ? '' : 'disabled'}>Show the estimate</button>
+      <div class="q-help">${est ? `Prices and bonuses are the ones they were shown, good until ${dateText(est.until)}.` : Bundles.source() || Bundles.old() ? "Your company's prices." : 'Sample prices for the demo.'}</div>`;
+  }
+  const dateText = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  function estimateHTML() {
+    const e = estimate(),
+      rebates = shownEst().setup.rebates.filter(r => !e.rebates.some(x => x.id === r.id));
+    const row = (l, v, c = '') => `<div class="hh-line ${c}"><span class="t">${l}</span><b>${v}</b></div>`,
+      card = (title, body) => `<div class="q"><div class="q-label"><span>${title}</span></div>${body}</div>`;
+    const less = '<span class="hh-less">− $</span>';
+    const rebateRows = how =>
+      e.rebates
+        .map((r, i) =>
+          r.how !== how
+            ? ''
+            : `<div class="hh-line"><label class="t" for="hhReb${i}">${E(r.name)}</label><span>${how === 'before' ? less : '$'} <input class="input mono" id="hhReb${i}" type="number" inputmode="decimal" min="0" value="${r.amount}" data-hhe="rebate" data-i="${i}"></span><button type="button" class="btn ghost hh-x" aria-label="Take off ${E(r.name)}" data-hh="unrebate" data-i="${i}">✕</button></div>`
+        )
+        .join('');
+    const baseName = e.free ? E(lower(callName(e.base))) : '';
+    return `<div class="hh-est" style="display:grid;gap:14px"><div class="q"><span class="muted">Good until ${dateText(e.until)}</span><h3 style="margin:0;font-size:var(--fs-2xl)">Your estimate</h3></div>
+      ${card('Your projects', `<div>${e.rows.map(i => row(E(i.name), money(i.price))).join('')}${row('Total', money(e.total), 'hh-sum')}</div>`)}
+      ${e.given.length ? card('Included at no charge', `<div>${e.given.map(g => row(`${E(g.base ? callName(e.base) : g.name)}, ${money(g.value)} value`, '<span class="hh-less">Free</span>')).join('')}</div>`) : ''}
+      ${card(
+        'What you pay',
+        `<div>${e.free ? `<div class="hh-line"><label class="t" for="hhPaid">Already paid for the ${baseName} </label><span>${less} <input class="input mono" id="hhPaid" type="number" inputmode="decimal" min="0" value="${e.paid || ''}" placeholder="0" data-hhe="paid"></span></div>` : ''}${rebateRows('before')}${row('Left to pay', money(e.left), 'hh-sum')}</div>
+        ${rebates.length ? `<div class="hh-pick">${rebates.map(r => `<button type="button" class="btn" data-hh="rebate" data-k="${E(r.id)}">+ ${E(r.name)}</button>`).join('')}</div>` : ''}`
+      )}
+      <div class="q"><b style="font-size:var(--fs-2xl)">${money(e.monthly)} a month</b><span class="muted">${E(e.finance.label)}, on the ${money(e.left)} left to pay.</span></div>
+      ${e.rebates.some(r => r.how === 'check') ? card('Coming back to you later', `<div>${rebateRows('check')}${row('Your cost after the rebate', money(e.after), 'hh-sum')}</div><div class="q-help">You pay the full amount first. The utility sends the check once it approves the rebate.</div>`) : ''}
+      <button type="button" class="btn hh-go" data-hh="estback">Back to the bundle</button></div>`;
   }
   /** The rating at the top of a section: the rating, the score, why, and what age does and doesn't say. */
   function ratingHTML(m, r) {
@@ -1054,7 +1246,7 @@
     if (m === 'score') body = scoreHTML();
     if (m === 'bundle') body = bundleHTML();
     const r = MODS[m] && m !== 'load' ? scoreMod(m) : null;
-    const mv = moves(m);
+    const mv = m === 'bundle' && st().estOpen && shownEst() ? [] : moves(m); // the homeowner is looking at the estimate
     return `${r ? ratingHTML(m, r) : ''}
       ${mv.map(x => `<div class="cue"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">Home Health</span></div><div><b>${E(x.t)}.</b> ${x.say({ tags: tags(), sc: scores() })}</div></div>`).join('')}
       ${body}
@@ -1199,11 +1391,11 @@
     ],
   };
 
-  /* ---------------- console: builder card, section library, admin pricing ---------------- */
+  /* ---------------- console: builder card, section library ---------------- */
   function builderHTML(s) {
     const m = s.hh;
     if (!MODS[m])
-      return `<div class="card" style="display:grid;gap:8px"><h3>${E((SPECIAL[m] || {}).name || 'Home Health')}</h3><div class="tip">${m === 'score' ? 'Builds the Home Score from every Home Health section switched on in this process, worst first.' : 'Builds the bundle from the findings: one system replacement per HVAC system, sized by the heat load, plus insulation, water heater and water treatment when the findings back them. Prices come from Settings > Home Health pricing.'}</div></div>`;
+      return `<div class="card" style="display:grid;gap:8px"><h3>${E((SPECIAL[m] || {}).name || 'Home Health')}</h3><div class="tip">${m === 'score' ? 'Builds the Home Score from every Home Health section switched on in this process, worst first.' : 'Builds the bundle around what they called about, with the projects the health check supports, the free bonuses and the estimate. Set it up in Admin > Bundles and bonuses.'}</div></div>`;
     const off = s.off || [];
     return `<div class="card" style="display:grid;gap:6px"><div class="edhead"><div><h3>Home Health items</h3><div class="tip">Switch off any item you do not want in this process. "Technician" items show only on the technician track, "Comfort consultant" items only on the sales track. To add or reword checks, use the Admin tab. ${PER.has(m) ? 'Recorded separately for each HVAC system in the home.' : ''}</div></div></div>
       ${MODS[m].fields.map(f => `<div class="hh-item"><span>${E(f.l)} ${f.m === 'tech' ? '<span class="pill warn">Technician</span>' : f.m === 'sales' ? '<span class="pill info">Comfort consultant</span>' : ''}<small>${{ num: 'Number' + (f.u ? ' (' + E(f.u) + ')' : ''), seg: 'Buttons', sel: 'Pick list', flags: (f.o || []).length + ' tap-to-flag findings' }[f.t] || ''}${f.rules || (f.o && f.o.some(o => o.d)) ? ' · scored' : ''}</small></span><button type="button" class="hh-tog" role="switch" aria-checked="${!off.includes(f.k)}" aria-label="Include ${E(f.l)}" data-hh="bfield" data-k="${f.k}"></button></div>`).join('')}</div>`;
@@ -1214,51 +1406,6 @@
     return miss.length
       ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%"><select class="select" id="hhAdd" aria-label="Home Health section to add" style="flex:1;min-width:0">${miss.map(m => `<option value="${m}">${E((MODS[m] || SPECIAL[m]).name)}</option>`).join('')}</select><button type="button" class="btn small" data-hh="badd">+ Home Health</button></div>`
       : '<span class="tip">All Home Health sections are in this process.</span>';
-  }
-  function adminHTML() {
-    const p = PR,
-      pi = (k, v, l, step) =>
-        `<label class="lbl"><span>${l}</span><input class="input mono" type="number" step="${step || 1}" data-hhp="${k}" value="${E(v)}"></label>`;
-    return `<div class="card" style="display:grid;gap:12px;align-content:start" id="hhAdmin"><h3>Home Health pricing</h3>
-      <div class="tip">Prices, bonuses, financing and heat load design conditions for the Home Health bundle. Changes save as you type and go live to every phone on your pod code.</div>
-      <div class="tip" id="hhAdminState">${adminState()}</div>
-      <span class="eyebrow">System replacement by size (tons)</span><div class="grid2">${Object.keys(p.sys)
-        .sort((a, b) => a - b)
-        .map(t => pi('sys.' + t, p.sys[t], t + ' ton'))
-        .join('')}</div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input class="input mono" id="hhNewSize" type="number" step="0.5" min="1" placeholder="e.g. 1.5" style="max-width:110px" aria-label="New size in tons"><button type="button" class="btn small" data-hh="addsize">Add size</button><span class="tip">Set a price to 0 to stop offering a size.</span></div>
-      <span class="eyebrow">Stage multiplier</span><div class="grid2">${[
-        ['single', 'Single stage'],
-        ['twoStage', '2 stage'],
-        ['variable', 'Variable capacity'],
-      ]
-        .map(([k, l]) => pi('stage.' + k, p.stage[k], l, 0.01))
-        .join('')}</div>
-      <div class="grid2">${pi('insRate', p.insRate, 'Insulation per sq ft of attic', 0.01)}${pi('wh', p.wh, 'Water heater')}${pi('wt', p.wt, 'Water treatment')}</div>
-      <span class="eyebrow">Free bonuses by number of add-ons</span>${p.bonuses.map((x, i) => `<div style="display:grid;grid-template-columns:64px minmax(0,1fr) 96px auto;gap:6px;align-items:center"><input class="input mono" type="number" min="1" data-hhb="${i}" data-p="at" value="${E(x.at)}" aria-label="Add-ons needed"><input class="input" data-hhb="${i}" data-p="name" value="${E(x.name)}" aria-label="Bonus"><input class="input mono" type="number" data-hhb="${i}" data-p="value" value="${E(x.value)}" aria-label="Value"><button type="button" class="btn small ghost danger" data-hh="delbonus" data-i="${i}" aria-label="Delete bonus">✕</button></div>`).join('')}
-      <div><button type="button" class="btn small" data-hh="addbonus">+ Add bonus</button></div>
-      <div class="grid2">${pi('months', p.months, 'Financing months')}${pi('apr', p.apr, 'Financing APR %', 0.01)}</div><label class="lbl"><span>Financing label shown to the homeowner</span><input class="input" data-hhp="finLabel" value="${E(p.finLabel)}"></label>
-      <span class="eyebrow">Heat load design conditions</span><div class="grid2">${[
-        ['outdoor', 'Outdoor design temp (°F)'],
-        ['indoor', 'Indoor temp (°F)'],
-        ['attic', 'Attic temp, design day (°F)'],
-        ['ductAttic', 'Duct gain, ducts in attic (%)'],
-        ['ductOther', 'Duct gain, ducts inside (%)'],
-      ]
-        .map(([k, l]) => pi('design.' + k, p.design[k], l, 'any'))
-        .join('')}</div>
-      <div><button type="button" class="btn small ghost" data-hh="resetpr">Restore default prices and settings</button></div></div>`;
-  }
-  function adminState() {
-    if (!window.Relay) return 'Saved on this computer.';
-    if (HH.sent) return 'Saved and sent to every phone on your pod code.';
-    return Relay.connected && Relay.connected()
-      ? 'Changes go live to phones as you type.'
-      : 'Saved on this computer. Phones get it when the live link connects.';
-  }
-  function paintAdmin() {
-    const e = document.getElementById('hhAdminState');
-    if (e) e.textContent = adminState();
   }
 
   /* ---------------- events ---------------- */
@@ -1316,17 +1463,14 @@
       const s = st(),
         x = units()[s.cu];
       ['hvac', 'air'].forEach(m => delete s.d[m + '@' + x.id]);
-      delete s.b['sys_' + x.id];
+      Object.keys(s.b).forEach(k => k.endsWith('_' + x.id) && delete s.b[k]);
       units().splice(s.cu, 1);
       s.cu = 0;
       HH.delAsk = false;
     } else if (a === 'floor') {
       units()[st().cu].floor = D.o;
-    } else if (a === 'bitem') {
-      const it = bundle().items.find(i => i.k === D.k);
-      st().b[D.k] = !it.on;
-    } else if (a === 'stage') {
-      st().b['stage_' + D.k.slice(4)] = D.o;
+    } else if (bundleTap(a, D)) {
+      /* the bundle step */
     }
     /* console */
     else if (a === 'bfield') {
@@ -1352,40 +1496,14 @@
       if (typeof toast === 'function')
         toast(s.on ? 'Step on: it shows in the field app' : 'Step off: the field app skips it');
       return builderSave();
-    } else if (a === 'addsize') {
-      const v = n((document.getElementById('hhNewSize') || {}).value);
-      if (!v || v < 1 || v > 10) return typeof toast === 'function' && toast('Enter a size in tons');
-      if (PR.sys[String(v)] != null) return;
-      PR.sys[String(v)] = 0;
-      savePricing(true);
-      return renderSettingsSafe();
-    } else if (a === 'addbonus') {
-      PR.bonuses.push({ at: PR.bonuses.length + 1, name: 'New bonus', value: 0 });
-      savePricing(true);
-      return renderSettingsSafe();
-    } else if (a === 'delbonus') {
-      PR.bonuses.splice(+D.i, 1);
-      savePricing(true);
-      return renderSettingsSafe();
-    } else if (a === 'resetpr') {
-      PR = norm(null);
-      savePricing(true);
-      PR.custom = false;
-      store.set(PKEY, PR);
-      if (typeof toast === 'function') toast('Default prices restored and sent');
-      return renderSettingsSafe();
     } else return;
     save();
     rerender();
+    if (a === 'est' || a === 'estback') {
+      const top = document.querySelector(a === 'est' ? '.hh-est' : '[data-hh=base]');
+      if (top) top.scrollIntoView({ block: a === 'est' ? 'start' : 'center' });
+    }
   });
-  function renderSettingsSafe() {
-    if (
-      typeof renderSettings === 'function' &&
-      typeof V !== 'undefined' &&
-      (V.view === 'settings' || V.view === 'admin')
-    )
-      renderSettings();
-  }
   function onInput(e, commit) {
     const t = e.target,
       D = t.dataset;
@@ -1419,18 +1537,14 @@
       if (commit) rerender();
       return true;
     }
-    if (D.hhp) {
-      const [a, b] = D.hhp.split('.');
-      if (b) PR[a][b] = +t.value;
-      else PR[a] = t.type === 'number' ? +t.value : t.value;
-      savePricing(true);
-      return true;
-    }
-    if (D.hhb != null) {
-      const x = PR.bonuses[+D.hhb];
-      if (!x) return true;
-      x[D.p] = D.p === 'name' ? t.value : +t.value;
-      savePricing(true);
+    if (D.hhe) {
+      const e = st().est,
+        v = Math.max(0, Math.min(n(t.value) || 0, Bundles.MAX.money));
+      if (!e) return true;
+      if (D.hhe === 'paid') e.paid = v;
+      else if (e.rebates[+D.i]) e.rebates[+D.i].amount = v;
+      save();
+      if (commit) rerender();
       return true;
     }
     return false;
@@ -1468,16 +1582,13 @@
     TX,
     builderHTML,
     libraryHTML,
-    adminHTML,
-    pricing,
-    receivePricing,
     scores,
     overall,
     catName,
     bundle,
     units,
+    estimate,
     delAsk: false,
-    sent: 0,
     summary() {
       if (!hasF() || !F.data.__hh) return null;
       const sc = scores(),

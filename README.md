@@ -18,12 +18,12 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | Heat load | Envelope inputs; block-load estimate and recommended size for each system, with a breakdown by heat source |
 | Electrical panel | Brand (flagged brands capped as a safety item), age, service size, surge protection, condition |
 | Home Score review | Every section scored 0 to 100 and weighted into one Home Score; each has a rating, worst first |
-| Home Health bundle | One replacement per system sized by the heat load, plus insulation, water heater and water treatment when findings back them; bonus tiers and monthly payment |
+| Home Health bundle | The base job (what they called about), the projects the findings support, the free bonuses they unlock, and the estimate with rebates and the monthly payment |
 
 - **Process builder (console):** add any section with "+ Home Health", switch any step on or off ("Turn step off"), and switch individual inspection items off. Publish sends it to phones as before.
 - **Templates:** the technician template ("Whole-home tune-up visit") runs Air quality, Water heater, Water quality, Electrical and the Home Score review after the HVAC checks, with Cooling, Insulation and Heat load included but off. The sales consultant template ("Whole-home consultative sales") runs every section after the audit and the bundle before Good / Better / Best.
 - **Several HVAC systems per home:** cooling and air quality are recorded per system; each system has its own square footage, attic exposure and floor, and its own heat load and sizing score.
-- **Pricing (console > Settings > Home Health pricing):** system prices by size, stage multipliers, add-on prices, bonus tiers, financing and heat load design conditions. Edits go live to every phone on the pod code (relay topic `hh/pricing`, retained). Defaults are sample prices.
+- **Prices and bonuses (console > Admin > Bundles and bonuses):** see *Bundles, free bonuses and the estimate* below.
 - **Coach:** each section shows "Coach suggests" moves built from the findings and what the homeowner said (dust tied to the return, hot rooms tied to the attic, hard water tied to the water heater, flagged panel as safety first, price isolation on the bundle).
 - **Live monitor:** the phone sends its Home Score with its visit state; the console shows it on the visit.
 - **Demo:** "Run sales demo" and "Run tune-up demo" walk through the Home Health sections with a sample two-system home and sample conversation.
@@ -55,6 +55,13 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - A new **Admin** tab in the leader console. Managers and admins change what is checked on each whole-home screen: show, hide and reorder checks, reword checks and findings, choose who sees each one (technicians, comfort consultants or everyone), change scoring and add new checks. The iPads pick up the changes at sign-in.
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
+
+## Bundles, free bonuses and the estimate (new in 0.48.0)
+
+- **Admin > Bundles and bonuses** replaces Home Health pricing. Managers and admins add, edit, reorder, switch off and remove projects, free bonuses and rebates, and set the tiers, the payment terms and how long an estimate stays good. It is saved in the database for the company; prices saved on a computer before are filled in, ready to save.
+- **On the iPad** the rep picks what they called about (the base job). Each project added to it moves the homeowner up a tier. The app shows what they get free, what the next project unlocks, and lets the base job be the free item when Admin allows it. Nothing rated Healthy is suggested, and a bonus they don't need is not offered.
+- **The estimate** lists each price, each free item with its real value, the total, rebates and the monthly payment. A rebate either comes off before payment or comes back to them as a check, as Admin sets it. Once shown, an estimate keeps its prices until it runs out.
+- Migration `20261229000033_bundle_setup.sql`. The rules are in `js/bundles.js` (shared); see docs/ADMIN_CONSOLE.md.
 
 ## Ages, ratings and turnover rules (new in 0.47.0)
 

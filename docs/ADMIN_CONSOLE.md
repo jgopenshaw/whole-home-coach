@@ -9,7 +9,7 @@ The **Admin** tab in the leader console holds everything a company sets up once 
 | Turnover rules | The age from which each system is never rated better than you choose, and the repair limit from which a repair goes to a salesperson | Company managers and admins; platform admins for every company's defaults |
 | Values and phrases | Company values (guiding principles), approved facts, the don't-say list | Company managers and admins; platform admins for the defaults |
 | Question library | The questions the Question Engine can ask | Company managers and admins |
-| Home Health pricing | Bundle prices | Company managers and admins |
+| Bundles and bonuses | The projects a company bundles and their prices, the free bonuses by tier, rebates, the estimate's terms and the heat load conditions | Company managers and admins; platform admins for the starting list |
 
 Settings keeps people, devices and connections. It points to Admin for the items above.
 
@@ -49,6 +49,30 @@ it, under 50 Take care of it now) and its age rule. The number score itself neve
 - Saved with `set_turnover_rules` (managers and admins, checked and logged); a direct edit of the `tenants` row is refused.
   Phones load the rules when the app opens and keep the last ones for when there is no signal. Built-in values and code:
   `js/turnover-rules.js`. Tests: `backend/tests/turnover_rules_test.sql`, `tests/browser/turnover-rules-e2e.mjs`.
+
+## Bundles and bonuses (0.48.0)
+
+The setup is one document (`tenants.bundle_setup`), read with `bundle_setup()` and saved with `set_bundle_setup`
+(managers and admins, checked and logged; a direct edit is refused). `js/bundles.js` holds the shape, the standard setup
+and the rules; `js/bundles-admin.js` is the screen.
+
+- **Projects:** name, trade, price (flat, by system size, or per square foot of attic), the finding that supports it,
+  whether it can be the base job, whether it counts toward a tier, and whether it can be given away as the base job.
+- **Free bonuses:** name, type, real value, the tier that unlocks it, the finding that supports it, once or per system.
+  A bonus on its own is included. Two or more in the same choice: the homeowner picks one, and the app suggests the one
+  the findings support best. "Same as this project" keeps a bonus from being offered to someone already getting it.
+- **Tiers:** each added project that counts moves them up one. Several systems count as one project. The base job never
+  counts. Lower tiers are kept.
+- **The free base job** takes the place of everything in the tier they reached. The rep sees both values first.
+- **Rebates:** "Comes off before payment" (the utility pays the company) lowers what is left to pay and the monthly
+  payment. "Comes back to them as a check" does neither; the estimate shows it separately, with the cost after it.
+- **Already paid:** when the free base job was already paid for, the rep types the amount and the estimate credits it.
+- **An estimate that was shown** keeps its own copy of the setup until it runs out, so a price change does not move it.
+
+**Where the setup comes from:** the company's own; else prices saved on that device before 0.48.0; else, signed in, the
+platform's projects and bonuses **without any prices**, so reps quote on site and never see a sample price. In demo mode
+the sample prices show. After a save, iPads on the leader's pod code load the new setup at once (relay topic
+`hh/bundles`, a signal only when signed in), the others the next time the app opens. With no signal, the last setup applies.
 
 ## Two levels
 
