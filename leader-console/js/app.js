@@ -130,7 +130,7 @@ function renderSettings() {
    ${accountHTML()}
    ${typeof vocabHTML === 'function' ? vocabHTML() : ''}
    <div class="card" style="display:grid;gap:10px;align-content:start"><h3>Moved to Admin</h3>
-    <div class="tip">Company values, approved facts, phrases never used, the question library, the Home Health checks and Home Health pricing are now set up in one place.</div>
+    <div class="tip">Company values, approved facts, phrases never used, the question library, the Home Health checks, and the bundles and bonuses are now set up in one place.</div>
     <div><button class="btn" data-act="view" data-v="admin">Open Admin</button></div></div>
    ${orgHTML()}
    <div class="card" style="display:grid;gap:12px;align-content:start"><h3>Connections</h3>
@@ -232,7 +232,7 @@ const LINK = {
       if (el) el.innerHTML = linkHTML();
       if (st.connected) {
         this.hello();
-        if (window.HH && HH.pricing().custom) Relay.send('hh/pricing', HH.pricing(), true);
+        if (window.Bundles && Bundles.source() === 'local') Bundles.send();
         BSYNC.share();
         if (!this.resent) {
           this.resent = true;

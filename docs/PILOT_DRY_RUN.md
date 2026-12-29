@@ -6,7 +6,7 @@ The dry run proves Whole-Home Coach on the phones your techs actually carry, aga
 - Supabase project, Deepgram key, Resend domain and Android signing key are set up as repository secrets. The *deploy-backend* run on `main` is green.
 - The signed build is on the download link (the *android-test-build* summary page shows it). The phones run that build, not a GitHub artifact.
 - Each pilot tech and leader is on the Team page in the console, with the right pod and role.
-- In the console, *Settings > Home Health pricing* has the company's prices, or the tester expects "Quote on site". See test 18.
+- In the console, *Admin > Bundles and bonuses* has the company's prices, or the tester expects "Quote on site". See test 18.
 - Use test jobs only (job numbers starting `99`), and a tester playing the homeowner. **Never record a real customer during the dry run.**
 
 Record each result in the table at the end. A failure blocks launch unless the "If it fails" column says otherwise.
@@ -37,7 +37,7 @@ Record each result in the table at the end. A failure blocks launch unless the "
 
 | # | Test | Pass when |
 |---|---|---|
-| 18 | Each leader checks *Settings > Home Health pricing* and publishes the technician and comfort consultant processes from the *Process builder* | Phones get them on their next visit; a changed price shows on the next whole-home check |
+| 18 | Each leader checks *Admin > Bundles and bonuses* and publishes the technician and comfort consultant processes from the *Process builder* | Phones get them on their next visit; a changed price shows on the next whole-home check |
 | 19 | Live monitor: the tech runs a role-play visit while the leader watches | The leader sees the step and transcript live with the screen on, and sends guidance that appears on the phone |
 | 20 | The leader reviews the visit in *Visits*: transcript, consent, checklist, Home Health findings, score | Everything needed to coach the call is there, and nothing shown is sample data |
 | 21 | Each leader runs one 15-minute 1-on-1 from the *Coaching* tab on a test call | The leader can point to the moment in the transcript. *Once the My calls upgrade is merged:* the 7-day commitment shows on the tech's phone |

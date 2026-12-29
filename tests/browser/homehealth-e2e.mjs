@@ -85,11 +85,13 @@ for (const track of ['tech', 'sales']) {
   out.consoleItems = before;
   await page.click('#tab-admin');
   await page.waitForTimeout(400);
-  await page.click('[data-act=admtab][data-v=pricing]');
-  await page.waitForTimeout(300); // pricing moved to Admin (0.34.0)
-  await page.fill('[data-hhp="wh"]', '3999');
-  await page.waitForTimeout(800);
-  out.consolePricing = await page.evaluate(() => HH.pricing().wh);
+  await page.click('[data-act=admtab][data-v=bundles]');
+  await page.waitForTimeout(300); // prices are in Admin > Bundles and bonuses (0.48.0)
+  await page.click('[data-act=buedit][data-id=wh]');
+  await page.fill('[data-bu="projects.2.amount"]', '3999');
+  await page.click('[data-act=busave]');
+  await page.waitForTimeout(300);
+  out.consolePricing = await page.evaluate(() => Bundles.get().projects[2].amount);
   await page.screenshot({ path: '/tmp/shots/hh-console-settings.png', fullPage: true });
   // the console's own demo visit still runs
   await page.click('#tab-monitor');
