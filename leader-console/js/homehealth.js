@@ -517,7 +517,8 @@
     const occ = (n(L.occ) ?? 4) * Math.min(1, area / tot),
       iR = insR(),
       atticR = Math.max(3, atticOverride ?? n(L.atticR) ?? (iR != null ? iR : 19)),
-      wallR = n(L.wallR) || 13;
+      // blank means not checked, so assume R-13; 0 means no insulation, and a bare wall is still about R-4
+      wallR = Math.max(4, n(L.wallR) ?? 13);
     const foot = area / sp.st,
       perim = 4 * Math.sqrt(foot),
       winA = area * winPct;
