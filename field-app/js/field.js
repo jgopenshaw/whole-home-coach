@@ -77,10 +77,11 @@ function stepHTML() {
   if (s.special === 'proposal') special = proposalHTML();
   if (s.special === 'hh' && window.HH) special = HH.stepHTML(s);
   if (P.visit) special = VISITUI.stepHTML(s);
+  const big = P.visit ? VISITUI.head(s) : esc(s.title);
   const hidden = P.steps.filter(x => !x.sub && x.cond && x.cond.length && !vs.includes(x));
   return `<div class="ph-head">
-    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${s.head ? ' · ' + esc(s.title) : ''}${checks.length ? ` · ${done} of ${checks.length} done` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
-    <div class="ph-head-row"><h2>${s.head ? VISITUI.head(s) : esc(s.title)}</h2></div>
+    <div class="ph-head-row"><button class="iconbtn" data-act="home" aria-label="Pause visit and go to today">‹</button><span class="eyebrow" style="flex:1">Step ${F.idx + 1} of ${vs.length}${big !== esc(s.title) ? ' · ' + esc(s.title) : ''}${checks.length ? ` · ${done} of ${checks.length} done` : ''}</span>${REAL() ? '' : '<button class="demo" data-act="demofill">Fill demo values</button>'}</div>
+    <div class="ph-head-row"><h2>${big}</h2></div>
     <div class="prog">${prog}</div></div>
   ${recBarHTML()}
   <div class="ph-body">
@@ -93,7 +94,7 @@ function stepHTML() {
     ${sendBackHTML(s)}
     ${window.PREP && PREP.on(s) ? '<h3 class="prep-head">Before you go</h3>' : ''}
     ${(window.BUYERUI && BUYER.isStep(s) ? BUYERUI.fields(s) : s.fields)
-      .filter(f => itemOn(f, F.data) && !f.own && !f.auto)
+      .filter(f => itemOn(f, F.data) && !f.own && !f.auto && !(P.visit && VISITUI.drawn(s, f)))
       .filter(f => !(window.CAPS && CAPS.DRAWN.has(f.id)) && !(window.PREP && PREP.on(s) && PREP.DRAWN.has(f.id)))
       .map(fieldHTML)
       .join('')}
@@ -191,8 +192,8 @@ function fillinHTML() {
 function photosHTML(f, v) {
   const arr = Array.isArray(v) ? v : [];
   return `<div class="photos">${arr.map(p => `<div class="thumb">${p.src ? `<img src="${p.src}" alt="">` : esc(p.name)}</div>`).join('')}
-    <button class="addphoto" data-act="mockphoto" data-fid="${f.id}">+ Photo</button>
-    <label class="addphoto" style="cursor:pointer" for="file-${f.id}">Upload</label><input class="filehide" type="file" accept="image/*" id="file-${f.id}" data-file="${f.id}"></div>`;
+    ${REAL() ? '' : `<button class="addphoto" data-act="mockphoto" data-fid="${f.id}">+ Photo</button>`}
+    <label class="addphoto" style="cursor:pointer" for="file-${f.id}">${REAL() ? '+ Photo' : 'Upload'}</label><input class="filehide" type="file" accept="image/*" id="file-${f.id}" data-file="${f.id}"></div>`;
 }
 const AF = (fn, k) => (window.AutoFill ? AutoFill[fn](k) : '');
 function firstOpenCheck() {

@@ -56,6 +56,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## The scorecard and home plan (new in 0.52.0)
+
+- **Step 7 is the homeowner's scorecard:** healthy areas first, with a rating, a photo, the age and one plain sentence for each. **Show them** opens a clean page to turn around. There is no number score on it.
+- **Step 8 starts with the home plan:** now, the next 12 months, and one to five years. The app suggests a column for each item, and the homeowner decides the order. Healthy areas aren't on it.
+- **Step 12 gives them both as a PDF,** whether they buy or not. It is made on the device, so it works without internet, and it opens the device's share menu.
+- **The next visit to the same home opens the last scorecard.** The app suggests the home by last name and city, or by job number, and the person confirms it with the homeowner. Areas not checked today keep their last rating and its date.
+- **No prices** on the scorecard, the plan or the PDF, whoever runs the visit. The estimate stays a separate page in step 10.
+- **Company details** has a phone number for homeowners, printed on the PDF.
+- Migration `20261229000036_home_scorecards.sql`. See docs/VISIT_TEMPLATE.md and docs/DATA_PRIVACY.md. Tests: `tests/browser/scorecard-e2e.mjs`, `backend/tests/home_scorecards_test.sql`.
+
 ## Questions for the whole home (new in 0.51.0)
 
 - **Discovery in The Whole-Home Visit has six stages:** their reason, the bridge, the home story, every trade, open doors, and back to their reason. The coach never brings up the rest of the home before their reason is finished, or without a yes.

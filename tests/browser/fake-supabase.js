@@ -127,6 +127,26 @@ window.supabase = {
         return fn === 'my_member' ? { data: session ? me : null } : { data: null };
       },
       from: q,
+      // photos: uploads land in window.__sb.files; a test puts what can be downloaded in window.__files[path] (a Blob)
+      storage: {
+        from: bucket => ({
+          upload: async (path, blob, opts) => {
+            window.__sb.calls.push(['upload', bucket, path, opts]);
+            window.__sb.files = window.__sb.files || {};
+            if (window.__sb.files[path])
+              return { data: null, error: { message: 'The resource already exists', statusCode: '409' } };
+            window.__sb.files[path] = { bucket, size: blob.size, type: blob.type };
+            return { data: { path }, error: null };
+          },
+          download: async path => {
+            window.__sb.calls.push(['download', bucket, path]);
+            const b = (window.__files || {})[path];
+            return b
+              ? { data: b, error: null }
+              : { data: null, error: { message: 'Object not found', statusCode: '404' } };
+          },
+        }),
+      },
       functions: {
         invoke: async (name, { body }) => {
           window.__sb.calls.push(['fn', name, body]);

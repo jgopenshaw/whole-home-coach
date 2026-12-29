@@ -35,4 +35,5 @@ Building and signing for iPhone needs a Mac with Xcode, or a cloud Mac: the plan
 
 - App ID `com.wholehomecoach.field` (in `capacitor.config.json`): should be a domain you own, reversed, e.g. `com.yourcompany.podcoach`. Cannot change after the first store upload.
 - App name on the home screen: "Whole-Home Coach".
+- The scorecard PDF uses `@capacitor/filesystem` and `@capacitor/share`. Before the first App Store upload, add a `PrivacyInfo.xcprivacy` file with `NSPrivacyAccessedAPICategoryFileTimestamp`, reason `C617.1` (Apple asks for it because of the filesystem plugin).
 - App icon: uses the field app icon; a 1024×1024 version is needed for the App Store.

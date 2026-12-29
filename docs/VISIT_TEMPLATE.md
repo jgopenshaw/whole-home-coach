@@ -1,4 +1,4 @@
-# The Whole-Home Visit template (0.50.0, questions 0.51.0)
+# The Whole-Home Visit template (0.50.0, questions 0.51.0, scorecard 0.52.0)
 
 The process in `WHOLE_HOME_VISIT.md`, as two built-in templates: one for **salespeople** and one for **technicians,
 plumbers and electricians**. Both come from one source, `js/visit-template.js`, which is built on The Expert in the Room
@@ -34,6 +34,40 @@ plumbers and electricians**. Both come from one source, `js/visit-template.js`, 
   type the repair and the price they quoted.
 - **The turnover** (day, time, their words) is saved in the visit notes. Nothing is sent yet (upgrade 7).
 
+## The scorecard, the home plan and the PDF (0.52.0)
+
+Only after a yes to the health check. The field app draws them (`js/scorecard.js`, `js/scorecard-pdf.js`, `js/homes.js`),
+so the template itself didn't change and doesn't need to be restored.
+
+**Step 7, the scorecard.** One line for each area that was checked, healthy first; each heating and cooling system has its
+own line. The rating is the one from step 6. The sentence comes from the biggest thing found, in plain words; when nothing
+was found and age sets the rating, it says the system is working today and at risk of failure at its age. The rep can change
+the sentence and pick the photo. If a new finding changes the built-in sentence, the changed one is dropped.
+
+**Step 8, the home plan.** Where each item starts:
+
+| Item | Column |
+|---|---|
+| Why they called | Now |
+| Take care of it now, also when age is the only reason | Now |
+| Plan for it, because of something found | Next 12 months |
+| Plan for it, because of age alone | One to five years |
+| Keep an eye on it | One to five years |
+| Healthy | Not on the plan |
+
+An item stays where the homeowner puts it, even when its rating changes later. The plan doesn't change the three options.
+
+**Step 12, the PDF.** The scorecard on one page; the plan, how old each system is and the next visit on the other. It's made on
+the device and handed to the share menu, or saved where there is none. The app doesn't send it to the homeowner itself.
+
+**No prices.** Text with a price isn't taken on these screens, a price in other text is taken out, and the database refuses a
+scorecard that has one.
+
+**The next visit.** Starting a visit on this template looks for the home: the same last name and city, or a job number. It only
+suggests; nothing opens until the person taps **Yes, this one**. Step 6 then shows each area's last rating, age and photo. An
+area not checked today stays on the scorecard with its last rating and "Not checked today". The earlier visit keeps its own
+scorecard as it was. Opening the last scorecard needs a signal the first time; everything else works without one.
+
 ## Lead cards (Admin › Lead cards)
 
 Why homeowners call: tune-up, duct cleaning, attic insulation, repair or no cooling, replacement, plumbing or water
@@ -60,5 +94,6 @@ console open, a sample manager says yes after a moment.
 
 ## Tests
 
-`tests/browser/visit-template-e2e.mjs`, `tests/browser/visit-questions-e2e.mjs`, `backend/tests/visit_template_test.sql`, and the visit cases in
+`tests/browser/visit-template-e2e.mjs`, `tests/browser/visit-questions-e2e.mjs`, `tests/browser/scorecard-e2e.mjs`,
+`backend/tests/home_scorecards_test.sql`, `backend/tests/visit_template_test.sql`, and the visit cases in
 `tests/questions-unit.mjs` and `functions/rescore/score_test.ts`.

@@ -4,7 +4,7 @@ The **Admin** tab in the leader console holds everything a company sets up once 
 
 | Tab | What it changes | Who |
 |---|---|---|
-| Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, what reps call the office call, the trades you offer, how long the health check takes, and the table close (the most a price can move, and who approves) | Company managers and admins edit; everyone in the company reads |
+| Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, what reps call the office call, the trades you offer, how long the health check takes, the phone number printed on the homeowner's scorecard, and the table close (the most a price can move, and who approves) | Company managers and admins edit; everyone in the company reads |
 | Home Health checks | The checks on each whole-home screen (Cooling & heating, Air quality, Water heater, Water, Insulation, Electrical load, Electrical panel, Plumbing) | Company managers and admins; platform admins for every company's defaults |
 | Turnover rules | The age from which each system is never rated better than you choose, and the repair limit from which a repair goes to a salesperson | Company managers and admins; platform admins for every company's defaults |
 | Lead cards | Why homeowners call, and what each reason sets on The Whole-Home Visit (see `VISIT_TEMPLATE.md`) | Company managers and admins; platform admins for the starting list |

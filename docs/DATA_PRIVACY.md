@@ -39,6 +39,23 @@ Table `price_requests`: one row each time a salesperson asks to change a price (
 the salesperson's reason, who answered and when). It is readable by the salesperson, their pod leader and the company's
 managers and admins, written only through checked functions, deleted with the visit, and never copied to the learning store.
 
+## Scorecards and home plans (0.52.0)
+
+Table `home_scorecards`: one row for each visit where the homeowner said yes to the health check: the rating, age and sentence
+for each area, why they called (and their words, when the rep keeps them), what was done, the plan and the next visit. No
+prices. The customer's name isn't in it; the row points to the visit and the customer.
+
+- **Photos:** one for each area, in the private `media` storage, in the company's own folder. Only people in the company can
+  open them. Other photos taken on a visit stay on the device, as before.
+- **Who can read it:** whoever can already see the visit. Someone starting a new visit can also find a home in their own
+  company by last name and city, or by job number (`find_homes`), and open its last scorecard (`last_scorecard`), because the
+  next person at that home needs it.
+- **Never in the learning store,** and never sent to an AI service. A test searches the whole learning store for it.
+- **Deleted with the visit or the customer.** The photos nobody uses anymore are removed by the daily clean-up (the
+  `recording` function's `purge`).
+- **The PDF** is made on the device. The app doesn't keep a copy or send it; the person sends it from the share menu.
+- **Demo mode** keeps its last few scorecards on the device, without photos. A signed-in account never shows them.
+
 ## The learning store
 
 A separate database schema, `learning`, that the apps cannot read or write (no API access, no policies). Only the AI service, with the server key, reads it. A visit is copied there automatically when it is completed, and again when its full transcript with speakers is ready, **only** if the company's agreement allows it (`tenants.ai_tenant_coach` for the company's own coach; `tenants.ai_shared_learning` for the shared model, marked per row as `shared_ok`).

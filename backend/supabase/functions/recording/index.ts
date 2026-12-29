@@ -593,5 +593,15 @@ async function purge(req: Request) {
       .eq('id', r.recording_id);
     removed++;
   }
-  return json({ ok: true, removed });
+  // photos no scorecard shows anymore (migration 036): a deleted customer or visit, or another photo was picked
+  const { data: photos } = await admin.rpc('unused_photos');
+  let photosRemoved = 0;
+  if (photos && photos.length) {
+    const gone = await admin.storage.from('media').remove(photos);
+    if (!gone.error) {
+      await admin.rpc('photos_deleted', { p_paths: photos });
+      photosRemoved = photos.length;
+    }
+  }
+  return json({ ok: true, removed, photosRemoved });
 }

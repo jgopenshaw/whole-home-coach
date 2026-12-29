@@ -6,7 +6,7 @@
      step 1   why they called: the lead card            step 8   three options, or the repair and the turnover
      step 4   what a no to the health check changes     step 10  the estimate, or today's repair
      step 6   the areas of the home, one at a time
-     step 7   the ratings
+     step 7   the scorecard (js/scorecard.js, with the home plan in step 8 and the PDF in step 12)
    What is open on screen is kept in F.v: {at: step id, area, part, edit: option id, ask: the table close form}.
    Answers are in F.data with every other answer: v_repairs [{id, name, note}], v_price and v_yes by repair.
    ========================================================= */
@@ -43,6 +43,7 @@ const VISITUI = (() => {
       const c = LeadCards.suggest(J().booked);
       if (c && !d.v_lead) d.v_lead = c.id;
     }
+    if (window.HOMES) HOMES.load(); // what we found here last time
     VISIT.sync(); // the lead card comes first: everything below depends on it
     if (VISIT.fullTuneUp() && d.f_systype) HH.bag('hvac').sysType = /^Heat pump/.test(d.f_systype) ? 'hp' : 'ac';
     const areas = VISIT.areas(),
@@ -66,11 +67,19 @@ const VISITUI = (() => {
   /* ---------------- headings ---------------- */
   function head(s) {
     if (s.key === 'discovery') return VISITASK.head();
+    if (planOn() && ['v_options', 'v_repair'].includes(s.special)) return 'Build the home plan together';
+    if (s.special === 'v_score' && VISIT.health() === 'yes') return 'Their scorecard, healthy first';
+    return ownHead(s);
+  }
+  /** The home plan comes first in step 8, once something is on the scorecard. */
+  const planOn = () => VISIT.health() === 'yes' && !ui().edit && !!HOMECARD.rows().length;
+  function ownHead(s) {
     if (s.special === 'v_options') {
       const n = HH.options().length;
       return n === 3 ? CT(s.head) : n === 2 ? 'Which of these fits best?' : 'What you called about';
     }
     if (s.special === 'v_close' && HH.options().filter(o => o.kept).length !== 2) return 'Your estimate';
+    if (!s.head) return esc(s.title);
     return VISIT.card() || !/\{\{their_reason\}\}/.test(s.head) ? CT(s.head) : 'Start with their reason';
   }
 
@@ -179,6 +188,8 @@ const VISITUI = (() => {
   }
   /** One open area, instead of the step. Empty when none is open. */
   function areaHTML(s) {
+    const page = HOMECARD.pageHTML(s);
+    if (page) return page;
     const m = s === curStep() && openArea();
     if (!m) return '';
     const p = part(),
@@ -187,7 +198,8 @@ const VISITUI = (() => {
       info = VISIT_AREAS[m],
       tabs = parts(m);
     const h = m === 'hvac' && hands ? 'Full tune-up' : hands ? 'Look, then test' : own ? 'Your trade' : 'Look only';
-    const area = () => `${VISITASK.areaHTML(m)}${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'body' })}
+    const area =
+      () => `${HOMECARD.lastHTML(m)}${VISITASK.areaHTML(m)}${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'body' })}
       ${card(`${title('Photos')}${photosHTML({ id: 'v_ph_' + m }, D()['v_ph_' + m])}`)}
       ${own && !hands && field('v_fixed') ? fieldHTML(field('v_fixed')) : ''}
       ${hands || own || (m === 'air' && VISIT.trade() === 'hvac') ? '' : card(`<b>Leave these to ${esc(info.leave[0])}</b><p>${esc(info.leave[1])}</p>`, 'areaLeave')}
@@ -211,7 +223,7 @@ const VISITUI = (() => {
 
   /* ---------------- step 7: the ratings ---------------- */
   function scoreHTML() {
-    if (VISIT.health() === 'yes') return HH.scoreHTML();
+    if (VISIT.health() === 'yes') return HOMECARD.scoreHTML();
     const l = VISIT.areas().map(m => ({ m, r: HH.areaRating(m) }));
     return card(
       `${title('What they called about')}<div>${l.map(({ m, r }) => `<div class="v-row"><div><b>${areaName(m)}</b><small>${esc(r ? r.reason || 'No problems found' : 'Not checked yet')}</small></div>${r ? HH.ratingPill(r.level) : ''}</div>`).join('')}</div>`
@@ -489,12 +501,17 @@ const VISITUI = (() => {
   const SCREENS = {
     v_areas: areasHTML,
     v_score: scoreHTML,
-    v_options: optionsHTML,
+    v_options: s => withPlan(s, optionsHTML()),
     v_close: closeHTML,
-    v_repair: repairHTML,
+    v_repair: s => withPlan(s, repairHTML()),
     v_fix: fixHTML,
   };
-  const stepHTML = s => (SCREENS[s.special] ? SCREENS[s.special]() : '');
+  const withPlan = (s, html) =>
+    planOn() ? `${HOMECARD.planHTML()}<h2 class="sc-then">${esc(ownHead(s))}</h2>${html}` : html;
+  const giving = s => s.key === 'afteryes' && !!HOMECARD.rows().length;
+  const stepHTML = s => (SCREENS[s.special] ? SCREENS[s.special](s) : giving(s) ? HOMECARD.giveHTML() : '');
+  /** The next visit is asked for on the card with the PDF, since it prints there. */
+  const drawn = (s, f) => f.id === 'f_fu' && giving(s);
 
   /* ---------------- the end of the visit ---------------- */
   /** What was priced, for the visit's record: the options they kept, or today's repairs. */
@@ -544,6 +561,7 @@ const VISITUI = (() => {
           .join('; '),
       ],
       ['Found and fixed', d.v_fixed],
+      ...HOMECARD.facts(),
     ];
     if (VISIT.tech()) {
       out.push([
@@ -723,6 +741,7 @@ const VISITUI = (() => {
     head,
     topHTML,
     underHTML,
+    drawn,
     areaHTML,
     stepHTML,
     part,

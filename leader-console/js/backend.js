@@ -240,6 +240,7 @@ const Backend = (() => {
      Every write waits on the device first and is sent in order when there is signal.
      op: {k:'up', t:table, r:row|rows, c:'onConflict cols', ign:true, key}   upsert (ign = keep the first copy)
          {k:'fn', f:'recording?action=start', b:body}                        edge function call (signed in)
+         {k:'file', b:'media', p:'folder/name.jpg', d:'data:image/jpeg;…'}   photo upload (the first copy is kept)
      - Kept in IndexedDB (the old localStorage queue is moved over once). localStorage is only a fallback,
        and a storage-full error is shown in Settings, never swallowed.
      - Network errors, timeouts, 5xx, 429 and expired sign-ins are retried with backoff (2 s up to 60 s)
@@ -526,7 +527,7 @@ const Backend = (() => {
     const e = new Error(label + ': ' + ((error && (error.message || error.msg)) || error || 'failed'));
     e.code = (error && error.code) || '';
     e.status = status != null ? status : error && error.status;
-    if (/jwt expired|invalid jwt|PGRST30[0-3]/i.test(String(e.message) + e.code)) e.expired = true;
+    if (/jwt expired|invalid jwt|"exp" claim|PGRST30[0-3]/i.test(String(e.message) + e.code)) e.expired = true;
     if (
       /failed to fetch|networkerror|network request failed|load failed|fetch failed|ERR_INTERNET|ERR_NETWORK/i.test(
         e.message
@@ -590,6 +591,12 @@ const Backend = (() => {
     );
     return loose.concat([...byKey.values()]);
   }
+  function dataBlob(url) {
+    const s = atob(String(url).split(',')[1] || ''),
+      b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return new Blob([b], { type: 'image/jpeg' });
+  }
   async function send(ops) {
     const op = ops[0],
       ctrl = typeof AbortController !== 'undefined' ? new AbortController() : { abort() {}, signal: undefined };
@@ -606,6 +613,22 @@ const Backend = (() => {
       }
       if (res && res.error) throw errOf(res.error, res.status, op.t);
       return res && res.data;
+    }
+    if (op.k === 'file') {
+      let res;
+      try {
+        res = await withTimeout(
+          sb.storage.from(op.b).upload(op.p, dataBlob(op.d), { contentType: 'image/jpeg', upsert: false }),
+          ctrl
+        );
+      } catch (e) {
+        if (e.timeout) throw e;
+        throw Object.assign(errOf(e, 0, op.b), { network: true });
+      }
+      const err = res && res.error,
+        st = err ? +(err.statusCode || err.status) || (/fetch|network/i.test(err.message || '') ? 0 : null) : null;
+      if (err && st !== 409 && !/already exists/i.test(err.message || '')) throw errOf(err, st, op.b); // sent before: done
+      return null;
     }
     if (op.k === 'fn') {
       let res;
@@ -729,11 +752,13 @@ const Backend = (() => {
     return ASIDE.map(a => ({
       seq: a.seq,
       what:
-        a.k === 'fn'
-          ? 'Server call: ' +
-            String(a.f).split('?')[0] +
-            (/action=([a-z_]+)/.exec(a.f) ? ' (' + /action=([a-z_]+)/.exec(a.f)[1] + ')' : '')
-          : 'Table ' + a.t + ': ' + [].concat(a.r).length + ' row' + ([].concat(a.r).length > 1 ? 's' : ''),
+        a.k === 'file'
+          ? 'A photo for a scorecard'
+          : a.k === 'fn'
+            ? 'Server call: ' +
+              String(a.f).split('?')[0] +
+              (/action=([a-z_]+)/.exec(a.f) ? ' (' + /action=([a-z_]+)/.exec(a.f)[1] + ')' : '')
+            : 'Table ' + a.t + ': ' + [].concat(a.r).length + ' row' + ([].concat(a.r).length > 1 ? 's' : ''),
       error: a.err || '',
       at: a.asideAt || a.at || 0,
     }));
@@ -747,6 +772,12 @@ const Backend = (() => {
   function call(fn, body) {
     if (!on || !me) return;
     queue({ k: 'fn', f: fn, b: body });
+  }
+
+  /** A photo (a JPEG data URL) for the company's private storage. The key keeps the same photo from waiting twice. */
+  function putFile(bucket, path, dataUrl) {
+    if (!on || !me) return;
+    queue({ k: 'file', b: bucket, p: path, d: dataUrl, key: 'file:' + path });
   }
 
   /* ---------- reads (console and phone) ---------- */
@@ -768,6 +799,7 @@ const Backend = (() => {
     status,
     onChange,
     put,
+    putFile,
     call,
     flush: () => {
       flushNow();
