@@ -66,6 +66,7 @@ function persistVisit() {
     recHelp: false,
   });
   Services.store.set(VISIT_KEY, keep);
+  if (window.HOMES) HOMES.keepDemo();
 }
 function restoreVisit() {
   const s = Services.store.get(VISIT_KEY, null);
@@ -182,6 +183,8 @@ function nvValidate(v) {
   if (!v.type) e.type = 'Pick the visit type.';
   if (!v.state || !US_STATES.includes(String(v.state).toUpperCase()))
     e.state = 'Pick the state. It sets the recording consent rules.';
+  if (v.before && !/^[A-Za-z0-9][A-Za-z0-9 #\-\/.]{0,39}$/.test(v.before))
+    e.before = 'Use letters, numbers and dashes only (up to 40).';
   if (v.city && String(v.city).length > 60) e.city = 'City is too long.';
   if (v.last && String(v.last).length > 60) e.last = 'Last name is too long.';
   return e;
@@ -197,8 +200,20 @@ function nvHTML() {
    <label class="lbl"><span>Customer last name <span class="muted">(optional)</span></span><input class="input" id="nvLast" data-nv="last" value="${esc(v.last || '')}" autocomplete="off"></label>${er('last')}
    <div class="nv-row"><label class="lbl" style="flex:2"><span>City</span><input class="input" id="nvCity" data-nv="city" value="${esc(v.city || '')}" autocomplete="off"></label>
     <label class="lbl" style="flex:1"><span>State <span class="star">*</span></span><select class="input" id="nvState" data-nv="state"><option value="">State</option>${US_STATES.map(x => `<option ${String(v.state || '').toUpperCase() === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>${er('city')}${er('state')}
+   ${P.visit ? `<label class="lbl"><span>Last job number at this home <span class="muted">(if they know it)</span></span><input class="input mono" id="nvBefore" data-nv="before" value="${esc(v.before || '')}" autocomplete="off"></label>${er('before')}` : ''}
    ${v.state && window.VS && VS.ALL_PARTY.includes(String(v.state).toUpperCase()) ? `<div class="tip">${esc(String(v.state).toUpperCase())} requires every person's consent before recording.</div>` : ''}
    <div class="nv-foot"><button class="btn" data-act="nvcancel">Cancel</button><button class="btn primary" data-act="nvstart">Start visit</button></div></div>`;
+}
+/** Opens a new visit on this job (from the new-visit form, once js/homes.js has checked the home). */
+function beginVisit(job) {
+  F.timers.forEach(clearTimeout);
+  stopListening();
+  F = freshVisit(job);
+  F.consentState = job.state;
+  NV.open = false;
+  NV.v = { state: job.state };
+  NV.err = {};
+  setView('visit');
 }
 function renderTodayReal() {
   const inProg = F.job && F.job.real && (F.t0 || F.screen !== 'brief');
@@ -220,7 +235,7 @@ function renderTodayReal() {
    <h1 class="hello">${hi}, ${esc(techName().split(' ')[0])}</h1>
    ${inProg ? `<div class="banner ai" style="margin-bottom:20px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Visit in progress:</b> ${esc(F.job.home)} · ${F.screen === 'sync' ? 'wrap-up' : F.screen === 'brief' ? 'not started' : 'step ' + (F.idx + 1)}</span><button class="btn small primary" data-act="resumevisit">Resume</button></div>` : ''}
    ${inProg ? '' : updateBannerHTML()}
-   ${NV.open ? nvHTML() : `<button class="btn primary nv-open" data-act="nvopen" ${inProg && F.t0 && F.screen !== 'sync' ? 'disabled title="Finish the visit in progress first"' : ''}>+ Start a new visit</button>`}
+   ${window.HOMES && HOMES.asking() ? HOMES.askHTML() : NV.open ? nvHTML() : `<button class="btn primary nv-open" data-act="nvopen" ${inProg && F.t0 && F.screen !== 'sync' ? 'disabled title="Finish the visit in progress first"' : ''}>+ Start a new visit</button>`}
    <div class="secthead" style="margin-top:28px"><span>Your visits</span><span>${MYV.rows ? rows.length : ''}</span></div>
    <div class="card visitlist">${
      MYV.rows === null
@@ -418,7 +433,7 @@ Object.assign(ACT, {
     renderToday();
   },
   nvstart: () => {
-    ['job', 'last', 'city', 'state'].forEach(k => {
+    ['job', 'last', 'city', 'state', 'before'].forEach(k => {
       const el = document.querySelector(`[data-nv="${k}"]`);
       if (el) NV.v[k] = el.value.trim();
     });
@@ -450,15 +465,8 @@ Object.assign(ACT, {
       time: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       heat: '',
     };
-    F.timers.forEach(clearTimeout);
-    stopListening();
     applyPendingProc();
-    F = freshVisit(job);
-    F.consentState = stt;
-    NV.open = false;
-    NV.v = { state: stt };
-    NV.err = {};
-    setView('visit');
+    HOMES.start(job, v.before); // asks if we have been here before, then beginVisit
   },
   view: a => setView(a.dataset.v),
   tab: a => setView(a.dataset.v),
@@ -1044,13 +1052,13 @@ setInterval(() => {
 }, 1000);
 
 /* photos: shrink before storing so the saved visit fits on the device */
-function shrinkImage(file) {
+function shrinkImage(file, max) {
   return new Promise(res => {
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const m = 900,
+        const m = max || 900,
           s = Math.min(1, m / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * s);

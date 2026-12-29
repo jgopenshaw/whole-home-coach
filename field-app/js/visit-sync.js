@@ -141,6 +141,8 @@ const VS = (() => {
       Backend.put('interactions', interactionRow(final || {}), 'id', false, 'int:' + iid);
     }
 
+    if (P.visit && window.HOMES) HOMES.save(s); // the scorecard and home plan, for the next visit
+
     // consent (append only)
     const cl = F.consentLog || [];
     if (cl.length > s.cons) {

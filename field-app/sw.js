@@ -2,7 +2,7 @@
    App files: cache first, refreshed in the background, so the app opens with a weak signal.
    Fonts and the speech library (cdn.jsdelivr.net): cached the first time they load, so listening works offline.
    The speech model itself is cached by the speech library (browser cache 'transformers-cache'). process.json and API calls: always network. */
-const VERSION = 'whcoach-field-0.51.0';
+const VERSION = 'whcoach-field-0.52.0';
 const SHELL = [
   './',
   'index.html',
@@ -48,6 +48,9 @@ const SHELL = [
   'js/table-close.js',
   'js/visitui.js',
   'js/visitask.js',
+  'js/scorecard-pdf.js',
+  'js/scorecard.js',
+  'js/homes.js',
   'js/guidance.js',
   'js/exits.js',
   'js/tenancy.js',

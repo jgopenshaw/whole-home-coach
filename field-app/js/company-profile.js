@@ -20,7 +20,17 @@ const COMPANY_FIELDS = [
     group: 'story',
     kind: 'text',
     max: 120,
-    used: 'Step 3, Introduction',
+    used: 'Step 3, Introduction, and the scorecard PDF',
+  },
+  {
+    key: 'company_phone',
+    label: 'Phone number for homeowners',
+    marker: 'our phone number',
+    group: 'story',
+    kind: 'text',
+    max: 30,
+    placeholder: '(555) 010-0100',
+    used: 'The scorecard PDF',
   },
   {
     key: 'typical_appointment_length',
@@ -177,6 +187,7 @@ const COMPANY_GROUPS = [
 // The sample company only (demo mode). Three are left empty so the "Fill this in" markers show.
 const COMPANY_DEMO = {
   company_name: 'Demo Home Services',
+  company_phone: '(555) 010-0100',
   typical_appointment_length: 'about 90 minutes',
   company_story_facts:
     'Family owned since 1998. Everyone we send is a full-time employee, background-checked. Weekly training for every tech.',

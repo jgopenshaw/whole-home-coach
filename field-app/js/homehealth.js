@@ -836,6 +836,30 @@
       all: !PER.has(m) || l.length === units().length,
     };
   }
+  /**
+   * What the scorecard says about one area (js/scorecard.js in the field app): a line for each system, or one line.
+   * found: the biggest thing seen or measured, '' when nothing was; age: how old it is, whether or not that matters yet.
+   */
+  function areaRows(m) {
+    const per = PER.has(m);
+    return (per ? units() : [null])
+      .map((x, u) => {
+        const r = scoreMod(m, per ? u : undefined);
+        if (!r) return null;
+        const d = md(m, per ? u : undefined),
+          k = m === 'water' ? 'softAge' : ['hvac', 'wh', 'elec'].includes(m) ? 'age' : '',
+          seen = r.f.find(f => !f.age);
+        return {
+          k: per ? `${m}:${u}` : m,
+          m,
+          unit: per && units().length > 1 ? unitName(u) : '',
+          level: level(r),
+          found: seen ? seen.t : '',
+          age: k && fieldsOf(m).some(f => f.k === k && shown(f, d)) ? n(d[k]) : null,
+        };
+      })
+      .filter(Boolean);
+  }
   const daysLeft = s => (shownEst() ? Math.max(1, Math.ceil((shownEst().until - Date.now()) / DAY)) : s.days);
 
   /** The estimate as they see it: what is in it, what is free, and the money. */
@@ -1747,6 +1771,7 @@
     freezeOptions,
     optionMoney,
     areaRating,
+    areaRows,
     ratingPill,
     scoreHTML,
     findingLine,
