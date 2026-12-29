@@ -4,7 +4,7 @@ The Question Engine gives the rep or tech one next question at a time, built fro
 
 **Core belief:** customers believe what they say, not what we tell them. So the engine helps the homeowner name their own problems, who they affect, and what happens if nothing changes.
 
-The code is seven files, `js/questions*.js`, shared and identical in both apps (the list is at the top of `js/questions.js`). The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
+The code is eight files, `js/questions*.js`, shared and identical in both apps (the list is at the top of `js/questions.js`). The server gets the same rules through `scripts/gen-server-rules.mjs`, in `backend/supabase/functions/rescore/rules.gen.ts`. The functions are pure: no screen, no network. The tests are in `tests/questions-unit.mjs` and run in CI.
 
 Reps use it in two places: the **live Next question card** on the visit screen, and **practice questions** on the Coaching page (both below). On live visits the AI can word the question better (below); these rules are its guard and its fallback.
 
@@ -54,6 +54,34 @@ These are asked before the inspection, each in the wording for this buyer type.
 | Household | Who in the house has the hardest time when it's hot? |
 
 Dust replaced allergies on purpose. Dust affects both the people and the system, so a later finding (a clogged coil, worn blower bearings, a dirty return) ties back to the homeowner's own words. Allergies and sneezing usually come up on their own.
+
+## The Whole-Home Visit: from their reason to the whole home (0.51.0)
+
+This template asks in its own order (`js/questions-visit.js`, drawn by the field app's `js/visitask.js`). The process is
+`WHOLE_HOME_VISIT.md`, "From their reason to the whole home". Every other template asks what it always did.
+
+| Stage | What the coach asks | It moves on when |
+|---|---|---|
+| Their reason | The lead card's question, then the ladder on what they called about | The ladder reaches Fix, or the person taps "They're done talking about this" |
+| The bridge | Their words back, then permission | A tap on yes or no. Never a guess from the transcript |
+| The home story | How long here, how long they'll stay, what's been replaced, what's next | All four are asked |
+| Every trade | One open question for each area, in this lead's order | Every area is asked, came up by itself, was tapped, or is left for the walk |
+| Open doors | The ladder on a problem they opened up about, to Future, before the next area | Future, or nothing left to ask |
+| Back to their reason | Their reason first, then what matters most | They say yes to the summary |
+
+- **After that,** salespeople get the Qualify questions. Technicians, plumbers and electricians never do.
+- **One topic per area.** "Upstairs is hot" and "it's loud" are both heating and cooling. A word that could mean several
+  areas ("leak") counts only when the rest of the sentence says which.
+- **A no to the health check** (step 4) leaves two stages: their reason, and back to it. A no to the bridge does the same
+  and keeps their yes to the health check.
+- **Safety and comfort first.** No cooling, or something unsafe, holds the bridge until the person taps "It's handled".
+- **The order of the areas** is `LeadCards.talk`: the process's order, or the card's own once a manager changes its order.
+- **The turnover prompt** (technicians, plumbers, electricians): they ask what a new one costs, a repair reaches the repair
+  limit, or a system reaches its Turnover rules age. It never shows a price.
+- **What is kept:** taps are flags in `field_data.data.v_q`, and the areas in `v_talk`. Neither holds their words.
+- **The score** counts their reason and, after a yes, the other six areas. A tap doesn't count. Visits saved before 0.51.0
+  have no `v_talk` and score as they did.
+- **AI wording** is used only on the ladder, for heating and cooling or dust, and only when it stays on that area.
 
 ## Buyer types change the questions, never the rules
 

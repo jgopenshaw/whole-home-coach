@@ -514,6 +514,39 @@ Deno.test('discovery: scored from the conversation, with no customer words kept'
   for (const m of d.items.missed)
     ok(m.moment && m.topic && !/"/.test(m.ask || ''), 'a missed door is a moment, a topic and a quote-free question');
 });
+Deno.test('discovery: The Whole-Home Visit counts their reason, and the other areas after a yes', () => {
+  const lines = [
+    ['employee', 'What are you noticing that made you think about the ducts?'],
+    ['customer', "There's dust everywhere."],
+    ['employee', 'How long has that been going on?'],
+    ['customer', 'About two years.'],
+    ['employee', 'How well is your hot water keeping up?'],
+    ['customer', 'It runs out before the second shower.'],
+  ];
+  const must = (data: Record<string, unknown>) =>
+    scoreVisit({
+      interaction: { track: 'tech', started_at: T0 },
+      field_data: { data },
+      segments: lines.map(([speaker, text], i) => ({
+        id: i,
+        source: 'device_live',
+        start_ms: i * 4000,
+        speaker,
+        text,
+      })),
+    }).scores.find(s => s.scorecard === 'discovery')!.items.must as { label?: string; asked: boolean }[];
+  const v_talk = { reason: ['air'], order: ['air', 'hvac', 'ins', 'elec', 'wh', 'water', 'plumb'] };
+  const yes = must({ v_talk, v_health: 'Yes, go ahead', v_q: { bridge: 'yes' } });
+  eq(yes.length, 7, 'all seven areas');
+  eq(
+    yes.filter(m => m.asked).map(m => m.label),
+    ['Air and ducts', 'Water heater'],
+    'what they talked about'
+  );
+  eq(must({ v_talk, v_health: 'No, just what I called about' }).length, 1, 'only their reason');
+  eq(must({ v_health: 'Yes, go ahead' }).filter(m => m.label).length, 0, 'a visit from before scores as it did');
+});
+
 Deno.test('discovery: none when the employee asked no questions', () => {
   const out = scoreVisit(
     visit({

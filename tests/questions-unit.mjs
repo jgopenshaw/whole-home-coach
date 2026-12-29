@@ -18,6 +18,7 @@ const FILES = [
   'questions-discovery.js',
   'questions-practice.js',
   'questions-expert.js',
+  'questions-visit.js',
   'questions-written.js',
   'questions.js',
 ];
@@ -1120,6 +1121,8 @@ ok(
     [5, 75, 76],
     [5, 80, 88],
     [5, 90, 92],
+    [5, 110, 115], // The Whole-Home Visit
+    [5, 120, 123],
     [7, 1, 12],
     [8, 1, 18],
     [9, 1, 7],
@@ -1679,6 +1682,246 @@ ok(
   ok(
     'the closest one in the template',
     Q.closest({ text: BED, stage: 'ladder', rung: 'effect' }).text === 'How does that affect {{person}}?'
+  );
+}
+
+/* ---------- The Whole-Home Visit (0.51.0): from their reason to the whole home ---------- */
+{
+  vm.runInContext(readFileSync(join(root, 'field-app/js/lead-cards.js'), 'utf8'), ctx, { filename: 'lead-cards.js' });
+  const LC = ctx.window.LeadCards,
+    H = text => ({ sp: 'H', text });
+  const visitFor = (id, o) => {
+    const c = LC.byId(id);
+    return Object.assign(
+      { reason: LC.reasonAreas(c), order: LC.talk(c), say: c.say, ask: c.ask, health: 'yes', bridge: '' },
+      o
+    );
+  };
+  /** One whole Discovery: the rep asks what the coach suggests, `answer(r)` is what they say. */
+  function walk(id, o = {}) {
+    const visit = visitFor(id, o.visit),
+      x = { key: 'discovery', visit, vals: {}, done: {} },
+      s = Q.newState({ track: o.track || 'tech', month: 7, buyer: o.buyer }),
+      out = [];
+    Q.setExpert(s, x);
+    for (const l of o.before || []) Q.update(s, l);
+    for (let i = 0; i < 60; i++) {
+      const r = Q.next(s);
+      if (!r) break;
+      out.push(r);
+      if (r.yesNo) {
+        if (r.yesNo === 'bridge') out.reasonRung = Object.values(s.topics).map(T => T.rung);
+        visit[r.yesNo] = (o.say || {})[r.yesNo] || 'yes';
+        Q.setExpert(s, x);
+        continue;
+      }
+      Q.update(s, { sp: 'R', text: [r.before, r.question].filter(Boolean).join(' ') });
+      Q.update(s, H((o.answer && o.answer(r)) || (r.visitStage === 'story' ? 'Eleven years.' : 'About the same.')));
+    }
+    out.s = s;
+    return out;
+  }
+  const stages = l => l.map(r => r.visitStage).filter((x, i, a) => x !== a[i - 1]);
+  const areasOf = l => l.filter(r => r.visitStage === 'trades').map(r => r.area);
+
+  // docs/WHOLE_HOME_VISIT.md, "The order of the trades"
+  const ORDER = {
+    tuneup: 'air,ins,elec,wh,plumb,water',
+    duct: 'hvac,ins,elec,wh,water,plumb',
+    ins: 'hvac,air,elec,wh,plumb,water',
+    repair: 'air,ins,elec,wh,plumb,water',
+    replace: 'air,ins,elec,wh,plumb,water',
+    plumbing: 'plumb,water,elec,hvac,air,ins',
+    water: 'wh,plumb,elec,hvac,air,ins',
+    electrical: 'hvac,wh,air,ins,plumb,water',
+  };
+  for (const [id, order] of Object.entries(ORDER))
+    for (const track of ['tech', 'sales']) {
+      const l = walk(id, { track });
+      ok(`visit: ${id} (${track}) asks about the areas in its order`, areasOf(l).join() === order, areasOf(l));
+      ok(
+        `visit: ${id} (${track}) keeps the order of the stages`,
+        stages(l).join() ===
+          ['reason', 'bridge', 'story', 'trades', 'back'].concat(track === 'sales' ? 'qualify' : [], 'after').join(),
+        stages(l)
+      );
+      ok(`visit: ${id} (${track}) reaches Fix before the bridge`, (l.reasonRung || []).includes('fix'), l.reasonRung);
+      const asks = l.filter(r => !r.yesNo).map(r => r.question);
+      const bad = asks.filter(t => !Q.checkQuestion(t, { stage: 'uncover', qualify: true }).ok);
+      ok(`visit: ${id} (${track}) asks only questions that pass the rules`, !bad.length, bad);
+      ok(`visit: ${id} (${track}) never asks the same thing twice`, new Set(asks).size === asks.length, asks);
+      const money = l.filter(r => /investment|budget|afford|worth to you/i.test(r.question)).map(r => r.visitStage);
+      ok(
+        `visit: ${id} (${track}) keeps money for Qualify`,
+        money.every(x => x === 'qualify'),
+        money
+      );
+    }
+  ok(
+    'visit: a card whose order was changed in Admin is followed as it is',
+    LC.talk(
+      Object.assign(LC.clone(LC.byId('repair')), {
+        first: ['hvac', 'water'],
+        then: ['wh', 'elec', 'air', 'ins', 'plumb'],
+      })
+    ).join() === 'hvac,water,wh,elec,air,ins,plumb'
+  );
+
+  // the done-when: a duct cleaning call, there and back
+  const says = r =>
+    ({
+      facts: 'About two years.',
+      effect: "My son's allergies are worse.",
+      future: 'It gets worse.',
+      fix: "He'd sleep.",
+    })[r.rung] ||
+    { wh: 'The hot water is a nightmare. It runs out before the second shower.' }[r.area] ||
+    (r.id === 'visit.open0' ? "There's dust everywhere." : null);
+  const duct = walk('duct', { answer: says });
+  ok(
+    'visit: "dust everywhere" goes through all six stages',
+    stages(duct).join() === 'reason,bridge,story,trades,doors,trades,back,after',
+    stages(duct)
+  );
+  ok(
+    'visit: the bridge says their words back',
+    /^You said ‘dust everywhere\.’/.test(duct.find(r => r.yesNo === 'bridge').question)
+  );
+  const doors = duct.filter(r => r.visitStage === 'doors');
+  ok(
+    'visit: the open door is climbed to Future and no further',
+    doors.map(r => r.rung).join() === 'facts,effect,future' && doors.every(r => r.topic === 'hot_water'),
+    doors.map(r => [r.topic, r.rung])
+  );
+  ok(
+    'visit: and back to the dust, before anything else',
+    duct.find(r => r.yesNo === 'recap').question ===
+      'You called about the duct cleaning, and you said ‘dust everywhere.’ You also told me ‘the hot water is a nightmare.’ Did I get that right?',
+    duct.find(r => r.yesNo === 'recap').question
+  );
+
+  // what they brought up counts; a no is a no
+  const early = walk('duct', { before: [H('The breaker trips all the time, and our water tastes like chlorine.')] });
+  ok(
+    'visit: an area they brought up is not asked again',
+    areasOf(early).join() === 'hvac,ins,wh,plumb',
+    areasOf(early)
+  );
+  ok(
+    'visit: and its open door waits for the bridge',
+    stages(early).indexOf('doors') > stages(early).indexOf('bridge'),
+    stages(early)
+  );
+  ok(
+    'visit: no to the health check stays on their reason',
+    stages(walk('duct', { visit: { health: 'no' } })).join() === 'reason,back,after'
+  );
+  ok(
+    'visit: no to the bridge goes back to their reason',
+    stages(walk('duct', { say: { bridge: 'no' } })).join() === 'reason,bridge,back,after'
+  );
+  ok('visit: the rest can wait for the walk', !areasOf(walk('duct', { visit: { walk: true } })).length);
+  const calm = walk('duct', { buyer: 'Not engaged', answer: says });
+  ok(
+    'visit: nobody is bridged before Fix, whatever the buyer type',
+    (calm.reasonRung || []).includes('fix'),
+    calm.reasonRung
+  );
+  {
+    const s = Q.newState({ track: 'tech', month: 7 }),
+      x = { key: 'discovery', visit: visitFor('duct', { done: true }), vals: {}, done: {} };
+    Q.setExpert(s, x);
+    Q.next(s);
+    Q.update(s, { sp: 'R', text: 'While I’m here, would it be ok if I asked about a few other things in the home?' });
+    Q.update(s, H('Sure.'));
+    ok('visit: only a tap crosses the bridge', Q.next(s).yesNo === 'bridge');
+    Q.update(s, H('Wait, there is a burning smell in the garage.'));
+    ok('visit: something unsafe comes first', Q.next(s) === null && s.hold.kind === 'unsafe', s.hold);
+    s.hold = null;
+    ok('visit: and then the bridge again', Q.next(s).yesNo === 'bridge');
+  }
+
+  // what an answer is about
+  const st = Q.newState({ track: 'tech' });
+  Q.setVisit(st, visitFor('duct'));
+  const HEARD = [
+    ['The hot water runs out.', 'hot_water'],
+    ['There is a leak.', ''],
+    ['There is a leak under the kitchen sink.', 'plumbing'],
+    ['The lights flicker in the kitchen.', 'electrical'],
+    ['Our water tastes like chlorine.', 'water_quality'],
+    ['We never added insulation.', 'insulation'],
+    ['Upstairs is hot, but the hot water is fine.', 'system,hot_water'],
+    ['The smoke detectors chirp.', ''],
+    ['We have solar panels and a hot tub.', ''],
+    ['Dust everywhere.', 'dust'],
+    ['The AC drain line was wet.', 'system'],
+  ];
+  for (const [text, want] of HEARD)
+    ok(`visit: hears "${text}"`, Q.topicsOf(text, st).join() === want, Q.topicsOf(text, st));
+  ok('visit: other templates hear what they always did', Q.topicsOf('We never added insulation.').join() === '');
+  const holds = text => {
+    const s = Q.newState({ track: 'tech' });
+    Q.setVisit(s, visitFor('repair'));
+    Q.update(s, H(text));
+    return (s.hold || {}).kind || '';
+  };
+  for (const [text, want] of [
+    ['We have no cooling.', 'cooling'],
+    ['The AC stopped last night.', 'cooling'],
+    ['The AC quit two summers ago.', ''],
+    ['I smell gas by the water heater.', 'unsafe'],
+    ['The outlet sparked.', 'unsafe'],
+    ['There is no burning smell.', ''],
+    ['We have no complaints.', ''],
+  ])
+    ok(`visit: safety first for "${text}"`, holds(text) === want, holds(text));
+  for (const [text, want] of [
+    ['What would a new one run me?', true],
+    ['How much does it cost to replace it?', true],
+    ['What did the new roof look like?', false],
+    ['How much is the tune-up?', false],
+    ['When was it replaced?', false],
+  ])
+    ok(`visit: "${text}" ${want ? 'is' : 'is not'} about the price of a new one`, Q.asksNew(text) === want);
+
+  // the score after the visit
+  const lines = [
+    ['R', 'What are you noticing that made you think about the ducts?'],
+    ['H', "There's dust everywhere."],
+    ['R', 'How long has that been going on?'],
+    ['H', 'Two years.'],
+    ['R', 'How is that affecting you?'],
+    ['H', 'I clean twice a week.'],
+    ['R', 'How well is your hot water keeping up?'],
+    ['H', "It's fine."],
+  ].map(([sp, text]) => ({ sp, text }));
+  const data = {
+    v_talk: { reason: ['air'], order: LC.talk(LC.byId('duct')) },
+    v_health: 'Yes, go ahead',
+    v_q: { bridge: 'yes' },
+  };
+  const must = d => Q.discoveryScore(lines, { track: 'tech', visit: Q.visitOf(d) }).must;
+  ok(
+    'visit: the score counts the seven areas after a yes',
+    must(data).length === 7 &&
+      must(data)
+        .filter(m => m.asked)
+        .map(m => m.label)
+        .join() === 'Air and ducts,Water heater',
+    must(data)
+  );
+  ok(
+    'visit: and only their reason after a no',
+    must(Object.assign({}, data, { v_health: 'No, just what I called about' })).length === 1
+  );
+  ok(
+    'visit: a tapped area does not raise the score',
+    must(Object.assign({}, data, { v_q: { bridge: 'yes', marks: { plumb: true } } })).filter(m => m.asked).length === 2
+  );
+  ok(
+    'visit: earlier visits and other templates score as before',
+    Q.visitOf({ v_health: 'Yes, go ahead' }) === null && Q.visitOf(null) === null
   );
 }
 console.log(`${n - fails.length}/${n} passed`);

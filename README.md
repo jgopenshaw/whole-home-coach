@@ -56,6 +56,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Questions for the whole home (new in 0.51.0)
+
+- **Discovery in The Whole-Home Visit has six stages:** their reason, the bridge, the home story, every trade, open doors, and back to their reason. The coach never brings up the rest of the home before their reason is finished, or without a yes.
+- **One question for each area,** in the order that fits why they called. Areas they already brought up are skipped, and the areas nobody asked about always show. What isn't asked at the table comes up in step 6 when that area opens.
+- **Safety first:** no cooling or something unsafe holds everything else until it's handled.
+- **Set up a salesperson:** technicians, plumbers and electricians get a prompt when the homeowner asks what a new one costs, a repair reaches the limit, or a system reaches its age. No price shows.
+- The question score after the visit counts the same areas on the iPad, the console and the server. No migration.
+- See docs/QUESTION_ENGINE.md. Tests: `tests/browser/visit-questions-e2e.mjs`, `tests/questions-unit.mjs`.
+
 ## The Whole-Home Visit template (new in 0.50.0)
 
 - **Two new built-in templates** with the 12 steps: one for salespeople, one for technicians, plumbers and electricians. Both are built on The Expert in the Room. Neither is on until a leader picks **Use on phones**. The older templates work as before.

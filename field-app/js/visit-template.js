@@ -20,43 +20,38 @@
 const VISIT_IDS = { tech: 'tpl_visit_tech', sales: 'tpl_visit_sales' };
 const VISIT_HEALTH = { yes: 'Yes, go ahead', no: 'No, just what I called about' };
 const VISIT_IF_YES = { id: 'v_health', is: [VISIT_HEALTH.yes] };
+const VISIT_IF_WIDE = { id: 'v_wide', is: ['yes'] }; // and no "no" to the bridge in step 5 (VISIT.sync)
 
-/* What each area is in this visit: what to look at, what stays with someone trained for it, and the one question to ask. */
+/* What each area is in this visit: what to look at, and what stays with someone trained for it. The question
+   to ask about each one is in js/questions-visit.js. */
 const VISIT_AREAS = {
   hvac: {
     look: 'Age on the label, condition outside, water stains, filter',
     leave: ['a technician', 'Opening the equipment, readings and diagnosis'],
-    ask: 'Which room is the hardest to keep comfortable?',
   },
   air: {
     look: 'Return, noise, filter size and condition',
     leave: ['a technician', 'Duct condition, leakage and airflow'],
-    ask: 'How much dust do you notice building up between cleanings?',
   },
   wh: {
     look: 'Age on the label, rust, water around the pan',
     leave: ['a plumber', 'Pressure, venting, gas and the relief valve'],
-    ask: 'How well is your hot water keeping up?',
   },
   plumb: {
     look: 'Stains, visible pipe type, main shutoff',
     leave: ['a plumber', 'Testing, opening walls and any repair'],
-    ask: 'When something leaks, where does it usually happen?',
   },
   water: {
     look: 'Scale on fixtures, age of a softener or filter',
     leave: ['someone approved for water', 'The water test'],
-    ask: 'How do you feel about the water in your home?',
   },
   elec: {
     look: 'Panel brand and age from the outside, labels, scorch marks, buzzing',
     leave: ['an electrician', 'Removing the cover, testing and any repair'],
-    ask: 'What’s your experience been with breakers tripping or lights flickering?',
   },
   ins: {
     look: 'Depth and coverage from the attic opening, if it’s safe',
     leave: ['the insulation crew', 'Entering the attic, air sealing and sizing'],
-    ask: 'How does the upstairs feel compared with downstairs in the summer?',
   },
 };
 /* The areas each technician works on. They only look at the rest. */
@@ -187,29 +182,42 @@ function visitSeed(track) {
   });
 
   step('discovery', {
-    goal: 'Climb the ladder on their reason first, so they see the size of the problem in their own words. With a yes to the health check, widen to the home.',
-    coach:
-      'Stay on their reason until its ladder is finished: Facts → Effect → Future → Fix. Then use the bridge and ask how they plan to take care of the home. No budget questions before Qualify.',
+    head: 'Start with their reason',
+    goal: 'Start with their reason and climb the ladder on it. Then ask permission, and ask one question about each part of the home.',
+    coach: sales
+      ? 'Stay on their reason until its ladder is finished: Facts → Effect → Future → Fix. Then ask permission and widen to the home. Come back to their reason before you qualify. No budget questions before that.'
+      : 'Stay on their reason until its ladder is finished: Facts → Effect → Future → Fix. Then ask permission and widen to the home. Come back to their reason before you look at anything.',
     keyLines: [
       'How long has that been going on?',
       'When you say “{{quote}},” what does that look like?',
       'How does that affect {{person}}?',
       'If nothing changes, where do you see that heading?',
       'If that were fixed, what would be different for you?',
-      'If they said yes to the health check: {{lead_bridge}}',
-      'If they said yes to the health check: For most families, their home is the biggest investment they have. Can I ask you a few questions about how you’re planning to take care of it?',
-      'If they said yes to the health check: What have you already replaced or updated, and what’s next on your list?',
-      'If they said yes to the health check: What would you hate to have fail without any warning?',
       'You mentioned {{top_pain}}, {{pain_2}} and {{pain_3}}. Did I get that right?',
     ],
     exit: Object.assign({}, at.discovery.exit, {
-      text: 'All must-asks asked, their main problem has reached Future (ideally Fix), and the summary is confirmed.',
+      text: 'Their reason has reached Fix, every area is asked about or left for the walk, and they confirmed your summary.',
     }),
-    set: { e_situation: { label: 'Current situation: how long it’s been going on, how long here, who lives here' } },
+    watchOuts: [
+      'Asking about the rest of the home before their reason is finished',
+      'Asking about it without a yes',
+    ].concat(at.discovery.watchOuts),
+    drop: sales ? [] : ['e_qualify', 'e_timing', 'e_others', 'e_budget'],
+    set: {
+      e_situation: { label: 'Current situation: how long it’s been going on, how long here, who lives here' },
+      e_mustasks: {
+        label: 'Ask one question about each area, or finish them during the walk',
+        when: VISIT_IF_WIDE,
+      },
+      e_ladder: { label: 'Climb the ladder on their reason: Facts → Effect → Future → Fix' },
+      e_summary: { label: 'Come back to their reason, summarize, and get a yes' },
+    },
     add: [
-      t('v_home_story', 'Ask about the home: how long they’ll stay, what’s been replaced, what’s next', ifYes),
+      t('v_home_story', 'Ask about the home: how long they’ll stay, what’s been replaced, what’s next', {
+        when: VISIT_IF_WIDE,
+      }),
       field('longtext', 'v_home_plans', 'Their plans for the home, in their words', {
-        when: VISIT_IF_YES,
+        when: VISIT_IF_WIDE,
         demo: 'Staying at least ten years. The roof was done in 2021, the kitchen is next.',
       }),
     ],
@@ -221,7 +229,7 @@ function visitSeed(track) {
     goal: 'Look at their problem first, with them beside you. Then check the rest of the home, if they said yes.',
     coach:
       'Invite them along: “Come with me. You know this house better than I do.” Say what you see, not what’s wrong.',
-    keyLines: [],
+    keyLines: ['If they said yes to the health check: {{lead_bridge}}'],
     checkIn: {
       q1: 'You looked thoroughly and started with what they called about.',
       q2: 'Their reason is handled or diagnosed, and every area is rated.',
@@ -460,7 +468,7 @@ function visitSeed(track) {
     visit: true,
     name: `The Whole-Home Visit: ${sales ? 'Salespeople' : 'Technicians, plumbers and electricians'} (12 steps)`,
     version: 1,
-    rev: 1,
+    rev: 2,
     parts: X.parts,
     questions3: X.questions3,
     steps: X.steps.flatMap(s => (s.key === 'assessment' && !sales ? [s].concat(visitTuneUp()) : [s])),
@@ -515,6 +523,26 @@ const VISIT = (() => {
   /** Both check-in questions are a yes. Before that, no price shows anywhere in this visit. */
   const pricesOpen = () => data().e_yes_company === 'Yes' && data().e_yes_solution === 'Yes';
 
+  /** What the question coach needs (js/questions-visit.js): why they called, the areas in this lead's order, what they
+      agreed to, and what the person tapped in step 5 (v_q: flags only, never their words). */
+  function talk() {
+    if (!active()) return null;
+    const c = card(),
+      q = data().v_q || {};
+    return {
+      reason: LeadCards.reasonAreas(c),
+      order: LeadCards.talk(c),
+      say: c ? c.say : '',
+      ask: c ? c.ask : '',
+      health: health(),
+      bridge: q.bridge || '',
+      done: !!q.done,
+      walk: !!q.walk,
+      recap: q.recap || '',
+      marks: q.marks || {},
+    };
+  }
+
   /** Answers that follow from the others. extra: more of them from the field app's own screens (js/visitui.js). */
   function sync(extra) {
     if (!active()) return;
@@ -524,6 +552,9 @@ const VISIT = (() => {
     if (!d.v_lead) delete d.__lead;
     else if (!d.__lead || d.__lead.id !== d.v_lead) set('__lead', LeadCards.byId(d.v_lead));
     set('v_full', fullTuneUp() ? 'yes' : '');
+    const t = talk();
+    set('v_wide', t.health === 'yes' && t.bridge !== 'no' ? 'yes' : '');
+    set('v_talk', t.reason.length ? { reason: t.reason, order: t.order } : null); // the score is worked out from these later
     for (const [k, v] of Object.entries(extra || {})) set(k, v);
   }
   return {
@@ -541,6 +572,7 @@ const VISIT = (() => {
     fullTuneUp,
     tuneUp,
     pricesOpen,
+    talk,
     sync,
   };
 })();

@@ -118,6 +118,13 @@ const LEAD_DEFAULTS = {
     },
   ],
 };
+/* The order to talk about the other areas in Discovery (docs/WHOLE_HOME_VISIT.md, "The order of the trades"), where it
+   isn't the order to check them in. A card whose order was changed in Admin is followed as it is. */
+const LEAD_TALK = {
+  ins: ['hvac', 'air', 'elec', 'wh', 'plumb', 'water'],
+  repair: ['air', 'ins', 'elec', 'wh', 'plumb', 'water'],
+  replace: ['air', 'ins', 'elec', 'wh', 'plumb', 'water'],
+};
 /* What the booking says, for the standard cards. The first match wins, so the most specific reasons come first. */
 const LEAD_BOOKED = [
   ['duct', /\bducts?\b.*\bclean|\bclean\w*\b.*\bducts?\b|\bair ?ducts?\b/i],
@@ -252,6 +259,14 @@ const LeadCards = (() => {
   /** Every area in this card's order. Without a card, the standard order. */
   const order = c => (c ? c.first.concat(c.then) : areas.slice());
 
+  /** The order to ask about the areas in Discovery. */
+  function talk(c) {
+    const own = c && LEAD_TALK[c.id],
+      std = own && LEAD_DEFAULTS.cards.find(d => d.id === c.id);
+    const same = std && order(card(std)).join() === order(c).join();
+    return same ? reasonAreas(c).concat(own.filter(a => !reasonAreas(c).includes(a))) : order(c);
+  }
+
   return {
     KEY,
     MAX,
@@ -265,6 +280,7 @@ const LeadCards = (() => {
     suggest,
     reasonAreas,
     order,
+    talk,
     clone,
     source: () => source,
     useLocal,

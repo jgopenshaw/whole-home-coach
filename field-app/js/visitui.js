@@ -59,11 +59,13 @@ const VISITUI = (() => {
       F.chosen = pick ? pick.id : null;
     }
     VISIT.sync(out);
+    if (window.QEUI) QEUI.sync(s); // every step listens: an area they bring up on the walk counts
   }
   const openQuestion = () => (D().e_open && D().e_open !== 'None' ? 'Still open: ' + low(D().e_open) : '');
 
   /* ---------------- headings ---------------- */
   function head(s) {
+    if (s.key === 'discovery') return VISITASK.head();
     if (s.special === 'v_options') {
       const n = HH.options().length;
       return n === 3 ? CT(s.head) : n === 2 ? 'Which of these fits best?' : 'What you called about';
@@ -73,7 +75,8 @@ const VISITUI = (() => {
   }
 
   /* ---------------- step 1: why they called ---------------- */
-  function topHTML(s) {
+  const topHTML = s => VISITASK.topHTML(s) + leadHTML(s);
+  function leadHTML(s) {
     if (!s.fields.some(f => f.type === 'lead')) return '';
     const booked = J().booked,
       picked = VISIT.card(),
@@ -184,12 +187,11 @@ const VISITUI = (() => {
       info = VISIT_AREAS[m],
       tabs = parts(m);
     const h = m === 'hvac' && hands ? 'Full tune-up' : hands ? 'Look, then test' : own ? 'Your trade' : 'Look only';
-    const area = () => `${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'body' })}
+    const area = () => `${VISITASK.areaHTML(m)}${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'body' })}
       ${card(`${title('Photos')}${photosHTML({ id: 'v_ph_' + m }, D()['v_ph_' + m])}`)}
       ${own && !hands && field('v_fixed') ? fieldHTML(field('v_fixed')) : ''}
       ${hands || own || (m === 'air' && VISIT.trade() === 'hvac') ? '' : card(`<b>Leave these to ${esc(info.leave[0])}</b><p>${esc(info.leave[1])}</p>`, 'areaLeave')}
-      ${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'rating' })}
-      <div class="cue">${say('Ask while you’re here', `“${esc(info.ask)}”`)}</div>`;
+      ${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'rating' })}`;
     const inside =
       p.special === 'hh'
         ? p.hh === m
@@ -203,7 +205,7 @@ const VISITUI = (() => {
       ${recBarHTML()}<div class="ph-body">${recPanelHTML()}${guideHTML()}${cueHTML()}
       ${F.flags.safety ? `<div class="banner fail"><b>Safety hold.</b>&nbsp;${esc(LEAD)} has been alerted. Follow their instructions in Coach.</div>` : ''}
       ${tabs.length ? `<div class="chips" id="areaParts" role="group" aria-label="Parts">${tab('', 'System', !!HH.areaRating(m))}${tabs.map(t => tab(t.id, t.name, t.done)).join('')}</div>` : ''}
-      ${inside}</div>
+      ${VISITASK.topHTML(s)}${inside}</div>
       <div class="ph-foot"><button class="coachbtn" data-act="coach" aria-label="Live coach">Coach${F.unread ? `<span class="badge">${F.unread}</span>` : ''}</button><button class="btn primary" data-act="varea" data-m="">Back to the areas</button></div>`;
   }
 
@@ -450,7 +452,7 @@ const VISITUI = (() => {
       `${title('You can fix this today', pill(Trades.name(VISIT.trade()), 'info'))}<div>${l.map(r => repairRow(r, r.mine ? btn('vrepairdel', 'Remove', `data-id="${esc(r.id)}" aria-label="Remove ${esc(r.name)}"`) : '')).join('') || note('No repair written down yet.')}</div>${v.repair ? adding : btn('vrepairadd', 'Add a repair')}${note('The price opens in step 10, after two yeses in step 9.')}`,
       'repairs'
     )}
-    <section class="q" id="turnover">${title('Turn this over')}${over
+    <section class="q" id="turnover">${title('Turn this over')}${VISITASK.savedHTML()}${over
       .map(
         x =>
           `<div class="v-row"><div><b>${areaName(x.m)}</b><small>${esc(x.r.reason)}</small></div>${HH.ratingPill(x.r.level)}</div>`
@@ -716,6 +718,20 @@ const VISITUI = (() => {
     if ((e.target.dataset || {}).vprice) rerender();
   });
 
-  return { prepare, head, topHTML, underHTML, areaHTML, stepHTML, part, demoFill, tiers, facts, syncItems, summary };
+  return {
+    prepare,
+    head,
+    topHTML,
+    underHTML,
+    areaHTML,
+    stepHTML,
+    part,
+    repairs,
+    demoFill,
+    tiers,
+    facts,
+    syncItems,
+    summary,
+  };
 })();
 window.VISITUI = VISITUI;
