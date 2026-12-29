@@ -59,7 +59,8 @@ const TABLEREQ = (() => {
       try {
         const { error } = await db().rpc('answer_table_close', { p_id: id, p_approve: yes });
         done = !error;
-        if (error) err[id] = cap(error.message || 'That did not save') + '.';
+        if (error)
+          err[id] = error.code ? cap(error.message) + '.' : 'That did not save. Check the connection and try again.';
       } catch (e) {
         err[id] = 'That did not save. Check the connection and try again.';
       }

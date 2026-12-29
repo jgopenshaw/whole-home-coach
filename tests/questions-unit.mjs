@@ -1093,6 +1093,16 @@ ok(
   };
   const idsOf = list => list.map(r => r.id);
 
+  // The Whole-Home Visit: no price range before the check-in, and no office call in the upfront contract
+  for (const [key, id] of [
+    ['options', 'x8.10'],
+    ['introduction', 'x3.08'],
+  ]) {
+    const asked = visit =>
+      idsOf(play(step(key, { values: VALS, visit, kept: ['comfort', 'bills', 'air'] }), [], 80)).includes(id);
+    ok(`expert: ${id} is asked in this template and never on The Whole-Home Visit`, asked(false) && !asked(true));
+  }
+
   // the library itself
   const range = (step, from, to) =>
     Array.from({ length: to - from + 1 }, (_, i) => `x${step}.${String(from + i).padStart(2, '0')}`);

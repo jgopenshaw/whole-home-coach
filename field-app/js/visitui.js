@@ -149,7 +149,7 @@ const VISITUI = (() => {
     }${
       rest.length
         ? card(
-            `${title('The rest of the home', rest.some(VISIT.handsOn) ? '' : pill('Look only'))}${note('Look, photograph and write it down. Say what you see, not what’s wrong.')}<div>${rest.map(areaRow).join('')}</div>`,
+            `${title('The rest of the home', rest.some(m => VISIT.handsOn(m) || VISIT.own(m)) ? '' : pill('Look only'))}${note('Look, photograph and write it down. Say what you see, not what’s wrong.')}<div>${rest.map(areaRow).join('')}</div>`,
             'areaRest'
           )
         : ''
@@ -187,7 +187,7 @@ const VISITUI = (() => {
     const area = () => `${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'body' })}
       ${card(`${title('Photos')}${photosHTML({ id: 'v_ph_' + m }, D()['v_ph_' + m])}`)}
       ${own && !hands && field('v_fixed') ? fieldHTML(field('v_fixed')) : ''}
-      ${hands || own ? '' : card(`<b>Leave these to ${esc(info.leave[0])}</b><p>${esc(info.leave[1])}</p>`, 'areaLeave')}
+      ${hands || own || (m === 'air' && VISIT.trade() === 'hvac') ? '' : card(`<b>Leave these to ${esc(info.leave[0])}</b><p>${esc(info.leave[1])}</p>`, 'areaLeave')}
       ${HH.stepHTML({ hh: m, special: 'hh', fields: [], part: 'rating' })}
       <div class="cue">${say('Ask while you’re here', `“${esc(info.ask)}”`)}</div>`;
     const inside =

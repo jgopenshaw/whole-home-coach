@@ -98,7 +98,7 @@ const TABLECLOSE = (() => {
         if (tc.status === 'sending') tc.status = 'pending';
         else call('withdraw_table_close', { p_id: tc.id }); // they switched while it was being sent
       } else if (tc.status === 'sending') {
-        const said = r.error && r.error.message;
+        const said = r.error && r.error.code && r.error.message; // the server's own reason, not a lost connection
         Object.assign(tc, { status: 'failed', note: said ? said.charAt(0).toUpperCase() + said.slice(1) + '.' : '' });
       }
     } else {

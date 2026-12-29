@@ -239,6 +239,41 @@ Deno.test('a good technician visit scores strong, every line with a reason', () 
   );
 });
 
+Deno.test('The Whole-Home Visit: only what was asked for counts, the tune-up only for whoever does it', () => {
+  const proc = {
+    track: 'tech',
+    visit: true,
+    steps: [
+      {
+        id: 'x_contract',
+        title: 'Upfront contract',
+        fields: [
+          { id: 'v_health', type: 'pick', label: 'Health check', required: true },
+          {
+            id: 'e_three',
+            type: 'task',
+            label: 'The three questions',
+            required: true,
+            when: { id: 'v_health', is: ['Yes, go ahead'] },
+          },
+        ],
+      },
+      { id: 'x_assessment', title: 'Home assessment', fields: [] },
+      {
+        id: 's_indoor',
+        title: 'Indoor unit',
+        sub: 'x_assessment',
+        fields: [{ id: 'c_split', type: 'check', label: 'Temperature split', required: true }],
+      },
+    ],
+  };
+  const total = (data: Record<string, unknown>) =>
+    scoreVisit(visit({ process: proc, field_data: { data } })).scores.find(s => s.scorecard === 'compliance')!.total;
+  eq(total({ v_health: 'No, just what I called about' }), 100, 'after a no, nothing else is owed');
+  eq(total({ v_health: 'Yes, go ahead' }), 50, 'after a yes, the three questions are');
+  eq(total({ v_health: 'Yes, go ahead', e_three: 'done' }), 100, 'a plumber owes no tune-up');
+  eq(total({ v_health: 'Yes, go ahead', e_three: 'done', v_full: 'yes' }), 67, 'whoever does the tune-up owes it');
+});
 Deno.test('a talk-over visit: interruptions counted, listening and objection handling drop', () => {
   const TALK: Seg[] = [
     [

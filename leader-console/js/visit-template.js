@@ -59,8 +59,8 @@ const VISIT_AREAS = {
     ask: 'How does the upstairs feel compared with downstairs in the summer?',
   },
 };
-/* The areas each technician can repair in. */
-const VISIT_OWN = { hvac: ['hvac', 'air'], plumbing: ['wh', 'plumb', 'water'], electrical: ['elec'] };
+/* The areas each technician works on. They only look at the rest. */
+const VISIT_OWN = { hvac: ['hvac'], plumbing: ['wh', 'plumb', 'water'], electrical: ['elec'] };
 
 function visitSeed(track) {
   const sales = track !== 'tech';
@@ -266,7 +266,7 @@ function visitSeed(track) {
         'Ask what matters most, show the three options, then ask which one doesn’t fit. Don’t lead with a discount: the bundle adds to the work.',
       keyLines: [
         'You don’t have to do any of this at once. The point is that nothing in your home catches you off guard. Which of these matters most to you?',
-        'You can do just what you called about, and that’s fine. Which of these three doesn’t fit?',
+        'If they said yes to the health check: You can do just what you called about, and that’s fine. Which of these three doesn’t fit?',
         'If they say “How much is it?”: I’ll show you every price in a minute. First I want to be sure it’s the right work.',
       ],
       checkIn: {
@@ -343,7 +343,8 @@ function visitSeed(track) {
       coach:
         'Every price, each free item and what it’s worth, rebates and the monthly payment. Then one question: which one is the best fit? If price is the only thing left, ask for a table close.',
       keyLines: [
-        'You said if we’re the right company, with the right solution, at a fair price, you’d want to get this taken care of. Which of these two do you think is the best fit?',
+        'You said if we’re the right company, with the right solution, at a fair price, you’d want to get this taken care of.',
+        'If they said yes to the health check: Which of these two do you think is the best fit?',
         'Does the investment make sense for what it gives you?',
         'If they say “It’s only the price”: Would it be ok if I called my manager to see if there’s anything real we can do?',
         'Which day works best for the install?',

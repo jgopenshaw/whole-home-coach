@@ -34,7 +34,7 @@ check('admin opens on Company details', (await c.textContent('#app')).includes('
 await c.click('[data-act=admtab][data-v=checks]');
 await c.waitForTimeout(300);
 check('the Home Health checks tab', (await c.textContent('#app')).includes('Checks, in the order the iPad shows them'));
-check('all seven sections listed', (await c.locator('[data-act=admsec]').count()) === 7);
+check('all eight sections listed', (await c.locator('[data-act=admsec]').count()) === 8);
 check('demo: platform scope switch shown', (await c.locator('[data-act=admscope]').count()) === 2);
 // hide the compressor RLA (a calculation uses it: the warning shows)
 await c.click('[data-act=admsel][data-k=rla]');

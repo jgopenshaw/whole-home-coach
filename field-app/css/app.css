@@ -767,6 +767,12 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 
 /* The Whole-Home Visit (js/visitui.js) */
 .v-say{display:grid;gap:4px}
+.v-say p,.v-tc p,#leadCard p,#priceLock p,#areaLeave p,#healthAsk p,#healthNo p,#repairs p,#turnover p,#todaysRepair p{margin:0}
+.ph-head h2 .theirwords{background:none;padding:0;color:inherit;font-weight:inherit;border:0}
+#leadPick .hintpick{margin:0}
+#leadPick .hintpick button,.hintpick button:not(:has(small)){justify-content:center}
+#leadPick .hintpick button{min-height:60px;background:var(--surface-2);border-color:transparent}
+#leadPick .hintpick button.on{border-color:var(--accent);background:var(--accent-soft)}
 .v-say>span{font-size:var(--fs-s);font-weight:600;color:var(--muted)}
 .v-say p{font-size:var(--fs-l);line-height:1.45}
 .v-chips{display:flex;flex-wrap:wrap;gap:10px}
@@ -804,3 +810,4 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 .v-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 #healthNo{display:grid;gap:6px}
 #areaParts button,#turnover .btn{min-height:52px}
+#leadPick .q-label{flex-wrap:wrap}

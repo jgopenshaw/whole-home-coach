@@ -52,7 +52,7 @@ const STEP_TEXT =
   const t = await p.textContent('#app');
   check(
     'demo console: Admin opens on Company details with the count',
-    /Company details for templates/.test(t) && /8 of 11/.test(t) && /3 to fill in/.test(t),
+    /Company details for templates/.test(t) && /10 of 13/.test(t) && /3 to fill in/.test(t),
     t.slice(0, 400)
   );
   check('demo console: the three empty details are tagged', (await p.locator('.co-wrap .pill.warn').count()) === 4);
@@ -80,7 +80,7 @@ const STEP_TEXT =
   await p.waitForTimeout(300);
   check(
     'demo console: the saved details come back after a reload',
-    /9 of 11/.test(await p.textContent('#app')) && (await p.inputValue('[data-co=price_range_typical]')) === '$12,500'
+    /11 of 13/.test(await p.textContent('#app')) && (await p.inputValue('[data-co=price_range_typical]')) === '$12,500'
   );
   await ctx.close();
 }
@@ -116,12 +116,16 @@ for (const role of ['manager', 'lead']) {
   const t = await p.textContent('#app');
   check(
     role + ': only the company’s own details, nothing from the sample company',
-    /1 of 11/.test(t) && !/Demo Home Services|Family owned since 1998/.test(t),
+    /1 of 13/.test(t) && !/Demo Home Services|Family owned since 1998/.test(t),
     t.slice(0, 300)
   );
   check(role + ': sees what the team asked for', /Asked for by your team · 3/.test(t));
   if (role === 'manager') {
     await p.fill('[data-co=office_call_label]', 'check with my manager');
+    await p.click('[data-act=cotrade][data-t=plumbing]');
+    await p.click('[data-act=cotrade][data-t=hvac]');
+    await p.fill('[data-co=table_close_pct]', '2.5');
+    await p.selectOption('[data-co=table_close_approver]', 'lead');
     await p.click('[data-act=cosave]');
     await p.waitForTimeout(200);
     const call = await p.evaluate(() => window.__sb.calls.filter(c => c[0] === 'set_company_profile').pop());
@@ -130,7 +134,10 @@ for (const role of ['manager', 'lead']) {
       call &&
         call[1].p_profile.office_call_label === 'check with my manager' &&
         call[1].p_profile.company_name === 'Pilot Co' &&
-        Object.keys(call[1].p_profile).length === 11 &&
+        Object.keys(call[1].p_profile).length === 15 &&
+        call[1].p_profile.trades_offered.join() === 'hvac,plumbing' &&
+        call[1].p_profile.table_close_pct === 2.5 &&
+        call[1].p_profile.table_close_approver === 'lead' &&
         /Saved/.test(await p.textContent('#coMsg')),
       call
     );

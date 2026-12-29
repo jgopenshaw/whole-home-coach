@@ -648,7 +648,7 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .co-partner.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .co-add{display:flex;gap:8px;max-width:520px}
 .co-foot{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
-.tc-ask{display:grid;gap:14px}.tc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0}.tc-grid dt{font-size:var(--fs-s);font-weight:600;color:var(--muted)}.tc-grid dd{margin:0;font-size:var(--fs-l);font-weight:600}.tc-err{color:var(--fail);font-weight:600}
+.tc-ask{display:grid;gap:14px;margin-bottom:12px}.tc-ask p{margin:0}.tc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0}.tc-grid dt{font-size:var(--fs-s);font-weight:600;color:var(--muted)}.tc-grid dd{margin:0;font-size:var(--fs-l);font-weight:600}.tc-err{color:var(--fail);font-weight:600}
 .co-switch{display:flex;align-items:center;gap:12px;min-height:44px}.co-switch b{font-weight:600}
 @media (max-width:700px){.co-grid,.co-grid.three{grid-template-columns:minmax(0,1fr)}}
 /* Admin › Turnover rules */
