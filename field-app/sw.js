@@ -2,7 +2,7 @@
    App files: cache first, refreshed in the background, so the app opens with a weak signal.
    Fonts and the speech library (cdn.jsdelivr.net): cached the first time they load, so listening works offline.
    The speech model itself is cached by the speech library (browser cache 'transformers-cache'). process.json and API calls: always network. */
-const VERSION = 'whcoach-field-0.48.0';
+const VERSION = 'whcoach-field-0.49.0';
 const SHELL = [
   './',
   'index.html',
@@ -22,6 +22,7 @@ const SHELL = [
   'js/vendor/mqtt.min.js',
   'js/homehealth-checks.js',
   'js/turnover-rules.js',
+  'js/trades.js',
   'js/bundles.js',
   'js/homehealth.js',
   'js/autofill.js',

@@ -100,6 +100,7 @@ const VS = (() => {
       captures: window.CAPS ? CAPS.record() : undefined, // what they told us (js/captures.js)
       prepare: window.PREP ? PREP.record() : undefined, // the question to ask better today (js/prepare.js)
       exits: F.exits && Object.keys(F.exits).length ? F.exits : undefined, // finish lines (PR 5)
+      person: F.person || undefined, // the trades of whoever ran it, as they were that day (js/trades.js)
     }; // their #1 priority and pains in their own words, and the upfront agreement
   }
   function interactionRow(extra) {

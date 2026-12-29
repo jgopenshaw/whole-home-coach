@@ -463,6 +463,8 @@ html,body{margin:0}
 .rtable{width:100%;border-collapse:collapse;font-size:var(--fs-m)}
 .rtable th{text-align:left;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line,#e3e7ec);white-space:nowrap}
 .rtable td{padding:9px 12px;border-bottom:1px solid var(--line,#e3e7ec);vertical-align:top}
+#tradesErr[hidden]{display:none}.tm-trades{display:flex;flex-wrap:wrap;gap:6px}.tm-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.tm-pick label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}.tm-pick input{width:20px;height:20px;margin:2px 0 0}.tm-pick small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .rtable tbody tr[data-act]:hover{background:var(--ai-soft,#f1effc)}
 .tx.bg{opacity:.55}
 .tx.bg span:last-of-type{text-decoration:line-through;text-decoration-color:rgba(0,0,0,.25)}

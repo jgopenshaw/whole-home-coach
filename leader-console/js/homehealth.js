@@ -635,11 +635,16 @@
       b = S.b,
       N = units().length,
       est = shownEst(),
-      priced = !!est || Bundles.priced();
+      priced = !!est || Bundles.priced(),
+      who = Trades.onVisit(),
+      sells = p => Trades.canSell(who, p.trade);
     const projects = s.projects.filter(p => p.on && (!priced || Bundles.offered(s, p))),
-      picked = projects.find(p => p.base && p.id === S.base) || null,
+      // what they called about; in a trade this salesperson can't sell, that job is turned over (js/trades.js)
+      called = projects.find(p => p.base && p.id === S.base) || null,
+      picked = called && sells(called) ? called : null,
       // no reason for the call: the bundle starts from the heating and cooling system
-      base = picked || projects.find(isSystem) || null;
+      system = projects.find(isSystem) || null;
+    let base = picked || (system && sells(system) ? system : null);
     const sizes = Object.keys(s.sys)
         .filter(k => s.sys[k] > 0)
         .sort((a, c) => a - c),
@@ -648,6 +653,7 @@
     const line = (p, u) => {
       const f = findingLine(p.finding, u),
         it = { p: p.id, k: p.id, name: p.name, sub: f.why, level: f.level, need: need(p.finding, u) };
+      it.held = sells(p) ? '' : Trades.fromBundle(p.trade); // no price for a trade they can't sell
       if (isSystem(p)) {
         const z = sizeFor(u),
           tons = snap(z.tons),
@@ -660,7 +666,7 @@
         it.sub += ` · sized by ${z.src}${fit && fit.f[0] && fit.f[0].d > 0 ? ' · ' + fit.f[0].t : ''}`;
         it.price = Math.round((s.sys[tons] || 0) * s.stage[it.stg]);
       } else if (p.price === 'sqft') {
-        it.sub += ` · ${attic.toLocaleString('en-US')} sq ft of attic${priced ? ` at $${p.amount} per sq ft` : ''}`;
+        it.sub += ` · ${attic.toLocaleString('en-US')} sq ft of attic${priced && !it.held ? ` at $${p.amount} per sq ft` : ''}`;
         it.price = Math.round(attic * p.amount);
       } else it.price = p.amount;
       it.isBase = !!base && p.id === base.id;
@@ -670,6 +676,10 @@
       it.free = couldBeFree && !it.isBase;
       it.on = b[it.k] == null ? it.rec && !it.free : b[it.k];
       if (it.need === 'no' && !(picked && it.isBase) && !(est && b[it.k])) it.on = false;
+      if (it.held) {
+        it.price = null;
+        it.on = false;
+      }
       return it;
     };
     const items = projects.flatMap(p => (isSystem(p) ? units().map((_, u) => line(p, u)) : [line(p)]));
@@ -679,24 +689,32 @@
       if (!isSystem(picked)) own[0].on = true;
       else if (!own.some(i => i.on)) (own.find(i => i.rec) || own[S.cu] || own[0]).on = true;
     }
-    const on = items.filter(i => i.on),
-      sum = l => l.reduce((t, i) => t + i.price, 0),
+    const on = items.filter(i => i.on);
+    // the usual base job is turned over: the first project they can sell takes its place, so it earns no bonus by itself
+    const swapped = !picked && !!(called || (system && !base));
+    if (swapped && !(base && on.some(i => i.p === base.id))) {
+      base = on.length ? project(s, on[0].p) : null;
+      items.forEach(i => (i.isBase = !!base && i.p === base.id));
+    }
+    const sum = l => l.reduce((t, i) => t + i.price, 0),
       baseItems = on.filter(i => i.isBase),
       basePrice = sum(baseItems);
     const t = Bundles.tiersFor(s, {
       base: base && base.id,
       basePrice,
       projects: [...new Set(on.map(i => i.p))],
-      free: !!S.giveBase,
+      free: !!S.giveBase && !swapped,
       pick: S.pick,
       need,
       systems: f => units().filter((_, u) => need(f, u) !== 'no').length,
     });
     const total = sum(on) - (t.free ? basePrice : 0);
+    if (swapped) t.canFree = false; // only the job they called about can be given away
     return {
       ...t,
       s,
       items,
+      called,
       picked,
       base,
       basePrice,
@@ -717,7 +735,9 @@
     const b = bundle();
     if (!b.priced || !b.next || !b.next.gain.length) return null;
     const on = new Set(b.items.filter(i => i.on).map(i => i.p)),
-      it = b.items.find(i => i.rec && !i.on && !i.isBase && !i.free && !on.has(i.p) && project(b.s, i.p).counts);
+      it = b.items.find(
+        i => i.rec && !i.on && !i.held && !i.isBase && !i.free && !on.has(i.p) && project(b.s, i.p).counts
+      );
     return it ? { name: project(b.s, it.p).name, gain: gainText(b.next.gain), days: daysLeft(b.s) } : null;
   }
   const project = (s, id) => s.projects.find(p => p.id === id);
@@ -1135,8 +1155,23 @@
       )
       .join('')}</div></div>`;
   }
+  /** Projects in a trade this salesperson isn't approved to sell: what was found and who can price it, never a price. */
+  const heldRow = i =>
+    `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Approved for ${E(lower(Trades.name(i.held)))}</span></div>`;
+  function heldHTML(b) {
+    const l = b.items.filter(i => i.held && ['yes', 'some'].includes(i.need) && !(b.called && i.p === b.called.id));
+    return l.length
+      ? `<div class="q" id="hhHeld"><div class="q-label"><span>For another salesperson</span></div><div class="q-help">The health check supports ${l.length > 1 ? 'these' : 'this'} too. Tell them what you saw, and set up someone who is approved to price it.</div><div>${l.map(heldRow).join('')}</div></div>`
+      : '';
+  }
+  function heldCallHTML(b) {
+    if (!b.called || b.picked) return '';
+    const l = b.items.filter(i => i.p === b.called.id);
+    return `<div class="q" id="hhHeldCall"><div class="q-label"><span>Turn this job over</span></div><div class="q-help">This is what they called about. Someone approved for ${E(lower(Trades.name(l[0].held)))} prices it. Stay their main contact, and price what you're approved for below.</div><div>${l.map(heldRow).join('')}</div></div>`;
+  }
   /** The free base job: offered only when Admin allows it and they have added a project. */
   function giveHTML(b) {
+    if (!b.base) return ''; // nothing in the bundle that this salesperson can sell
     const name = lower(callName(b.base));
     if (!b.canFree)
       return b.picked && b.base.giveaway
@@ -1169,23 +1204,25 @@
     const picker = `<div class="q"><div class="q-label"><span>What did they call about?</span></div><div class="hh-pick" role="group" aria-label="What did they call about?">${bases
       .map(
         p =>
-          `<button type="button" class="btn ${b.picked === p ? 'on' : ''}" aria-pressed="${b.picked === p}" data-hh="base" data-k="${E(p.id)}">${E(callName(p))}</button>`
+          `<button type="button" class="btn ${b.called === p ? 'on' : ''}" aria-pressed="${b.called === p}" data-hh="base" data-k="${E(p.id)}">${E(callName(p))}</button>`
       )
       .join(
         ''
-      )}</div>${b.picked ? '' : `<div class="q-help">That is the base job. Until you pick, the bundle starts from ${b.base ? E(lower(callName(b.base))) : 'the projects you add'}.</div>`}</div>`;
+      )}</div>${b.called ? '' : `<div class="q-help">That is the base job. Until you pick, the bundle starts from ${b.base ? E(lower(callName(b.base))) : 'the projects you add'}.</div>`}</div>`;
     if (!b.priced)
-      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> A manager or admin sets them in the console (Admin > Bundles and bonuses). Until then, quote on site.</span></div><div class="q">${b.items.map(i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Quote on site</span></div>`).join('')}</div>`;
+      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> A manager or admin sets them in the console (Admin > Bundles and bonuses). Until then, quote on site.</span></div><div class="q">${b.items.map(i => (i.held ? heldRow(i) : `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Quote on site</span></div>`)).join('')}</div>`;
     const inBase = i => b.picked && i.isBase,
+      sold = b.items.filter(i => !i.held),
       no = i => i.need === 'no' && !i.on && !inBase(i),
-      baseItems = b.items.filter(inBase),
-      others = b.items.filter(i => !inBase(i) && !no(i)),
-      healthy = b.items.filter(no);
+      baseItems = sold.filter(inBase),
+      others = sold.filter(i => !inBase(i) && !no(i)),
+      healthy = sold.filter(no);
     const list = l => `<div>${l.map(i => itemHTML(i, b)).join('')}</div>`;
-    return `${bases.length ? picker : ''}
+    return `${bases.length ? picker : ''}${heldCallHTML(b)}
       ${baseItems.length ? `<div class="q"><div class="q-label"><span>Base job</span></div>${list(baseItems)}${giveHTML(b)}</div>` : ''}
       <div class="q"><div class="q-label"><span>${b.picked ? 'Projects they can add' : 'Projects for this home'}</span></div>${others.length ? list(others) : '<div class="q-help">The health check does not support any other project.</div>'}
       ${healthy.length ? `<div class="q-help">Not suggested: ${healthy.map(i => `${E(lower(i.name))} (${i.level === 0 ? 'Healthy' : E(lower(i.sub))})`).join(', ')}.</div>` : ''}${!b.picked ? giveHTML(b) : ''}</div>
+      ${heldHTML(b)}
       ${tiersHTML(b)}
       <div class="hh-tot"><div><span style="opacity:.75;font-size:var(--fs-s)">Total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:var(--fs-xl)">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:var(--fs-xs)">${E(b.s.finance.label)}</span></div></div>
       <button type="button" class="btn primary hh-go" data-hh="est" ${b.items.some(i => i.on) ? '' : 'disabled'}>Show the estimate</button>

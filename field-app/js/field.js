@@ -43,11 +43,19 @@ function briefHTML() {
     <div class="leadnote"><div class="who"><span class="avatar">MR</span><div><b>${LEAD}</b> <span class="muted">· your sales lead · booked this call</span></div></div>
       <div style="font-size:var(--fs-m)">"${esc(j.leadNote)}"</div></div>`
     }
+    ${partHTML()}
     ${listenNote()}
     ${VS.consentHTML()}
     <div class="banner ai"><span>◆</span><span>Coach listens to the conversation, follows every step, and answers in your earbud and on screen. It answers right away when it is sure, and sends anything about discounts, safety or financing to ${LEAD}.</span></div>
   </div></div>
   <div class="ph-foot"><button class="btn primary" data-act="start" style="padding:12px" ${VS.live() && !F.consent ? 'disabled' : ''}>${F.consent === 'yes' && listenMode() !== 'type' ? (VS.live() ? 'Start visit and recording' : 'Start visit and listening') : F.consent ? 'Start visit' : 'Ask for consent first'}</button></div>`;
+}
+/* What this person checks, prices and turns over, from their trades (js/trades.js). Managers and pod leaders have none. */
+function partHTML() {
+  const p = Trades.part(Trades.onVisit(), TurnoverRules.get());
+  return p && ['tech', 'sales'].includes(trackOf(P))
+    ? `<div class="card part" id="myPart"><div class="part-head"><h3>Your part of this visit</h3><span class="pill info">${esc(p.title)}</span></div><dl class="kv"><dt>You check</dt><dd>${esc(p.check)}</dd><dt>You price</dt><dd>${esc(p.price)}</dd><dt>You turn over</dt><dd>${esc(p.over)}</dd></dl></div>`
+    : '';
 }
 function stepHTML() {
   const vs = visibleSteps();

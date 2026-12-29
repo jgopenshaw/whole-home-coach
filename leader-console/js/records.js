@@ -514,22 +514,41 @@ function renderTeam() {
   const me = Backend.me(),
     T = RECS.team;
   const admin = ['admin', 'manager'].includes(me.role);
+  const editing = admin && T.members.find(m => m.id === RECS.tradesFor && m.id !== me.id && Trades.of(m));
+  if (editing) {
+    $('#app').innerHTML = tradesFormHTML(editing);
+    return;
+  }
   const roles = admin
     ? ['tech', 'sales', 'csr', 'agent', 'lead', 'manager', 'admin', 'analyst']
     : ['tech', 'sales', 'csr', 'agent'];
   const teams = admin ? T.teams : T.teams.filter(t => t.id === me.team_id);
   const byTeam = id => T.members.filter(m => (m.team_id || '') === (id || ''));
+  // everyone sees the trades; only managers and admins change them, and never their own (the database checks it too)
+  const unpicked = m => m.role === 'sales' && !Trades.of(m).sells.length;
+  const waiting = T.members.filter(m => m.active && m.id !== me.id && unpicked(m)).length;
+  const trades = m => {
+    const p = Trades.of(m);
+    if (!p) return '';
+    if (unpicked(m)) return '<span class="pill warn">Not picked yet</span>';
+    return `<div class="tm-trades">${(p.role === 'tech' ? [p.trade] : p.sells).map(t => `<span class="pill plain">${esc(Trades.name(t))}</span>`).join('')}</div>`;
+  };
+  const change = m =>
+    admin && m.id !== me.id && Trades.of(m)
+      ? `<button class="btn small ${unpicked(m) && m.active ? 'primary' : ''}" data-act="tradesedit" data-id="${esc(m.id)}" aria-label="${unpicked(m) ? 'Pick' : 'Change'} trades for ${esc(m.full_name)}">${unpicked(m) ? 'Pick trades' : 'Change trades'}</button>`
+      : '';
   const row =
-    m => `<tr><td>${esc(m.full_name)}${m.id === me.id ? ' (you)' : ''}</td><td>${esc(m.email)}</td><td>${esc((ROLES[m.role] || {}).name || m.role)}</td><td>${m.user_id ? '<span class="pill pass">Signed in</span>' : '<span class="pill plain">Not yet</span>'}</td>
-    <td>${m.id !== me.id && (admin || ['tech', 'sales', 'csr', 'agent'].includes(m.role)) ? `<button class="btn small ${m.active ? '' : 'primary'}" data-act="teamtoggle" data-id="${m.id}">${m.active ? 'Switch off' : 'Switch on'}</button>` : ''}</td></tr>`;
+    m => `<tr><td>${esc(m.full_name)}${m.id === me.id ? ' (you)' : ''}</td><td>${esc(m.email)}</td><td>${esc((ROLES[m.role] || {}).name || m.role)}</td><td>${trades(m)}</td><td>${m.user_id ? '<span class="pill pass">Signed in</span>' : '<span class="pill plain">Not yet</span>'}</td>
+    <td><div class="tm-acts">${change(m)}${m.id !== me.id && (admin || ['tech', 'sales', 'csr', 'agent'].includes(m.role)) ? `<button class="btn small ${m.active ? '' : 'primary'}" data-act="teamtoggle" data-id="${m.id}">${m.active ? 'Switch off' : 'Switch on'}</button>` : ''}</div></td></tr>`;
   $('#app').innerHTML =
     `<div class="rec-top" style="margin-bottom:14px"><div><span class="eyebrow">${esc((me.tenant && me.tenant.name) || '')}</span><h2 style="font-size:var(--fs-3xl)">Team</h2></div></div>
     ${T.err ? `<div class="cue warn">${esc(T.err)}</div>` : ''}
+    ${admin && waiting ? `<div class="cue warn" id="tradesWaiting" style="margin-bottom:14px"><div><b>${waiting} ${waiting === 1 ? 'salesperson has' : 'salespeople have'} no trades picked yet.</b> Pick what each one is approved to sell. Until then the app holds nothing back for them.</div></div>` : ''}
     <div class="ins">
     ${teams
       .map(
         t => `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><div class="rec-top"><h3>${esc(t.name)}</h3><span class="pill plain mono" title="Live link code for this pod's phones and console">Pod code ${esc(t.pod_code)}</span></div>
-      <table class="rtable"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Sign-in</th><th></th></tr></thead><tbody>${byTeam(t.id).map(row).join('') || '<tr><td colspan="5" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
+      <table class="rtable"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Trades</th><th>Sign-in</th><th></th></tr></thead><tbody>${byTeam(t.id).map(row).join('') || '<tr><td colspan="6" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>`
       )
       .join('')}
     ${admin && byTeam(null).length ? `<div class="card" style="display:grid;gap:8px;grid-column:1/-1"><h3>Not in a pod</h3><table class="rtable"><tbody>${byTeam(null).map(row).join('')}</tbody></table></div>` : ''}
@@ -542,6 +561,26 @@ function renderTeam() {
       <label class="lbl"><span>Pod</span><select class="input" id="tmTeam">${teams.map(t => `<option value="${t.id}" ${t.id === me.team_id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}${admin ? '<option value="">No pod</option>' : ''}</select></label>
       <button class="btn primary" data-act="teamadd">Add</button></div></div>
     </div>`;
+}
+
+/** One person's trades: a technician picks one, a salesperson as many as they are approved for. */
+function tradesFormHTML(m) {
+  const p = Trades.of(m),
+    tech = p.role === 'tech',
+    who = esc(m.full_name);
+  const opts = tech
+    ? Object.entries(TECH_TRADES).map(([t, x]) => [t, Trades.name(t), x.checks, p.trade === t])
+    : Object.entries(TRADES).map(([t, x]) => [t, x.name, x.covers, p.sells.includes(t)]);
+  return `<div class="card" id="tradesForm" style="display:grid;gap:14px;max-width:640px"><h2 style="font-size:var(--fs-2xl)">${tech ? `What trade is ${who} in?` : `What can ${who} sell?`}</h2>
+    <div class="tip">${tech ? 'Technicians have one trade. They fix and price repairs in it, up to your repair limit, and turn over the rest.' : 'Pick every trade they are approved for. They present and price these. Anything else is turned over to another salesperson.'}</div>
+    <div class="tm-pick">${opts
+      .map(
+        ([t, name, sub, on]) =>
+          `<label><input type="${tech ? 'radio' : 'checkbox'}" name="tmTrade" value="${t}" ${on ? 'checked' : ''}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></label>`
+      )
+      .join('')}</div>
+    <div class="cue warn" id="tradesErr" role="alert" hidden></div>
+    <div style="display:flex;gap:10px"><button class="btn primary" data-act="tradessave">Save</button><button class="btn" data-act="tradescancel">Cancel</button></div></div>`;
 }
 
 /* ---------- actions ---------- */
@@ -702,6 +741,40 @@ Object.assign(ACT, {
     if (error) return toast(/duplicate/.test(error.message) ? 'That email is already on the team list' : error.message);
     toast(row.full_name + ' added. They can sign in now.');
     loadTeam();
+  },
+  tradesedit: a => {
+    RECS.tradesFor = a.dataset.id;
+    renderTeam();
+    const first = $('#tradesForm input:checked') || $('#tradesForm input');
+    if (first) first.focus();
+  },
+  tradescancel: () => {
+    RECS.tradesFor = null;
+    renderTeam();
+  },
+  tradessave: async a => {
+    const m = RECS.team.members.find(x => x.id === RECS.tradesFor),
+      picked = [...document.querySelectorAll('#tradesForm input:checked')].map(x => x.value),
+      tech = m.role === 'tech';
+    const say = text => {
+      const el = $('#tradesErr');
+      if (!el) return toast(text);
+      el.textContent = text;
+      el.hidden = false;
+    };
+    if (!picked.length) return say('Pick at least one trade.');
+    a.disabled = true;
+    const { error } = await Backend.db()
+      .rpc('set_member_trades', { p_member: m.id, p_trade: tech ? picked[0] : null, p_sell: tech ? null : picked })
+      .then(
+        r => r,
+        e => ({ error: e })
+      );
+    a.disabled = false;
+    if (error) return say('Not saved: ' + error.message);
+    RECS.tradesFor = null;
+    toast(m.full_name + ': trades saved. Their iPad gets them the next time the app opens.');
+    await loadTeam();
   },
   teamtoggle: async a => {
     const m = RECS.team.members.find(x => x.id === a.dataset.id);

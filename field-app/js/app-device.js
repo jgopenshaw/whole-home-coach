@@ -49,6 +49,24 @@ async function batteryNudge() {
   toast('Allow Whole-Home Coach to run in the background so recording does not stop');
   setTimeout(() => Rec.allowBackground(), 1200);
 }
+/* Demo only: try each trade. Signed in, a manager or admin sets them on the console's Team page. */
+function demoTradesCard() {
+  const p = Backend.me() ? null : Trades.mine();
+  if (!p) return '';
+  const box = (type, name, value, on, title, sub) =>
+    `<label><input type="${type}" name="${name}" value="${value}" ${on ? 'checked' : ''}> <span><b>${esc(title)}</b><small>${esc(sub)}</small></span></label>`;
+  return p.role === 'tech'
+    ? `<div class="card set" id="demoTrades"><h3>Your trade</h3><div class="tip">Demo: pick one to see that person's visit. In a real company, a manager or admin sets it on the Team page.</div><div class="radios">${Object.entries(
+        TECH_TRADES
+      )
+        .map(([t, x]) => box('radio', 'dtrade', t, p.trade === t, Trades.name(t), x.checks))
+        .join('')}</div></div>`
+    : `<div class="card set" id="demoTrades"><h3>Trades you can sell</h3><div class="tip">Demo: pick some to see the bundle hold back the rest. With none picked, nothing is held back. In a real company, a manager or admin sets them on the Team page.</div><div class="radios">${Object.entries(
+        TRADES
+      )
+        .map(([t, x]) => box('checkbox', 'dsell', t, p.sells.includes(t), x.name, x.covers))
+        .join('')}</div></div>`;
+}
 function renderSettings() {
   if (window.Rec && Rec.micInfo && !renderSettings._m) {
     renderSettings._m = 1;
@@ -82,6 +100,7 @@ function renderSettings() {
      ${TRACK_IDS.map(t => `<label><input type="radio" name="role" value="${t}" ${role() === t ? 'checked' : ''}> <span><b>${esc(ROLE_LABEL[t])}</b><small>${esc(ROLE_DESC[t])}</small></span></label>`).join('')}
     </div>
    </div>
+   ${demoTradesCard()}
    <div class="card set">
     <h3>Listening</h3>
     <div class="tip">How Coach hears the conversation. Always ask the homeowner first.</div>

@@ -74,6 +74,19 @@ platform's projects and bonuses **without any prices**, so reps quote on site an
 the sample prices show. After a save, iPads on the leader's pod code load the new setup at once (relay topic
 `hh/bundles`, a signal only when signed in), the others the next time the app opens. With no signal, the last setup applies.
 
+## Trades for each person (0.49.0)
+
+Set on the **Team** page, not in the Admin tab. The rules are in `js/trades.js`.
+
+- **Technicians** have one trade (`members.trade`). **Salespeople** have a list (`members.sell_trades`). Nobody else has trades, and nobody else is limited.
+- **An empty list** means nobody has picked yet: nothing is held back, and the Team page asks a manager or admin to fill it in.
+- **Who can change them:** managers and admins, through `set_member_trades` (checked and logged as `team.trades_set`), never their own. Direct edits are refused. Pod leaders can look, add people and switch them off. They cannot change the role of, or remove, someone whose trades are set.
+- **A changed role** starts the trades over.
+- **On the iPad** they come with the person's own record when the app opens, and are kept for offline. A visit keeps the trades it started with (`field_data.person`).
+- **Bundle projects** use the trade set in Bundles and bonuses. "Air and ducts" belongs to heating and cooling.
+- **When the usual base job is turned over,** the first project they can sell becomes the base job, so one project alone still earns no free bonus.
+- **Not yet:** which checks each trade sees (upgrade 4), and the turnover itself, with technicians never seeing a replacement price (upgrade 7).
+
 ## Two levels
 
 - **Platform defaults** apply to every company that has not made its own changes. Only platform admins see the "Platform defaults (every company)" switch.

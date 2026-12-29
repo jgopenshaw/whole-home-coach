@@ -359,7 +359,7 @@ function accountCard() {
       });
   }
   return `<div class="card set"><h3>Account</h3>
-    <dl class="kv"><dt>Signed in</dt><dd>${esc(m.full_name)} · ${esc(m.email)}</dd><dt>Company</dt><dd>${esc((m.tenant && m.tenant.name) || '')}</dd><dt>Pod</dt><dd>${esc((m.team && m.team.name) || 'None')}</dd><dt>Role</dt><dd>${esc((ROLES[m.role] || {}).name || m.role)}</dd>
+    <dl class="kv"><dt>Signed in</dt><dd>${esc(m.full_name)} · ${esc(m.email)}</dd><dt>Company</dt><dd>${esc((m.tenant && m.tenant.name) || '')}</dd><dt>Pod</dt><dd>${esc((m.team && m.team.name) || 'None')}</dd><dt>Role</dt><dd>${esc((ROLES[m.role] || {}).name || m.role)}</dd>${Trades.of(m) ? `<dt>${m.role === 'tech' ? 'Trade' : 'Can sell'}</dt><dd>${esc(Trades.text(Trades.of(m)))}</dd>` : ''}
     <dt>Saving</dt><dd id="saveState">${saveStateText(s)}</dd>
     <dt>Audio</dt><dd id="upAudio">${accountCard.audio == null ? 'Checking…' : accountCard.audio ? accountCard.audio + ' audio pieces waiting to upload' : 'All audio uploaded'}</dd>
     ${accountCard.parked ? `<dt>Audio not sent</dt><dd id="audioNotSent"><b style="color:var(--fail)">${accountCard.parked} audio piece${accountCard.parked > 1 ? 's' : ''} the server refused.</b> They are still on this phone. Tap <b>Send audio again</b>. If it keeps failing, tell your pod leader.</dd>` : ''}
@@ -542,6 +542,7 @@ Object.assign(ACT, {
     }
     F.screen = 'step';
     F.idx = 0;
+    if (!F.t0) F.person = Trades.mine(); // their trades stay with the visit (going back to the brief does not start it again)
     F.t0 = Date.now();
     startListening();
     renderField();
@@ -891,6 +892,13 @@ document.addEventListener('change', e => {
             ? 'Listening off'
             : 'Demo conversation on'
     );
+    return;
+  }
+  if (t.name === 'dtrade' || t.name === 'dsell') {
+    if (visitBusy()) toast('Finish the visit in progress first');
+    else if (t.name === 'dtrade') Trades.setDemo({ trade: t.value });
+    else Trades.setDemo({ sell_trades: [...document.querySelectorAll('[name=dsell]:checked')].map(x => x.value) });
+    renderSettings();
     return;
   }
   if (t.name === 'role') {
