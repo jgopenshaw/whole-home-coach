@@ -261,16 +261,7 @@ function remoteDetailHTML(c) {
         )
         .join('')
     : '<div class="empty">No questions yet.</div>';
-  const hhc =
-    s.hh && s.hh.cats && s.hh.cats.length
-      ? `<div class="card" style="display:grid;gap:8px"><div class="rec-top"><h3>Home Score${s.hh.score != null ? ` · ${s.hh.score}` : ''}</h3><span class="pill plain">${s.hh.systems} system${s.hh.systems > 1 ? 's' : ''}</span></div>${s.hh.cats
-          .sort((x, y) => x.s - y.s)
-          .map(
-            x =>
-              `<div class="stitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b style="font-weight:600">${esc(x.n)}</b><small>${esc(x.top || 'No problems found')}</small></div><span class="pill ${x.s >= 85 ? 'pass' : x.s >= 70 ? 'info' : x.s >= 50 ? 'warn' : 'fail'}">${x.s}</span></div>`
-          )
-          .join('')}</div>`
-      : '';
+  const hhc = window.HH ? HH.summaryHTML(s.hh) : '';
   return (
     head +
     hhc +
@@ -620,17 +611,7 @@ function detailHTML(c) {
     : '<div class="empty">No missed steps. The process is on track.</div>';
   const tx = c.live ? F.tx : c.txs;
   const pr = c.live ? priorities() : [];
-  const hhs = c.live && window.HH ? HH.summary() : null;
-  const hhc =
-    hhs && hhs.cats.length
-      ? `<div class="card" style="display:grid;gap:8px"><div class="rec-top"><h3>Home Score${hhs.score != null ? ` · ${hhs.score}` : ''}</h3><span class="pill plain">${hhs.systems} system${hhs.systems > 1 ? 's' : ''}</span></div>${hhs.cats
-          .sort((x, y) => x.s - y.s)
-          .map(
-            x =>
-              `<div class="stitem" style="grid-template-columns:minmax(0,1fr) auto"><div><b style="font-weight:600">${esc(x.n)}</b><small>${esc(x.top || 'No problems found')}</small></div><span class="pill ${x.s >= 85 ? 'pass' : x.s >= 70 ? 'info' : x.s >= 50 ? 'warn' : 'fail'}">${x.s}</span></div>`
-          )
-          .join('')}</div>`
-      : '';
+  const hhc = c.live && window.HH ? HH.summaryHTML(HH.summary()) : '';
   return (
     head +
     hhc +

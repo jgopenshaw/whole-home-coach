@@ -237,6 +237,7 @@
             if (v == null) delete bag[f.k];
             else bag[f.k] = v;
           },
+          heard: f.heard || '',
           depth: /^d[123]$/.test(f.k) ? +f.k[1] : 0,
         })
       );
@@ -362,7 +363,8 @@
         (q.type === 'choice' && q.opts && q.opts.length && q.opts.every(o => /^\d+(\.\d+)?$/.test(o.v)))
     );
     const cand = [];
-    numQs.forEach(q =>
+    const named = numQs.filter(q => !q.heard || low.includes(q.heard));
+    named.forEach(q =>
       nums.forEach(nm => {
         const before = low.slice(Math.max(0, nm.i - 48), nm.i),
           after = low.slice(nm.end, nm.end + 28),

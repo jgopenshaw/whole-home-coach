@@ -23,6 +23,7 @@ const SECS = {
   'buyer-e2e.mjs': 40,
   'data-routing-e2e.mjs': 28,
   'followup-e2e.mjs': 25,
+  'turnover-rules-e2e.mjs': 22,
   'app-update-e2e.mjs': 21,
   'battery-setup-e2e.mjs': 20,
   'homehealth-e2e.mjs': 18,

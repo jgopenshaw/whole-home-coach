@@ -28,7 +28,7 @@
           rules: [
             ['>', 15, 55, '{v}-year-old system, past the typical 10–15 year life in hot climates'],
             ['>=', 13, 40, '{v} years old: end of typical life in hot climates'],
-            ['>=', 10, 25, '{v} years old: entering the replacement window'],
+            ['>=', 10, 25, '{v} years old: start thinking about replacement before it fails'],
             ['>=', 6, 10, '{v} years old: mid-life'],
           ],
           x: 14,
@@ -217,6 +217,14 @@
             O('saltfree', 'Salt-free conditioner', 10, 'Salt-free conditioner does not remove hardness'),
           ],
           x: 'none',
+        },
+        {
+          k: 'softAge',
+          l: 'Softener age',
+          t: 'num',
+          u: 'yrs',
+          when: ['soft', ['working', 'bypassed']], // shows only when the home has a softener
+          heard: 'soften', // filled from the conversation only by a line that names the softener
         },
         {
           k: 'ro',

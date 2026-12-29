@@ -34,6 +34,14 @@ Many companies (tenants) share one database; each company's data must stay with 
 - Code is formatted with Prettier (`.prettierrc.json`): run `npx prettier@3.10.3 --write "**/*.{js,mjs,ts}"` before committing.
   Tests that read app source must not depend on its spacing.
 
+## Docs (in `docs/`)
+
+- `WHOLE_HOME_VISIT.md`: the process the product is built around, the source of truth for its wording
+- `EXPERT_IN_THE_ROOM.md`, `QUESTION_ENGINE.md`, `KNOW_YOUR_BUYER.md`: the template, the questions, buyer types
+- `ADMIN_CONSOLE.md`: Admin settings, turnover rules, the two levels (platform and company)
+- `AI_INTEGRATION.md`, `AI_GUIDING_PRINCIPLES.md`, `DATA_PRIVACY.md`, `RECORDING_AND_CONSENT.md`: AI, privacy, consent
+- `CONNECTIVITY.md`, `BACKGROUND_NOISE.md`, `PHONE_SETUP.md`, `PILOT_DRY_RUN.md`: in the field
+
 ## Tests (all run on every pull request)
 
 - `node tests/questions-unit.mjs`: the Question Engine

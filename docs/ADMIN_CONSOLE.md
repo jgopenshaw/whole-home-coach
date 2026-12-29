@@ -6,6 +6,7 @@ The **Admin** tab in the leader console holds everything a company sets up once 
 |---|---|---|
 | Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, and what reps call the office call | Company managers and admins edit; everyone in the company reads |
 | Home Health checks | The checks on each whole-home screen (Cooling & heating, Air quality, Water heater, Water, Insulation, Electrical load, Electrical panel) | Company managers and admins; platform admins for every company's defaults |
+| Turnover rules | The age from which each system is never rated better than you choose, and the repair limit from which a repair goes to a salesperson | Company managers and admins; platform admins for every company's defaults |
 | Values and phrases | Company values (guiding principles), approved facts, the don't-say list | Company managers and admins; platform admins for the defaults |
 | Question library | The questions the Question Engine can ask | Company managers and admins |
 | Home Health pricing | Bundle prices | Company managers and admins |
@@ -25,6 +26,29 @@ The placeholders: `company_name`, `company_story_facts`, `company_story_effect`,
 `lead_sources`, `typical_appointment_length`, `price_range_low`, `price_range_typical`, `price_range_high`,
 `office_call_label`. Saved with `set_company_profile` (managers and admins, checked and logged); a direct edit of the
 `tenants` row is refused.
+
+## Turnover rules (0.47.0)
+
+A system's rating is the worse of two things: its score (85 and up Healthy, 70 to 84 Keep an eye on it, 50 to 69 Plan for
+it, under 50 Take care of it now) and its age rule. The number score itself never changes because of these rules.
+
+| System | Standard age | Rated at least |
+|---|---|---|
+| Water heater, tank (also a heat pump water heater, or a type not picked yet) | 7 | Plan for it |
+| Water softener | 8 | Plan for it |
+| Heating and cooling | 10 | Plan for it |
+| Water heater, tankless | 12 | Keep an eye on it |
+| Electrical panel | 13 | Keep an eye on it |
+
+- **Plan for it or worse** suggests that replacement in the Home Health bundle. The bundle has no electrical panel.
+- **The coaching lines** for heating and cooling and for water heaters start at the same ages.
+- **What it says:** age means wear and a risk of failure. The app never says a fault was found when none was, and "end of its typical life" is only said of heating and cooling from 13 years.
+- **Softener age** is asked under Water quality when the home has a softener (working or bypassed).
+- Hiding a system's age check, under Home Health checks, switches its age rule off.
+- **The repair limit** ($3,000, counting one repair) is saved now and used once turnover prompts are added.
+- Saved with `set_turnover_rules` (managers and admins, checked and logged); a direct edit of the `tenants` row is refused.
+  Phones load the rules when the app opens and keep the last ones for when there is no signal. Built-in values and code:
+  `js/turnover-rules.js`. Tests: `backend/tests/turnover_rules_test.sql`, `tests/browser/turnover-rules-e2e.mjs`.
 
 ## Two levels
 
