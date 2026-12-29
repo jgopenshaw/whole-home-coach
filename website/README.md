@@ -25,7 +25,6 @@ A change to `website/` on `main` deploys on its own.
 ## Before it goes public
 
 - Replace "Your Business Name" on every page, and check the year in the footer
-- Add Garrett's photo (`index.html` has the line to swap in)
 - Approve the wording, including the privacy page
 - Decide how the ebook is delivered: today the form only collects the request
 - Remove the `X-Robots-Tag` line in `netlify.toml`, so search engines can list the site
