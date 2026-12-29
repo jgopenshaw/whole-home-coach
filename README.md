@@ -56,6 +56,10 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Heat load fix (0.53.1)
+
+- Typing 0 for the wall R-value (no insulation) now counts as a bare wall, about R-4. Before, it was treated as R-13. Leaving it blank still assumes R-13.
+
 ## Turnovers, and how visits are run (new in 0.53.0)
 
 - **One calm prompt when a job should go to someone else:** the reason, the words to say, and a time to set before leaving. It comes up when the homeowner asks what a new one costs, a repair reaches the limit, or a system reaches its age. A technician, plumber or electrician never sees a replacement price.
