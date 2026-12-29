@@ -647,6 +647,15 @@ button.kpi{border:0;font:inherit;color:inherit;cursor:pointer}
 .co-add{display:flex;gap:8px;max-width:520px}
 .co-foot{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
 @media (max-width:700px){.co-grid,.co-grid.three{grid-template-columns:minmax(0,1fr)}}
+/* Admin › Turnover rules */
+.to-rows{display:grid}
+.to-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:20px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.to-row:first-child{border-top:0}
+.to-row label,.to-limit{display:flex;align-items:center;gap:8px;color:var(--muted);flex-wrap:wrap}
+.to-row input{width:76px}.to-row select{width:auto}
+.to-limit input{width:120px}
+#tadmDirty[hidden]{display:none}
+@media (max-width:800px){.to-row{grid-template-columns:minmax(0,1fr);gap:8px}}
 /* Step guidance card (PR 4) */
 .g-lines{display:grid;gap:8px}
 .g-line{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center}

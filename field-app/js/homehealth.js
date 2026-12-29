@@ -151,29 +151,33 @@
         'Total static pressure (supply + return)',
         'Capacitor reading against its rating',
         'System size and age feed the bundle and the heat load',
+        'System age against Turnover rules',
       ],
     },
     air: { keys: [], notes: [] },
     wh: {
       keys: ['type', 'age'],
       notes: [
-        'Water heater age against its expected life (tank or tankless)',
+        'Water heater age against its expected life and Turnover rules (tank or tankless)',
         'Very hard water with no working softener',
       ],
     },
-    water: { keys: ['hard', 'soft'], notes: ['Hardness: moderately hard, hard and very hard'] },
+    water: {
+      keys: ['hard', 'soft', 'softAge'],
+      notes: ['Hardness: moderately hard, hard and very hard', 'Softener age against Turnover rules'],
+    },
     ins: { keys: ['type', 'd1', 'd2', 'd3'], notes: ['Attic R-value from type and depth, against the R-38 target'] },
     load: {
       keys: ['ht', 'win', 'glass', 'west', 'tight', 'ducts', 'occ', 'wallR', 'atticR'],
       notes: ['The heat load sizes each system from these'],
     },
-    elec: { keys: [], notes: [] },
+    elec: { keys: ['age'], notes: ['Panel age against Turnover rules'] },
   };
 
   const SPECIAL = {
     score: {
       name: 'Home Score review',
-      goal: 'Walk the homeowner through every score, worst first, with the reading or photo behind it.',
+      goal: 'Walk the homeowner through every rating, worst first, with the reading or photo behind it.',
       coach: 'Ask: "Which of these worries you most?" Then stop talking.',
     },
     bundle: {
@@ -185,10 +189,14 @@
   const ORDER = ['hvac', 'air', 'wh', 'water', 'ins', 'elec'];
   const ALL = ['hvac', 'air', 'wh', 'water', 'ins', 'load', 'elec', 'score', 'bundle'];
   const PER = new Set(['hvac', 'air']);
-  const LV = ['Healthy', 'Plan ahead', 'Within 12 months', 'Act now'];
+  /* ---------------- ratings (js/turnover-rules.js) ----------------
+     A score gives a rating by its range. A system's rating is the worse of that and its age rule. */
+  const PLAN = 2; // "Plan for it" or worse is suggested in the bundle
   const lvl = s => (s >= 85 ? 0 : s >= 70 ? 1 : s >= 50 ? 2 : 3);
-  const PILL = ['pass', 'info', 'warn', 'fail'];
-  const COL = ['var(--pass)', 'var(--accent)', 'var(--warn)', 'var(--fail)'];
+  const level = r => Math.max(lvl(r.s), r.rule ? r.rule.level : 0);
+  /** The one line that explains a rating: the age rule when it sets the rating, else the biggest finding. */
+  const reason = r => (r.rule && r.rule.level > lvl(r.s) ? r.rule.text : r.f[0] ? r.f[0].t : '');
+  const ratingPill = l => `<span class="pill ${RATINGS[l].pill}">${RATINGS[l].name}</span>`;
 
   function step(m, on) {
     const src = MODS[m] || SPECIAL[m];
@@ -331,6 +339,8 @@
   const isOn = m => procSteps().some(s => s.special === 'hh' && s.hh === m && s.on !== false);
   const stepOf = m => procSteps().find(s => s.special === 'hh' && s.hh === m);
   const techMode = () => (typeof trackOf === 'function' && typeof P !== 'undefined' ? trackOf(P) === 'tech' : true);
+  /** A check with when: [other check, answers] shows only once the other check has one of those answers. */
+  const shown = (f, d) => !f.when || f.when[1].includes(d[f.when[0]]);
   function fieldsOf(m, s) {
     s = s || stepOf(m);
     const off = (s && s.off) || [];
@@ -351,21 +361,29 @@
     const ds = [d.d1, d.d2, d.d3].map(n).filter(x => x != null);
     return ds.length ? (ds.reduce((a, b) => a + b, 0) / ds.length) * o.rpi : null;
   }
+  /** The age rule this section has reached, or null. A hidden age check switches its rule off. */
+  function ageRule(m, d) {
+    const has = k => filled(d[k]) && fieldsOf(m).some(f => f.k === k && shown(f, d));
+    if (m === 'water') return has('softAge') ? TurnoverRules.reached('softener', n(d.softAge)) : null;
+    const key = { hvac: 'hvac', elec: 'panel', wh: d.type === 'tankless' ? 'wh_tankless' : 'wh_tank' }[m];
+    return key && has('age') ? TurnoverRules.reached(key, n(d.age)) : null;
+  }
   function scoreMod(m, u) {
     if (!isOn(m)) return null;
     const d = md(m, u);
     if (!Object.keys(d).length) return null;
-    const r = { s: 100, f: [], cap: null },
-      ded = (x, t) => {
+    // a finding with age: true comes from age alone, not from something seen or measured
+    const r = { s: 100, f: [], cap: null, rule: ageRule(m, d) },
+      ded = (x, t, age) => {
         r.s -= x;
-        r.f.push({ d: x, t });
+        r.f.push({ d: x, t, age: !!age });
       };
     fieldsOf(m).forEach(f => {
       const v = d[f.k];
       if (!filled(v)) return;
       if (f.t === 'num' && f.rules) {
         const h = f.rules.find(q => cmp(+v, q[0], q[1]));
-        if (h) ded(h[2], h[3].replace('{v}', v));
+        if (h) ded(h[2], h[3].replace('{v}', v), ['age', 'softAge'].includes(f.k));
       }
       if (f.t === 'seg' || f.t === 'sel') {
         const o = f.o.find(o => o.v === v);
@@ -408,9 +426,9 @@
       const a = n(d.age),
         tl = d.type === 'tankless';
       if (a != null) {
-        if (tl ? a >= 20 : a >= 15) ded(55, `${a}-year-old unit, well past its life`);
-        else if (!tl && a >= 12) ded(40, `${a} years old: past the 8–12 year tank life`);
-        else if (!tl && a >= 9) ded(25, `${a} years old: in the replacement window`);
+        if (tl ? a >= 20 : a >= 15) ded(55, `${a}-year-old unit, well past its life`, true);
+        else if (!tl && a >= 12) ded(40, `${a} years old: past the 8–12 year tank life`, true);
+        else if (!tl && a >= 9) ded(25, `${a} years old: in the replacement window`, true);
       }
       const w = md('water');
       if (n(w.hard) > 10.5 && w.soft !== 'working')
@@ -621,7 +639,6 @@
         z = Object.assign({}, z0, { tons: snap(z0.tons) }),
         k = 'sys_' + x.id,
         c = sc['hvac:' + u],
-        h = md('hvac', u),
         fit = sc['fit:' + u],
         stg = b['stage_' + x.id] || 'single';
       return {
@@ -630,9 +647,10 @@
         stg,
         base: 1,
         name: `${N > 1 ? unitName(u) + ': ' : ''}${z.tons}-ton system replacement`,
-        sub: `${c ? `Cooling score ${c.s}: ${LV[lvl(c.s)]}` : 'Not inspected'} · sized by ${z.src}${fit && fit.f[0] && fit.f[0].d > 0 ? ' · ' + fit.f[0].t : ''}`,
+        sub: `${c ? reason(c) || 'No problems found' : 'Not inspected'} · sized by ${z.src}${fit && fit.f[0] && fit.f[0].d > 0 ? ' · ' + fit.f[0].t : ''}`,
         price: Math.round((+pr.sys[z.tons] || 0) * (+pr.stage[stg] || 1)),
-        rec: !!(c && (c.s < 70 || n(h.age) >= 13)),
+        level: c ? level(c) : null,
+        rec: !!c && level(c) >= PLAN,
       };
     });
     const attic = Math.round(units().reduce((t, _, u) => t + specFor(u).ceil, 0) || homeSqft() || 0);
@@ -642,21 +660,24 @@
         name: 'Attic insulation to R-38',
         sub: `${attic.toLocaleString()} sq ft of attic at ${money(pr.insRate)}/sq ft`,
         price: Math.round(attic * (+pr.insRate || 0)),
-        rec: !!(sc.ins && sc.ins.s < 85),
+        level: sc.ins ? level(sc.ins) : null,
+        rec: !!sc.ins && level(sc.ins) > 0,
       },
       {
         k: 'wh',
         name: 'High-efficiency water heater',
-        sub: sc.wh ? `Water heater score ${sc.wh.s}` : 'Not inspected',
+        sub: sc.wh ? reason(sc.wh) || 'No problems found' : 'Not inspected',
         price: +pr.wh || 0,
-        rec: !!(sc.wh && sc.wh.s < 70),
+        level: sc.wh ? level(sc.wh) : null,
+        rec: !!sc.wh && level(sc.wh) >= PLAN,
       },
       {
         k: 'wt',
         name: 'Whole-home water treatment',
-        sub: sc.water ? `Water score ${sc.water.s}` : 'Not inspected',
+        sub: sc.water ? reason(sc.water) || 'No problems found' : 'Not inspected',
         price: +pr.wt || 0,
-        rec: !!(sc.water && sc.water.s < 70),
+        level: sc.water ? level(sc.water) : null,
+        rec: !!sc.water && level(sc.water) >= PLAN,
       },
     ]);
     items.forEach(i => {
@@ -700,6 +721,18 @@
       return null;
     }
   }
+  /** What to say about an older heating and cooling system. "End of its typical life" is only said from 13 years. */
+  function hvacAgeLine(c) {
+    const age = n(md('hvac').age),
+      raised = ['bills', 'comfort', 'old'].some(t => c.tags.has(t));
+    if (age >= 13 && raised) {
+      const words = said('bills') || said('comfort');
+      return `"At ${age} years, this system is at the end of its typical life. Repairs can keep it running, but they will not fix ${words ? `“${words}”` : 'the bills or the rooms you mentioned'}. Would it help to see both paths side by side?"`;
+    }
+    const r = c.sc['hvac:' + st().cu],
+      sound = r && !r.f.some(f => !f.age);
+    return `"${sound ? 'Your system is working today. ' : ''}At ${age} years old it has enough wear to be at risk of failing, so this is the time to start thinking about replacement, before it does. Would it help to see your options side by side?"`;
+  }
   const RULES = [
     {
       mod: 'elec',
@@ -730,10 +763,9 @@
     },
     {
       mod: 'hvac',
-      when: c => n(md('hvac').age) >= 13 && (c.tags.has('bills') || c.tags.has('comfort') || c.tags.has('old')),
-      t: 'Open the replacement conversation',
-      say: () =>
-        `"At ${E(md('hvac').age)} years, this system is at the end of its typical life. Repairs can keep it running, but they will not fix ${said('bills') ? `“${said('bills')}”` : said('comfort') ? `“${said('comfort')}”` : 'the bills or the rooms you mentioned'}. Would it help to see both paths side by side?"`,
+      when: () => !!TurnoverRules.reached('hvac', n(md('hvac').age)),
+      t: 'Talk about replacing it before it fails',
+      say: c => hvacAgeLine(c),
     },
     {
       mod: 'hvac',
@@ -756,10 +788,17 @@
     },
     {
       mod: 'wh',
-      when: c => n(md('wh').age) >= 10 && md('wh').type !== 'tankless',
-      t: 'Water heater is in the window',
+      when: () => md('wh').type !== 'tankless' && !!TurnoverRules.reached('wh_tank', n(md('wh').age)),
+      t: 'Plan the water heater before it fails',
       say: () =>
         `"Tank heaters usually last 8 to 12 years and this one is ${E(md('wh').age)}. Replacing it as part of the bundle beats paying for an emergency call."`,
+    },
+    {
+      mod: 'wh',
+      when: () => md('wh').type === 'tankless' && !!TurnoverRules.reached('wh_tankless', n(md('wh').age)),
+      t: 'Ask how the tankless heater is cared for',
+      say: () =>
+        `"Tankless heaters can last longer than tanks when they're serviced, and yours is ${E(md('wh').age)}. When was it last flushed?"`,
     },
     {
       mod: 'load',
@@ -824,6 +863,10 @@
 .hh-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(50px,1fr) 44px;gap:3px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:var(--fs-m)}.hh-row:first-child{border-top:0}
 .hh-row small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-xs)}.hh-row b.n{text-align:right;font-variant-numeric:tabular-nums}
 .hh-trk{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.hh-trk i{display:block;height:100%;border-radius:4px}
+.hh-srow{grid-template-columns:minmax(0,1fr) auto 40px;padding:14px 0}.hh-srow small{display:block}
+.hh-rate{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.hh-rating>b{font-size:var(--fs-l)}
+.hh-inc{min-width:104px;min-height:52px}.hh-inc.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+@media (max-width:600px){.hh-offer .t{flex-basis:100%}.hh-offer .hh-inc{margin-left:auto}}
 .hh-ring{display:flex;gap:12px;align-items:center}.hh-ring b{font-size:var(--fs-3xl);line-height:1;font-variant-numeric:tabular-nums}
 .hh-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.hh-line:first-child{border-top:0}.hh-line .t{flex:1;min-width:160px}.hh-line small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .hh-tog{width:46px;height:28px;border-radius:15px;border:1px solid var(--line);background:var(--surface-2);position:relative;padding:0;flex:none}.hh-tog::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
@@ -946,24 +989,24 @@
   function scoreHTML() {
     const sc = scores(),
       ov = overall(sc),
-      ks = allCats().sort((a, b) => (sc[a] ? sc[a].s : 101) - (sc[b] ? sc[b].s : 101));
-    return `<div class="q"><div class="hh-ring"><b style="color:${ov == null ? 'var(--muted)' : COL[lvl(ov)]}">${ov == null ? '—' : ov}</b><div><b style="font-size:var(--fs-l)">${ov == null ? 'Nothing inspected yet' : 'Home Score · ' + LV[lvl(ov)]}</b><div class="q-help" style="margin:0">Weighted across ${Object.keys(sc).length} sections inspected. Sections switched off in the process are left out.</div></div></div></div>
-      <div class="q">${
-        ks
-          .map(k => {
-            const r = sc[k];
-            return `<div class="hh-row"><span><b style="font-weight:600">${E(catName(k))}</b></span><div class="hh-trk"><i style="width:${r ? r.s : 0}%;background:${r ? COL[lvl(r.s)] : 'none'}"></i></div><b class="n">${r ? r.s : '—'}</b><small>${r ? (r.f[0] ? E(r.f[0].t) : 'No problems found') + ' · ' + LV[lvl(r.s)] : 'Not inspected'}</small></div>`;
-          })
-          .join('') || '<div class="empty">No Home Health sections are switched on in this process.</div>'
-      }</div>`;
+      n = Object.keys(sc).length;
+    // worst rating first, then the lowest score; areas not checked yet go last
+    const rank = k => (sc[k] ? (3 - level(sc[k])) * 1000 + sc[k].s : 1e4);
+    const keys = allCats().sort((a, b) => rank(a) - rank(b));
+    const row = k => {
+      const r = sc[k];
+      return `<div class="hh-row hh-srow"><span><b>${E(catName(k))}</b><small>${r ? E(reason(r) || 'No problems found') : 'Not inspected'}</small></span>${r ? ratingPill(level(r)) : '<span></span>'}<b class="n">${r ? r.s : '—'}</b></div>`;
+    };
+    return `<div class="q"><div class="hh-ring"><b style="color:${ov == null ? 'var(--muted)' : RATINGS[lvl(ov)].color}">${ov == null ? '—' : ov}</b><div><b style="font-size:var(--fs-l)">${ov == null ? 'Nothing inspected yet' : RATINGS[lvl(ov)].name}</b><div class="q-help" style="margin:0">The whole home, across ${n} area${n === 1 ? '' : 's'} checked. Sections switched off in the process are left out.</div></div></div></div>
+      <div class="q">${keys.map(row).join('') || '<div class="empty">No Home Health sections are switched on in this process.</div>'}</div>`;
   }
   function bundleHTML() {
     const b = bundle();
     if (window.VS && VS.live() && !PR.custom)
-      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> Your pod leader sets them in the console (Settings > Home Health pricing). Until then, quote on site.</span></div><div class="q">${b.items.map(i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> ${i.rec ? '<span class="pill warn">Backed by findings</span>' : ''}<small>${E(i.sub)}</small></div><span class="muted">Quote on site</span></div>`).join('')}</div>`;
+      return `<div class="banner ai"><span>◆</span><span><b>Prices are not set yet.</b> Your pod leader sets them in the console (Settings > Home Health pricing). Until then, quote on site.</span></div><div class="q">${b.items.map(i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="muted">Quote on site</span></div>`).join('')}</div>`;
     return `<div class="q">${b.items
       .map(
-        i => `<div class="hh-line"><div class="t"><b>${E(i.name)}</b> ${i.rec ? '<span class="pill warn">Backed by findings</span>' : ''}<small>${E(i.sub)}</small></div><span class="mono"><b>${money(i.price)}</b></span><button type="button" class="hh-tog" role="switch" aria-checked="${i.on}" aria-label="Include ${E(i.name)}" data-hh="bitem" data-k="${i.k}"></button>
+        i => `<div class="hh-line hh-offer"><div class="t"><b>${E(i.name)}</b> <small>${E(i.sub)}</small></div>${i.level == null ? '' : ratingPill(i.level)}<span class="mono"><b>${money(i.price)}</b></span><button type="button" class="btn hh-inc ${i.on ? 'on' : ''}" aria-pressed="${!!i.on}" aria-label="Include ${E(i.name)}" data-hh="bitem" data-k="${i.k}">${i.on ? 'Included' : 'Add'}</button>
       ${
         i.base && i.on
           ? `<div class="chips" style="flex-basis:100%">${[
@@ -984,6 +1027,16 @@
       <div class="hh-tot"><div><span style="opacity:.75;font-size:var(--fs-s)">Bundle total</span><br><b>${money(b.total)}</b></div><div style="text-align:right"><b style="font-size:var(--fs-xl)">${money(b.mo)}/mo</b><br><span style="opacity:.75;font-size:var(--fs-xs)">${E(PR.finLabel)}</span></div></div>
       <div class="q-help">${PR.custom ? 'Prices from the leader console.' : 'Default prices until the leader sets them in the console.'}</div>`;
   }
+  /** The rating at the top of a section: the rating, the score, why, and what age does and doesn't say. */
+  function ratingHTML(m, r) {
+    const faults = r.f.some(f => !f.age),
+      unit = PER.has(m) && units().length > 1 ? `<span class="muted">${E(unitName(st().cu))}</span>` : '';
+    const wear = r.rule
+      ? `At this age, wear ${r.rule.level >= PLAN ? 'puts it at risk of failure' : 'raises its risk of failure'}.${faults ? '' : ' No fault was found today.'}`
+      : '';
+    return `<div class="q hh-rating"><div class="hh-rate">${ratingPill(level(r))}<span class="muted">Score ${r.s}</span>${unit}</div>
+      <b>${E(reason(r) || 'No problems found')}</b>${wear ? `<div class="q-help" style="margin:0">${wear}</div>` : ''}</div>`;
+  }
   function stepHTML(s) {
     css();
     const m = s.hh;
@@ -993,6 +1046,7 @@
       body =
         (PER.has(m) || m === 'load' ? unitsHTML(m) : '') +
         fieldsOf(m, s)
+          .filter(f => shown(f, d))
           .map(f => fieldHTML(m, f, d))
           .join('') +
         (m === 'load' ? loadHTML() : '');
@@ -1001,8 +1055,8 @@
     if (m === 'bundle') body = bundleHTML();
     const r = MODS[m] && m !== 'load' ? scoreMod(m) : null;
     const mv = moves(m);
-    return `${r ? `<div class="secthead"><span>${E(MODS[m].name)}${PER.has(m) && units().length > 1 ? ': ' + E(unitName(st().cu)) : ''}</span><span class="pill ${PILL[lvl(r.s)]}">Score ${r.s} · ${LV[lvl(r.s)]}</span></div>` : ''}
-      ${mv.map(x => `<div class="cue"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">Home Health</span></div><div><b>${E(x.t)}.</b> ${x.say()}</div></div>`).join('')}
+    return `${r ? ratingHTML(m, r) : ''}
+      ${mv.map(x => `<div class="cue"><div class="cue-h"><span>Coach suggests</span><span class="pill ai">Home Health</span></div><div><b>${E(x.t)}.</b> ${x.say({ tags: tags(), sc: scores() })}</div></div>`).join('')}
       ${body}
       ${r && r.f.length ? `<div class="q"><div class="q-label"><span>Findings</span></div>${r.f.map(f => `<div class="q-help" style="margin:0;color:${f.d >= 25 ? 'var(--fail)' : f.d >= 12 ? 'var(--warn)' : 'inherit'}">• ${E(f.t)}</div>`).join('')}</div>` : ''}`;
   }
@@ -1090,7 +1144,7 @@
     ],
     hh_wh: [
       ['H', 'The water heater makes a popping noise sometimes.', { tp: ['noise'] }],
-      ['T', 'That is sediment. It is eleven years old, so it is in the replacement window.'],
+      ['T', 'That is sediment. It is eleven years old, so it is one to replace before it fails.'],
     ],
     hh_water: [
       ['T', 'Your water tested at seventeen grains. That is very hard.'],
@@ -1431,8 +1485,21 @@
       return {
         score: ov,
         systems: units().length,
-        cats: Object.keys(sc).map(k => ({ n: catName(k), s: sc[k].s, top: sc[k].f[0] ? sc[k].f[0].t : '' })),
+        cats: Object.keys(sc).map(k => ({ n: catName(k), s: sc[k].s, l: level(sc[k]), top: reason(sc[k]) })),
       };
+    },
+    /** The Home Score card on the leader's live monitor, from a summary (a phone on an older version sends no rating). */
+    summaryHTML(h) {
+      if (!h || !h.cats || !h.cats.length) return '';
+      const rows = h.cats
+        .map(x => ({ n: x.n, s: x.s, top: x.top, l: RATINGS[x.l] ? x.l : lvl(x.s) }))
+        .sort((a, b) => b.l - a.l || a.s - b.s);
+      return `<div class="card" style="display:grid;gap:8px"><div class="rec-top"><h3>Home Score${h.score != null ? ` · ${E(h.score)}` : ''}</h3><span class="pill plain">${E(h.systems)} system${h.systems > 1 ? 's' : ''}</span></div>${rows
+        .map(
+          x =>
+            `<div class="stitem" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b style="font-weight:600">${E(x.n)}</b><small>${E(x.top || 'No problems found')}</small></div>${ratingPill(x.l)}<b class="mono">${E(x.s)}</b></div>`
+        )
+        .join('')}</div>`;
     },
   };
 })();

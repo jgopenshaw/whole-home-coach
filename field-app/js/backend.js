@@ -190,6 +190,12 @@ const Backend = (() => {
         },
         () => {}
       ); // the Home Health checks: the company's own, else the platform default (0.34.0)
+      sb.rpc('turnover_rules').then(
+        r => {
+          if (r && !r.error && r.data && window.TurnoverRules) TurnoverRules.useRemote(r.data);
+        },
+        () => {}
+      ); // the age rules and the repair limit (0.47.0); with no signal the last ones kept on the device apply
       sb.rpc('question_yield', { p_days: 180 }).then(
         r => {
           if (r && r.data && window.Questions) {

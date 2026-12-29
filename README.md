@@ -13,11 +13,11 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | Cooling & heating | System type, age, refrigerant, size, visual findings; technicians also amps, static pressure, capacitor |
 | Air quality & return dust | Filter, filter condition, return plenum, blower wheel, conditions |
 | Water heater | Type, age, condition |
-| Water quality | Hardness, TDS, softener, drinking water |
+| Water quality | Hardness, TDS, softener and its age, drinking water |
 | Attic insulation | Type, three depth readings, condition (R-value calculated) |
 | Heat load | Envelope inputs; block-load estimate and recommended size for each system, with a breakdown by heat source |
 | Electrical panel | Brand (flagged brands capped as a safety item), age, service size, surge protection, condition |
-| Home Score review | Every section scored 0 to 100 and weighted into one Home Score, worst first |
+| Home Score review | Every section scored 0 to 100 and weighted into one Home Score; each has a rating, worst first |
 | Home Health bundle | One replacement per system sized by the heat load, plus insulation, water heater and water treatment when findings back them; bonus tiers and monthly payment |
 
 - **Process builder (console):** add any section with "+ Home Health", switch any step on or off ("Turn step off"), and switch individual inspection items off. Publish sends it to phones as before.
@@ -34,7 +34,7 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
 | `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
 | `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
-| `docs/` | [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
+| `docs/` | [The Whole-Home Visit](docs/WHOLE_HOME_VISIT.md), [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
 
 ## Full test pass and fixes (0.34.1)
@@ -55,6 +55,15 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - A new **Admin** tab in the leader console. Managers and admins change what is checked on each whole-home screen: show, hide and reorder checks, reword checks and findings, choose who sees each one (technicians, comfort consultants or everyone), change scoring and add new checks. The iPads pick up the changes at sign-in.
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
+
+## Ages, ratings and turnover rules (new in 0.47.0)
+
+- **New rating names:** Healthy, Keep an eye on it, Plan for it, Take care of it now. The score ranges are the same.
+- **Age counts as wear.** From an age you set, a system is never rated better than you choose, even with no fault found. A 10-year-old heating and cooling system is rated "Plan for it" and suggested in the bundle; before, that started at 13.
+- **Admin > Turnover rules:** the age and lowest rating for five systems, and the repair limit that later upgrades use. Two levels, like the Home Health checks. Migration `20261229000032_turnover_rules.sql`.
+- **Softener age** is a new check under Water quality.
+- **The whole process** is in docs/WHOLE_HOME_VISIT.md; it is being built in seven upgrades, and this is the first.
+- **Tests:** `tests/browser/turnover-rules-e2e.mjs`, `backend/tests/turnover_rules_test.sql`. See docs/ADMIN_CONSOLE.md.
 
 ## Questions the coach wrote (new in 0.46.0)
 

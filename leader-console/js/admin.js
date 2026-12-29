@@ -2,6 +2,7 @@
    Admin (0.34.0): one place for everything an admin sets up.
    - Home Health checks: show, hide, reorder, reword, rescore, choose who sees each check (technicians,
      comfort consultants or both) and add new checks, section by section.
+   - Turnover rules: the age rules and the repair limit (js/turnover-admin.js).
    - Company values (AI guiding principles), approved facts and phrases never used.
    - The question library and Home Health pricing (moved here from Settings).
    Two levels: a platform admin sets the defaults for every company; each company's managers and admins
@@ -37,6 +38,7 @@ const ADM_KINDS = [
   ['sel', 'Pick list'],
   ['flags', 'Tap-to-flag findings'],
 ];
+const ADM_PLATFORM_TABS = ['checks', 'turnover', 'values']; // the tabs that also hold defaults for every company
 const ADM_DEMO = { company: 'whcoach_admin_company', platform: 'whcoach_admin_platform' };
 const admClone = x => JSON.parse(JSON.stringify(x == null ? null : x));
 
@@ -163,6 +165,7 @@ function renderAdmin() {
   const tabs = [
     ['company', 'Company details'],
     ['checks', 'Home Health checks'],
+    ['turnover', 'Turnover rules'],
     ['values', 'Values and phrases'],
     ['questions', 'Question library'],
     ['pricing', 'Home Health pricing'],
@@ -185,7 +188,7 @@ function renderAdmin() {
         ? '<div class="card"><div class="tip">Admin is for pod leaders, managers and admins.</div></div>'
         : `
     <div class="chips" style="margin-bottom:14px" role="tablist">${tabs
-      .filter(t => ADM.scope === 'company' || ['checks', 'values'].includes(t[0]))
+      .filter(t => ADM.scope === 'company' || ADM_PLATFORM_TABS.includes(t[0]))
       .map(
         ([v, l]) =>
           `<button type="button" role="tab" class="${ADM.tab === v ? 'on' : ''}" aria-selected="${ADM.tab === v}" data-act="admtab" data-v="${v}">${l}</button>`
@@ -196,6 +199,7 @@ function renderAdmin() {
 }
 function admBodyHTML() {
   if (ADM.tab === 'company' && ADM.scope === 'company') return admCompanyHTML();
+  if (ADM.tab === 'turnover') return admTurnoverHTML();
   if (ADM.tab === 'values') return admValuesHTML();
   if (ADM.tab === 'questions') return `<div class="ins">${typeof qlibHTML === 'function' ? qlibHTML() : ''}</div>`;
   if (ADM.tab === 'pricing') return `<div class="ins">${window.HH ? HH.adminHTML() : ''}</div>`;
@@ -656,10 +660,11 @@ Object.assign(ACT, {
     renderAdmin();
   },
   admscope: b => {
-    if (ADM.dirty && !confirmDiscard()) return;
+    if ((ADM.dirty || TADM.dirty) && !confirmDiscard()) return;
     ADM.scope = b.dataset.v;
-    if (ADM.scope === 'platform' && !['checks', 'values'].includes(ADM.tab)) ADM.tab = 'checks';
+    if (ADM.scope === 'platform' && !ADM_PLATFORM_TABS.includes(ADM.tab)) ADM.tab = 'checks';
     admStartDraft();
+    admTurnoverStart();
     ADM.msg = '';
     renderAdmin();
   },
@@ -853,7 +858,7 @@ document.addEventListener('change', e => {
   renderAdmin();
 });
 window.addEventListener('beforeunload', e => {
-  if (ADM.dirty) {
+  if (ADM.dirty || TADM.dirty) {
     e.preventDefault();
     e.returnValue = '';
   }
