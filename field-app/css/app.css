@@ -879,3 +879,24 @@ label.toggle small{display:block;color:var(--muted,#667);font-size:var(--fs-s);m
 .sc-last>div{display:grid;gap:6px;justify-items:start}
 #homeAsk{display:grid;gap:12px}
 #homeAsk .nv-foot{flex-wrap:wrap}
+/* Turnovers (js/turnover-ui.js) */
+#askTurn .btn,#turnPage .btn,#handoff .btn,#turnIn .btn,#repairLimit .btn,#waterStop .btn,#turnFrom .btn{min-height:52px}
+#turnover p,#turnPage p,#handoff p,#turnIn p,#turnIn h3,#handoff h1,[data-hold] h3,[data-hold] p,#repairLimit p,#waterStop h3,#turnPage h3{margin:0}
+.tn-why{display:grid;gap:10px}
+.tn-form{gap:18px}
+.tn-form>div{display:grid;gap:8px}
+.tn-form .input{min-height:52px;width:100%}
+.tn-who,.tn-days,.tn-parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.tn-who .btn{min-height:72px;text-align:left;justify-content:flex-start}
+.tn-who .btn>span{display:grid;gap:2px}
+.tn-who small{font-weight:400;font-size:var(--fs-s);color:var(--muted)}
+.tn-form .btn.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.tn-sent{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+.q-label+.tn-sent{border-top:0}
+.tn-open{margin:0;background:var(--pass-soft);color:var(--pass);border-radius:12px;padding:14px 16px}
+.tn-quiet{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.tn-list{display:grid;gap:14px}
+.tn-page{display:grid;gap:16px}
+.tn-words{font-size:var(--fs-2xl);font-weight:600;line-height:1.35}
+.tn-line{align-items:baseline;flex-wrap:wrap}
+.tn-line>b{white-space:normal;text-align:right;flex:1 1 55%}

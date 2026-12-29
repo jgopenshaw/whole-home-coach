@@ -56,6 +56,23 @@ prices. The customer's name isn't in it; the row points to the visit and the cus
 - **The PDF** is made on the device. The app doesn't keep a copy or send it; the person sends it from the share menu.
 - **Demo mode** keeps its last few scorecards on the device, without photos. A signed-in account never shows them.
 
+## Turnovers, reviews and complaints (0.53.0)
+
+Table `turnovers`: one row for each job handed to someone else: who sent it, who takes it, the day and time, and the handoff
+(why the homeowner called, their words, who decides, ages, ratings, the plan, what was promised).
+
+- **Who can read it:** the sender, the person it goes to, the pod leader of either one, and the company's managers and admins. The person it goes to can open the handoff, not the first visit's recording or transcript.
+- **Prices:** a handoff to a technician, plumber or electrician never holds the bundle, and a technician who sent one never sees what it sold for. The database takes both out.
+- **Deleted** with the first visit or the customer.
+- **On the device:** a copy of the person's own turnovers is kept for when there is no signal, under their own sign-in.
+
+Table `visit_feedback`: reviews and complaints a leader types in. Leaders, managers, admins and analysts read them; a pod
+leader only their own pod's. The screen asks them to leave out names, phone numbers and addresses.
+
+Table `visits_left_out`: practice visits left out of the measures.
+
+None of the three is copied to the learning store or sent to an AI service. A test searches the whole learning store for them.
+
 ## The learning store
 
 A separate database schema, `learning`, that the apps cannot read or write (no API access, no policies). Only the AI service, with the server key, reads it. A visit is copied there automatically when it is completed, and again when its full transcript with speakers is ready, **only** if the company's agreement allows it (`tenants.ai_tenant_coach` for the company's own coach; `tenants.ai_shared_learning` for the shared model, marked per row as `shared_ok`).

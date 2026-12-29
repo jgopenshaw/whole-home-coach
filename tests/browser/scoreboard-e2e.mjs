@@ -127,6 +127,7 @@ async function open(role, withBaseline) {
   await page.route(/emqx|hivemq|fonts\.g/, r => r.abort());
   await page.goto(base + '#scoreboard');
   await page.waitForTimeout(1200);
+  await page.click('[data-act=mstab][data-v=results]', { timeout: 2000 }).catch(() => {}); // a tech has no toggle
   return page;
 }
 // manager, no baseline yet

@@ -662,13 +662,16 @@
       priced = !!est || Bundles.priced(),
       who = Trades.onVisit(),
       sells = p => Trades.canSell(who, p.trade);
-    const projects = s.projects.filter(p => p.on && (!priced || Bundles.offered(s, p))),
+    const prior = S.prior || null, // what another salesperson already sold here: it counts, and nobody changes it
+      projects = s.projects.filter(
+        p => p.on && (!priced || Bundles.offered(s, p)) && !(prior && prior.rows.some(r => r.p === p.id))
+      ),
       // what they called about; in a trade this salesperson can't sell, that job is turned over (js/trades.js)
       called = projects.find(p => p.base && p.id === baseId()) || null,
       picked = called && sells(called) ? called : null,
       // no reason for the call: the bundle starts from the heating and cooling system
       system = projects.find(isSystem) || null;
-    let base = picked || (system && sells(system) ? system : null);
+    let base = picked || (!prior && system && sells(system) ? system : null);
     const sizes = Object.keys(s.sys)
         .filter(k => s.sys[k] > 0)
         .sort((a, c) => a - c),
@@ -715,7 +718,7 @@
     }
     const on = items.filter(i => i.on);
     // the usual base job is turned over: the first project they can sell takes its place, so it earns no bonus by itself
-    const swapped = !picked && !!(called || (system && !base));
+    const swapped = !prior && !picked && !!(called || (system && !base));
     if (swapped && !(base && on.some(i => i.p === base.id))) {
       base = on.length ? project(s, on[0].p) : null;
       items.forEach(i => (i.isBase = !!base && i.p === base.id));
@@ -724,18 +727,23 @@
       baseItems = on.filter(i => i.isBase),
       basePrice = sum(baseItems);
     const t = Bundles.tiersFor(s, {
-      base: base && base.id,
-      basePrice,
-      projects: [...new Set(on.map(i => i.p))],
-      free: !!S.giveBase && !swapped,
-      pick: S.pick,
+      base: prior ? prior.base : base && base.id,
+      basePrice: prior ? prior.basePrice : basePrice,
+      projects: [...new Set(on.map(i => i.p).concat(prior ? prior.rows.map(r => r.p) : []))],
+      free: prior ? prior.free : !!S.giveBase && !swapped,
+      pick: prior ? Object.assign({}, S.pick, prior.pick) : S.pick,
       need,
       systems: f => units().filter((_, u) => need(f, u) !== 'no').length,
     });
-    const total = sum(on) - (t.free ? basePrice : 0);
-    if (swapped) t.canFree = false; // only the job they called about can be given away
+    const total = sum(on) - (t.free && !prior ? basePrice : 0);
+    if (prior) {
+      t.free = false;
+      t.given = t.given.filter(g => !prior.given.some(x => x.id === g.id)); // only what this visit adds
+    }
+    if (swapped || prior) t.canFree = false; // only the job they called about can be given away
     return {
       ...t,
+      prior,
       s,
       items,
       called,
@@ -822,6 +830,45 @@
       { rebates },
       Bundles.money(o.s, { total: o.total - (off || 0), paid: o.free ? e.paid || 0 : 0, rebates })
     );
+  }
+  /* ---------------- two salespeople, one bundle (js/turnover-send.js in the field app) ----------------
+     The first one's prices and bonuses hold until the estimate runs out or the second visit is done, whichever is later. */
+  /** What the next salesperson gets. pick: the option they chose, or none yet. sold: they approved it today. */
+  function handOver(pick, sold, off) {
+    const e = shownEst();
+    if (!e) return null;
+    const out = { until: e.until, setup: e.setup, sold: !!(pick && sold) };
+    if (!pick) return out;
+    const before = pick.prior;
+    return Object.assign(out, {
+      rows: (before ? before.rows : []).concat(pick.rows.map(i => ({ p: i.p, name: i.name, price: i.price }))),
+      given: (before ? before.given : []).concat(
+        pick.given.map(g => ({ id: g.id, name: g.base ? callName(pick.base) : g.name, value: g.value, base: !!g.base }))
+      ),
+      pick: Object.fromEntries(pick.given.filter(g => g.choice).map(g => [g.choice.key, g.id])),
+      base: before ? before.base : pick.base ? pick.base.id : null,
+      basePrice: before ? before.basePrice : pick.basePrice,
+      free: before ? before.free : pick.free,
+      total: (before ? before.total : 0) + pick.total - (off || 0),
+    });
+  }
+  /** Starts from it: the same prices and bonuses, and what was approved counts toward the bundle. by: who sold it. */
+  function takeOver(x, by) {
+    if (!x || !x.setup) return;
+    const S = st(),
+      now = Date.now();
+    S.est = { at: now, until: Math.max(+x.until || 0, now + 2 * DAY), setup: Bundles.norm(x.setup), paid: 0, reb: {} };
+    if (x.sold && Array.isArray(x.rows) && x.rows.length)
+      S.prior = {
+        by: by || '',
+        rows: x.rows,
+        given: x.given || [],
+        pick: x.pick || {},
+        base: x.base || null,
+        basePrice: x.basePrice || 0,
+        free: !!x.free,
+        total: +x.total || 0,
+      };
   }
   /** One area's rating, the worst when there are several systems, or null until it is looked at: {level, reason, age, all}. */
   function areaRating(m) {
@@ -1779,6 +1826,8 @@
     baseId,
     heldHTML,
     heldCallHTML,
+    handOver,
+    takeOver,
     dateText,
     state: st,
     shownEst,

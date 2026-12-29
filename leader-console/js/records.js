@@ -299,6 +299,7 @@ function renderVisit() {
           : '<div class="muted">No audio for this visit (not recorded, or consent declined).</div>'
       }
      </div>
+     ${VISITNUM.visitHTML(i)}
      ${summaryCardHTML(b)}
      ${reviewCardHTML(b)}
      ${typeof buyerVisitCardHTML === 'function' ? buyerVisitCardHTML(b) : ''}
@@ -580,6 +581,8 @@ function tradesFormHTML(m) {
           `<label><input type="${tech ? 'radio' : 'checkbox'}" name="tmTrade" value="${t}" ${on ? 'checked' : ''}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></label>`
       )
       .join('')}</div>
+    <label class="lbl" for="tmVouch"><span>One true thing to say about ${who}</span><input class="input" id="tmVouch" maxlength="160" value="${esc(m.vouch || '')}" placeholder="${who} has designed over 400 systems here."></label>
+    <div class="tip">Shows when someone turns a job over to ${who}. It has to be true. Write it as a whole sentence, or leave it blank if you’re not sure.</div>
     <div class="cue warn" id="tradesErr" role="alert" hidden></div>
     <div style="display:flex;gap:10px"><button class="btn primary" data-act="tradessave">Save</button><button class="btn" data-act="tradescancel">Cancel</button></div></div>`;
 }
@@ -771,10 +774,22 @@ Object.assign(ACT, {
         r => r,
         e => ({ error: e })
       );
+    const vouch = $('#tmVouch') ? $('#tmVouch').value.trim() : m.vouch || '';
+    const second =
+      error || vouch === (m.vouch || '')
+        ? null
+        : (
+            await Backend.db()
+              .rpc('set_member_vouch', { p_member: m.id, p_text: vouch })
+              .then(
+                r => r,
+                e => ({ error: e })
+              )
+          ).error;
     a.disabled = false;
-    if (error) return say('Not saved: ' + error.message);
+    if (error || second) return say('Not saved: ' + (error || second).message);
     RECS.tradesFor = null;
-    toast(m.full_name + ': trades saved. Their iPad gets them the next time the app opens.');
+    toast(m.full_name + ': saved. The iPads get it the next time the app opens.');
     await loadTeam();
   },
   teamtoggle: async a => {

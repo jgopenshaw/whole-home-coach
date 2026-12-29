@@ -81,7 +81,8 @@ const SAMPLE =
 const CON_EXPECT = {
   monitor: { any: [] },
   visits: { all: ['interaction_list', 'rpc:review_queue'] },
-  scoreboard: { all: ['rpc:pilot_scoreboard'] },
+  turnovers: { all: ['rpc:list_turnovers', 'rpc:turnover_people'] },
+  scoreboard: { all: ['rpc:visit_measures'] },
   team: { any: [], shows: ['Tech A', 'New Person'] },
   builder: { any: [] },
   dash: { any: [] },

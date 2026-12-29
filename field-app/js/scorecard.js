@@ -218,7 +218,17 @@ const HOMECARD = (() => {
   }
   const did = () => clean(my().did != null ? my().did : D().v_fixed, 240);
   const quote = t => (t ? `“${dot(t.charAt(0).toUpperCase() + t.slice(1))}”` : '');
-  const next = () => clean(D().f_fu, 160);
+  /** The day they picked, their own words about it, and who else is coming (js/turnover-send.js). */
+  const next = () =>
+    [TURNS.dayText(D().f_next_date), clean(D().f_fu, 160)]
+      .concat(
+        TURNS.sent()
+          .map(TURNS.view)
+          .map(t => [t.name || 'Someone from our team', TURNS.when(t)].filter(Boolean).join(', '))
+      )
+      .filter(Boolean)
+      .map(dot)
+      .join(' ');
   const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
   function better(l) {
     const n = l.filter(r => r.was != null && r.level < r.was).length;
@@ -458,7 +468,8 @@ const HOMECARD = (() => {
     return `<section class="q sc-form" id="scGive"><div class="sc-give"><span class="sc-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><h3>Whole-home health scorecard</h3><p class="muted">With the home plan. No prices.</p></div></div>
       ${btn('scpdf', 'Send or save the PDF', '', 'primary')}<p class="q-help">Opens your device’s share menu: text, email, print or save. It works without internet.</p>
       ${my().gave ? '<p class="v-saved" role="status">They have their scorecard.</p>' : ''}
-      <label for="fv-f_fu"><b>Next visit, or when to check in</b></label><input class="input" id="fv-f_fu" data-fv="f_fu" value="${esc(D().f_fu || '')}" placeholder="In six months, for the spring tune-up"><p class="q-help">This prints on the scorecard.</p></section>
+      <label for="nextDate"><b>Next visit</b></label><input class="input" type="date" id="nextDate" data-fv="f_next_date" min="${TURNS.iso(new Date())}" value="${esc(D().f_next_date || '')}">
+      <label for="fv-f_fu"><b>What it’s for, or when to check in</b></label><input class="input" id="fv-f_fu" data-fv="f_fu" value="${esc(D().f_fu || '')}" placeholder="In six months, for the spring tune-up"><p class="q-help">This prints on the scorecard.</p></section>
       <p class="muted">They get this whether or not they buy. The estimate is a separate page, in step 10.</p>`;
   }
 
@@ -826,6 +837,6 @@ const HOMECARD = (() => {
     draw(true);
   });
 
-  return { rows, plan, move, doc, facts, pageHTML, scoreHTML, planHTML, giveHTML, lastHTML, pdf, on, clean };
+  return { rows, plan, move, doc, picHTML, facts, pageHTML, scoreHTML, planHTML, giveHTML, lastHTML, pdf, on, clean };
 })();
 window.HOMECARD = HOMECARD;

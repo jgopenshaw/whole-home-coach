@@ -314,30 +314,11 @@ check(
   card
 );
 await shot(t, 'turnover');
-await tap(t, 'Save it for step 8');
-check('it is saved once', !(await t.locator('#askTurn').count()));
+await tap(t, 'Not now');
+check('Not now puts it away', !(await t.locator('#askTurn').count()));
 await go(t, 'options');
-check(
-  'and waits in step 8 with their question',
-  /They asked what a new one costs/.test(await txt(t, '#turnover')) &&
-    (await t.inputValue('#fv-v_turn_words')) === 'What would a new one run me?',
-  await txt(t, '#turnover')
-);
-await shot(t, 'step8');
-await go(t, 'close');
-await t.evaluate(() => {
-  F.data.v_repairs = [{ id: 'r1', name: 'Compressor', note: '' }];
-  F.data.v_price = { r1: TurnoverRules.get().repair_limit };
-  renderField();
-});
-const big = await txt(t, '#askTurn');
-check(
-  'a repair at the limit brings it up, without the price',
-  /This repair is a big one/.test(big) && !/\d,\d{3}/.test(big),
-  big
-);
-await tap(t, 'Set it up in step 8');
-check('and goes to step 8', /This repair is a big one/.test(await txt(t, '#turnover')), await txt(t, '#turnover'));
+check('and it waits in step 8', /asked/.test(await txt(t, '#turnover')), await txt(t, '#turnover'));
+await shot(t, 'step8'); // setting it up, and a repair at the limit: turnovers-e2e.mjs
 const sale = await visit({ track: 'sales', trades: { role: 'sales', trades: [] }, lead: 'replace' });
 await line(sale, 'H', 'What would a new one run me?');
 check('a salesperson never sees it', !(await sale.locator('#askTurn').count()));

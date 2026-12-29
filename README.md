@@ -56,6 +56,16 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## Turnovers, and how visits are run (new in 0.53.0)
+
+- **One calm prompt when a job should go to someone else:** the reason, the words to say, and a time to set before leaving. It comes up when the homeowner asks what a new one costs, a repair reaches the limit, or a system reaches its age. A technician, plumber or electrician never sees a replacement price.
+- **The next person knows why they're there:** Today shows the visit, and one page has the reason for the call, the homeowner's own words, who decides, ages, photos, ratings, the home plan and what was promised. "Start this visit" carries it all over.
+- **Two salespeople, one bundle:** the first keeps the relationship, the plan and the bundle. The second adds their trade to it. The prices and free bonuses can be held for 30 days or until the second visit is done, whichever is later.
+- **Every water call includes a water test,** or a visit with someone approved for water, or the homeowner's no.
+- **Turnovers page in the console:** each one waits until the office taps "It's on the calendar".
+- **The Scoreboard opens on "How visits are run":** completed checks, yeses to the check, turnovers with a time, and plans with a next visit, by role, plus the reviews and complaints that mention pressure (added by hand). The sales numbers are behind "Results".
+- Migration `20261229000037_turnovers.sql`. See docs/VISIT_TEMPLATE.md, docs/ADMIN_CONSOLE.md and docs/DATA_PRIVACY.md. Tests: `tests/browser/turnovers-e2e.mjs`, `tests/browser/measures-e2e.mjs`, `backend/tests/turnovers_test.sql`.
+
 ## The scorecard and home plan (new in 0.52.0)
 
 - **Step 7 is the homeowner's scorecard:** healthy areas first, with a rating, a photo, the age and one plain sentence for each. **Show them** opens a clean page to turn around. There is no number score on it.

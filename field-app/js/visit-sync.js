@@ -100,6 +100,7 @@ const VS = (() => {
       captures: window.CAPS ? CAPS.record() : undefined, // what they told us (js/captures.js)
       prepare: window.PREP ? PREP.record() : undefined, // the question to ask better today (js/prepare.js)
       exits: F.exits && Object.keys(F.exits).length ? F.exits : undefined, // finish lines (PR 5)
+      turnover: window.TURNS ? TURNS.record() : undefined, // the turnover this visit came from (js/turnover-send.js)
       person: F.person || undefined, // the trades of whoever ran it, as they were that day (js/trades.js)
     }; // their #1 priority and pains in their own words, and the upfront agreement
   }
@@ -142,6 +143,7 @@ const VS = (() => {
     }
 
     if (P.visit && window.HOMES) HOMES.save(s); // the scorecard and home plan, for the next visit
+    if (P.visit && window.TURNS) TURNS.save(s); // what this visit hands to someone else
 
     // consent (append only)
     const cl = F.consentLog || [];

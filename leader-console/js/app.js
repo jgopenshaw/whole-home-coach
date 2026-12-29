@@ -5,6 +5,7 @@
 const VIEWS = [
   'monitor',
   'visits',
+  'turnovers',
   'scoreboard',
   'team',
   'builder',
@@ -78,11 +79,13 @@ function render() {
     const t = document.getElementById('tab-' + v);
     if (t) t.setAttribute('aria-pressed', V.view === v);
   });
+  TURNPAGE.badge();
   if (gated()) {
     renderSignIn();
     return;
   }
   if (V.view === 'visits') return renderVisits();
+  if (V.view === 'turnovers') return TURNPAGE.render();
   if (V.view === 'scoreboard') return renderScoreboard();
   if (V.view === 'team') return renderTeam();
   if (V.view === 'builder') renderBuilder();
