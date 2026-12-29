@@ -217,7 +217,7 @@ function filledVal(v) {
   return v != null && v !== '' && !(Array.isArray(v) && !v.length) && v !== 'skip';
 }
 function visibleStepsOf(proc, data) {
-  return ((proc && proc.steps) || []).filter(s => !s.cond || !s.cond.length || s.cond.includes((data || {}).f_systype));
+  return openSteps(proc, data); // js/tenancy.js
 }
 function lineMoment(l) {
   return l ? { ms: l.ms == null ? null : l.ms, rid: l.rid || null, at: l.at || fmtAt(l.ms) } : null;

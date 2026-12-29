@@ -1,0 +1,64 @@
+# The Whole-Home Visit template (0.50.0)
+
+The process in `WHOLE_HOME_VISIT.md`, as two built-in templates: one for **salespeople** and one for **technicians,
+plumbers and electricians**. Both come from one source, `js/visit-template.js`, which is built on The Expert in the Room
+(`js/expert.js`). A change to a part they share reaches both. Neither is switched on by itself: a leader picks it with
+**Use on phones** in the Process builder. Every other template works as before.
+
+## What each step does differently
+
+| Step | On the iPad |
+|---|---|
+| 1. Prepare | They pick why the homeowner called (a lead card). The booking suggests one |
+| 2. Arrive and connect | The first question comes from the lead card |
+| 3. The introduction | Names every trade in Admin › Company details |
+| 4. The upfront contract | Asks for the health check, and saves the yes or no |
+| 5. Discovery | Their reason first. With a yes, the lead card's bridge and the questions about the home |
+| 6. Home assessment | What they called about first, then the other areas in the lead card's order |
+| 7. Findings | The ratings. After a no, only what they called about |
+| 8. Options | Salespeople: three options, no prices. Everyone else: the repair and the turnover |
+| 9. The check-in | The same two questions |
+| 10. The close | Salespeople: the estimate, and the table close. Everyone else: the price of the repair |
+| 12. After the yes, or the no | The outcome and the next visit |
+
+## The rules
+
+- **A no to the health check** hides the other areas, the scorecard and the bundle. A later yes brings them back, with
+  everything already written down.
+- **No price shows before step 10,** and step 10 stays closed until both check-in questions are a yes.
+- **Who may do what in step 6:** a heating and cooling technician does the full tune-up on heating and cooling. Plumbers
+  and electricians work on their own trade and write down what they found and fixed. A salesperson approved for water runs
+  the water test. Everyone looks only everywhere else. Salespeople who can sell heating and cooling also get the heat load.
+- **Technicians, plumbers and electricians** see repairs in their own trade only, never a replacement price. Heating and
+  cooling repair prices come from the template's price book (step 10 in the Process builder). Plumbers and electricians
+  type the repair and the price they quoted.
+- **The turnover** (day, time, their words) is saved in the visit notes. Nothing is sent yet (upgrade 7).
+
+## Lead cards (Admin › Lead cards)
+
+Why homeowners call: tune-up, duct cleaning, attic insulation, repair or no cooling, replacement, plumbing or water
+heater, water treatment, electrical. Each card sets the words for their reason, the first question, the bridge to the whole
+home, what to check first, the order of the rest, and the job they called about in the bundle. Managers and admins add,
+change, move, switch off and remove cards; platform admins set the starting list. Saved with `set_lead_cards` (checked and
+logged). iPads keep a copy for when there is no signal. A visit keeps the card as it was when it was picked.
+
+## The table close
+
+The one place a price can move: step 10 of this template, for a salesperson, when price is the only open question.
+
+1. They pick an option, type how much to take off and why it is real, and send it.
+2. The request shows at the top of the console's **Live monitor** for whoever may answer. There is no phone alert yet, so
+   the app tells the salesperson to call too.
+3. Until someone says yes, the price stays the same. That includes no signal, no answer and a no.
+4. The original price, the new price, the reason, who approved it and when are saved with the visit.
+5. If they switch options, or the option's price changes, the price goes back and they ask again.
+
+The most a price can move is a percent of the option's total before rebates (3 unless Admin changes it, 25 at most).
+Managers and admins approve; Admin can add pod leaders, for their own pod. Nobody approves their own request. The database
+enforces all of it (`ask_table_close`, `answer_table_close`, table `price_requests`), not the screens. In the demo with no
+console open, a sample manager says yes after a moment.
+
+## Tests
+
+`tests/browser/visit-template-e2e.mjs`, `backend/tests/visit_template_test.sql`, and the visit cases in
+`tests/questions-unit.mjs` and `functions/rescore/score_test.ts`.

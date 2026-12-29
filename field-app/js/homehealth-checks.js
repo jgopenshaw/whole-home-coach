@@ -1,11 +1,14 @@
 /* Whole-Home Coach: the built-in Home Health checks (shared: identical in both apps)
    Each section (cooling & heating, air quality, water heater, water quality, insulation, electrical) with its
    inspection items: label, scoring and who sees them. Loaded before js/homehealth.js, which reads
-   window.HH_MODS. A company's own changes are applied on top of these in homehealth.js (applyCatalog). */
+   window.HH_MODS. A company's own changes are applied on top of these in homehealth.js (applyCatalog).
+   Two marks are for The Whole-Home Visit only (js/visit-template.js); every other template ignores them:
+     hands: true  needs opening, testing or entering something, so only the person trained for that area sees it
+     visit: true  something to look for that only this template shows */
 (function () {
   'use strict';
   const O = (v, l, d = 0, t = '', x = {}) => Object.assign({ v, l, d, t }, x);
-  const FL = a => a.map(([v, l, d]) => O(v, l, d));
+  const FL = a => a.map(([v, l, d, x]) => O(v, l, d, '', x));
   window.HH_MODS = {
     hvac: {
       name: 'Cooling & heating',
@@ -63,17 +66,19 @@
           t: 'flags',
           o: FL([
             ['coilDirty', 'Condenser coil dirty', 8],
-            ['evapDirty', 'Evaporator coil dirty / restricted', 10],
-            ['oil', 'Oil stains (possible leak)', 12],
+            ['evapDirty', 'Evaporator coil dirty / restricted', 10, { hands: true }],
+            ['oil', 'Oil stains (possible leak)', 12, { hands: true }],
             ['ice', 'Ice on lines or coil', 12],
-            ['shortCycle', 'Short cycling', 10],
-            ['weakAir', 'Weak airflow at registers', 8],
-            ['capBulge', 'Capacitor bulging', 12],
-            ['burnt', 'Burnt wiring or scorch marks', 15],
+            ['shortCycle', 'Short cycling', 10, { hands: true }],
+            ['weakAir', 'Weak airflow at registers', 8, { hands: true }],
+            ['capBulge', 'Capacitor bulging', 12, { hands: true }],
+            ['burnt', 'Burnt wiring or scorch marks', 15, { hands: true }],
             ['rust', 'Cabinet rust or damage', 6],
             ['noise', 'Unusual noise or vibration', 10],
-            ['ductLeak', 'Duct leaks or damage', 8],
+            ['ductLeak', 'Duct leaks or damage', 8, { hands: true }],
             ['noCool', 'Not keeping up / long run times', 12],
+            ['stains', 'Water stains', 8, { visit: true }],
+            ['filterDirty', 'Dirty filter', 5, { visit: true }],
           ]),
           x: ['coilDirty', 'weakAir'],
         },
@@ -126,6 +131,7 @@
         },
         {
           k: 'blower',
+          hands: true,
           l: 'Blower wheel',
           t: 'seg',
           o: [
@@ -144,7 +150,7 @@
             ['musty', 'Musty odor at vents', 15],
             ['mold', 'Suspected microbial growth', 30],
             ['pests', 'Pest debris', 20],
-            ['leakyReturn', 'Return pulling attic air', 15],
+            ['leakyReturn', 'Return pulling attic air', 15, { hands: true }],
             ['pets', 'Pets in the home', 0],
             ['dustyHome', 'Homeowner reports dust', 5],
           ]),
@@ -180,11 +186,58 @@
             ['rustTank', 'Rust on tank, flue or fittings', 25],
             ['rustyWater', 'Rusty hot water', 15],
             ['rumble', 'Rumbling (sediment)', 10],
-            ['tpv', 'T&P valve issue', 15],
+            ['tpv', 'T&P valve issue', 15, { hands: true }],
             ['noExp', 'No expansion tank', 5],
             ['noHot', 'Runs out of hot water', 10],
+            ['panWater', 'Water in or around the pan', 25, { visit: true }],
           ]),
           x: ['rumble'],
+        },
+      ],
+    },
+    plumb: {
+      name: 'Plumbing',
+      w: 10,
+      goal: 'Look for stains, note the visible pipe type, and find the main shutoff.',
+      coach: 'Show them where the main shutoff is. It is worth knowing before they need it.',
+      fields: [
+        {
+          k: 'pipe',
+          l: 'Visible pipe type',
+          t: 'sel',
+          o: [
+            O('copper', 'Copper'),
+            O('pex', 'PEX'),
+            O('cpvc', 'CPVC'),
+            O('galv', 'Galvanized steel', 25, 'Galvanized steel pipe: it rusts from the inside with age'),
+            O('poly', 'Polybutylene (gray plastic)', 35, 'Polybutylene pipe: known to become brittle and leak'),
+            O('hidden', 'Can’t see any'),
+          ],
+          x: 'copper',
+        },
+        {
+          k: 'shutoff',
+          l: 'Main shutoff',
+          t: 'seg',
+          o: [
+            O('found', 'Found and shown to them'),
+            O('worn', 'Found, looks corroded', 12, 'The main shutoff looks corroded'),
+            O('missing', 'Not found', 5, 'Main shutoff not found'),
+          ],
+          x: 'found',
+        },
+        {
+          k: 'plumbFlags',
+          l: 'What you can see',
+          t: 'flags',
+          o: FL([
+            ['stains', 'Water stains', 15],
+            ['drip', 'Dripping or leaking', 30],
+            ['corroded', 'Corrosion on pipes or valves', 15],
+            ['running', 'Running toilet', 5],
+            ['slow', 'Slow drains', 5],
+          ]),
+          x: ['stains'],
         },
       ],
     },
@@ -194,9 +247,10 @@
       goal: 'Test hardness and TDS at the kitchen tap; check the softener and drinking water.',
       coach: 'Show them the number. Very hard water can exceed 20 gpg.',
       fields: [
-        { k: 'hard', l: 'Hardness', t: 'num', u: 'gpg', x: 17 },
+        { k: 'hard', l: 'Hardness', t: 'num', u: 'gpg', hands: true, x: 17 },
         {
           k: 'tds',
+          hands: true,
           l: 'TDS',
           t: 'num',
           u: 'ppm',
@@ -237,6 +291,17 @@
           ],
           x: 'no',
         },
+        {
+          k: 'waterFlags',
+          l: 'What you can see',
+          t: 'flags',
+          visit: true,
+          o: FL([
+            ['scale', 'Scale on fixtures', 10],
+            ['spots', 'Spots on glass', 5],
+          ]),
+          x: ['scale'],
+        },
       ],
     },
     ins: {
@@ -258,8 +323,8 @@
           x: 'bfg',
         },
         { k: 'd1', l: 'Depth spot 1', t: 'num', u: 'in.', x: 6 },
-        { k: 'd2', l: 'Depth spot 2', t: 'num', u: 'in.', x: 7 },
-        { k: 'd3', l: 'Depth spot 3', t: 'num', u: 'in.', x: 5 },
+        { k: 'd2', l: 'Depth spot 2', t: 'num', u: 'in.', hands: true, x: 7 },
+        { k: 'd3', l: 'Depth spot 3', t: 'num', u: 'in.', hands: true, x: 5 },
         {
           k: 'insFlags',
           l: 'Condition',
@@ -375,11 +440,13 @@
           t: 'flags',
           o: FL([
             ['scorch', 'Scorch or burn marks', 40],
-            ['hot', 'Breakers hot', 30],
-            ['doubleTap', 'Double-tapped breakers', 10],
+            ['hot', 'Breakers hot', 30, { hands: true }],
+            ['doubleTap', 'Double-tapped breakers', 10, { hands: true }],
             ['trips', 'Breakers trip often', 10],
             ['flicker', 'Lights dim when AC starts', 8],
             ['ev', 'Planning an EV charger', 0],
+            ['buzz', 'Buzzing', 20, { visit: true }],
+            ['noLabels', 'Breakers not labeled', 2, { visit: true }],
           ]),
           x: ['flicker'],
         },

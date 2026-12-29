@@ -4,9 +4,10 @@ The **Admin** tab in the leader console holds everything a company sets up once 
 
 | Tab | What it changes | Who |
 |---|---|---|
-| Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, and what reps call the office call | Company managers and admins edit; everyone in the company reads |
-| Home Health checks | The checks on each whole-home screen (Cooling & heating, Air quality, Water heater, Water, Insulation, Electrical load, Electrical panel) | Company managers and admins; platform admins for every company's defaults |
+| Company details | The details templates use in what reps say: company name, story facts and what they mean for the homeowner, the promise, proof points, lead sources (and which are partners), typical appointment length, price ranges, what reps call the office call, the trades you offer, how long the health check takes, and the table close (the most a price can move, and who approves) | Company managers and admins edit; everyone in the company reads |
+| Home Health checks | The checks on each whole-home screen (Cooling & heating, Air quality, Water heater, Water, Insulation, Electrical load, Electrical panel, Plumbing) | Company managers and admins; platform admins for every company's defaults |
 | Turnover rules | The age from which each system is never rated better than you choose, and the repair limit from which a repair goes to a salesperson | Company managers and admins; platform admins for every company's defaults |
+| Lead cards | Why homeowners call, and what each reason sets on The Whole-Home Visit (see `VISIT_TEMPLATE.md`) | Company managers and admins; platform admins for the starting list |
 | Values and phrases | Company values (guiding principles), approved facts, the don't-say list | Company managers and admins; platform admins for the defaults |
 | Question library | The questions the Question Engine can ask | Company managers and admins |
 | Bundles and bonuses | The projects a company bundles and their prices, the free bonuses by tier, rebates, the estimate's terms and the heat load conditions | Company managers and admins; platform admins for the starting list |
@@ -24,7 +25,7 @@ company's details, with three left empty so the markers can be seen.
 
 The placeholders: `company_name`, `company_story_facts`, `company_story_effect`, `company_promise`, `proof_points`,
 `lead_sources`, `typical_appointment_length`, `price_range_low`, `price_range_typical`, `price_range_high`,
-`office_call_label`. Saved with `set_company_profile` (managers and admins, checked and logged); a direct edit of the
+`office_call_label`, `trades_offered`, `health_check_time`. Saved with `set_company_profile` (managers and admins, checked and logged); a direct edit of the
 `tenants` row is refused.
 
 ## Turnover rules (0.47.0)
@@ -85,7 +86,8 @@ Set on the **Team** page, not in the Admin tab. The rules are in `js/trades.js`.
 - **On the iPad** they come with the person's own record when the app opens, and are kept for offline. A visit keeps the trades it started with (`field_data.person`).
 - **Bundle projects** use the trade set in Bundles and bonuses. "Air and ducts" belongs to heating and cooling.
 - **When the usual base job is turned over,** the first project they can sell becomes the base job, so one project alone still earns no free bonus.
-- **Not yet:** which checks each trade sees (upgrade 4), and the turnover itself, with technicians never seeing a replacement price (upgrade 7).
+- **On The Whole-Home Visit** they also decide which checks each person does (see `VISIT_TEMPLATE.md`).
+- **Not yet:** sending the turnover, and technicians never seeing a replacement price on the older templates (upgrade 7).
 
 ## Two levels
 

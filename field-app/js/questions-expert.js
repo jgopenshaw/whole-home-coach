@@ -82,7 +82,7 @@ const QE_EXPERT = [].concat(
   ]),
   qeSeed('introduction', 'future', 'frame', null, [
     ['3.07', 'open', 'What questions do you have about us before we go on?'],
-    ['3.08', 'confirm', 'Does that sound like a fair way to keep this realistic for you?'],
+    ['3.08', 'confirm', 'Does that sound like a fair way to keep this realistic for you?', { when: 'not_visit' }],
   ]),
   // step 4, Upfront contract: never takes a customer detail
   qeSeed('contract', 'questions', 'frame', null, [
@@ -288,7 +288,7 @@ const QE_EXPERT = [].concat(
     ['8.09', 'open', 'Which matters more: lower upfront cost or better service after the sale?'],
   ]),
   qeSeed('options', 'price_range', 'present', null, [
-    ['8.10', 'open', 'How does that range sit with what you were expecting?'],
+    ['8.10', 'open', 'How does that range sit with what you were expecting?', { when: 'not_visit' }],
   ]),
   qeSeed('options', 'options', 'present', null, [
     ['8.11', 'open', 'How does this one fit what you said about {{priority}}?'],
@@ -625,8 +625,9 @@ const QE_WHEN = {
   company_no: (s, x) => x.company === 'no',
   solution_no: (s, x) => x.solution === 'no',
   isolated: s => qeIsolated(s),
-  price_only: s => qePriceOnly(s),
-  price_agreed: (s, x) => qePriceOnly(s) && QE_WHEN.agreed(s, x), // it quotes the upfront agreement
+  not_visit: (s, x) => !x.visit, // The Whole-Home Visit shows no price before step 10, and has no office call
+  price_only: (s, x) => !x.visit && qePriceOnly(s),
+  price_agreed: (s, x) => QE_WHEN.price_only(s, x) && QE_WHEN.agreed(s, x), // it quotes the upfront agreement
   partner: (s, x) => !!x.partner,
   agreed: (s, x) => s.contract === 'agreed' || !!x.agreed,
   bids: (s, x) => !!s.heardBids || !!x.bids,

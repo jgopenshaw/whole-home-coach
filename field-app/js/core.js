@@ -71,8 +71,12 @@ function fieldById(fid) {
 
 /* ---------------- process engine ---------------- */
 function visibleSteps() {
-  return P.steps.filter(s => s.on !== false && (!s.cond || !s.cond.length || s.cond.includes(F.data.f_systype)));
+  return P.steps.filter(
+    s => s.on !== false && !s.sub && (!s.cond || !s.cond.length || s.cond.includes(F.data.f_systype))
+  );
 }
+/** The Whole-Home Visit keeps the tune-up inside step 6 (js/visit-template.js). */
+const tuneUpParts = () => (P.visit && window.VISIT ? VISIT.tuneUp() : []);
 function isAnswered(f) {
   const v = F.data[f.id];
   if (f.type === 'task') return v === 'done';
@@ -86,9 +90,9 @@ function stepStatus(s) {
     const d = window.HH ? HH.done(s) : false;
     return { missing: 0, done: d, any: d };
   }
-  const req = s.fields.filter(f => f.required);
-  const missing = req.filter(f => !isAnswered(f)).length;
-  const any = s.fields.some(isAnswered);
+  const asked = s.fields.filter(f => itemOn(f, F.data)); // js/tenancy.js
+  const missing = asked.filter(f => f.required && !isAnswered(f)).length;
+  const any = asked.some(isAnswered);
   return { missing, done: any && missing === 0, any };
 }
 function outOfRange(f, v) {
@@ -98,7 +102,8 @@ function outOfRange(f, v) {
 }
 function allChecks() {
   const out = [];
-  for (const s of visibleSteps()) for (const f of s.fields) if (f.type === 'check') out.push({ s, f, d: F.data[f.id] });
+  for (const s of visibleSteps().concat(tuneUpParts()))
+    for (const f of s.fields) if (f.type === 'check') out.push({ s, f, d: F.data[f.id] });
   return out;
 }
 function findings() {
@@ -152,6 +157,8 @@ const CATORDER = { safety: 0, repair: 1, efficiency: 2 };
 const CATLABEL = { safety: 'Safety', repair: 'Reliability', efficiency: 'Comfort and efficiency' };
 
 function proposal() {
+  // The Whole-Home Visit has its own options and prices (js/visitui.js)
+  if (P.visit) return { fs: findings(), tiers: window.VISITUI ? VISITUI.tiers() : [], priced: pricesReal(P) };
   const pb = pbOf(P),
     ok = pricesReal(P),
     pr = v => (ok && v != null && v !== '' ? +v : null);
@@ -501,11 +508,13 @@ function setCheck(fid, patch) {
   if (F.data[fid].r === 'fail' && fd) autoFail(fd.f, F.data[fid]);
 }
 function demoFill(s) {
+  if (P.visit && window.VISITUI && VISITUI.demoFill(s)) return; // The Whole-Home Visit's own screens (js/visitui.js)
   if (s.special === 'hh') {
     if (window.HH) HH.demoFill(s);
     return;
   }
   for (const f of s.fields) {
+    if (f.auto || f.own === 'areas' || !itemOn(f, F.data)) continue; // worked out from the other answers, or not asked
     if (f.type === 'task') {
       F.data[f.id] = 'done';
       continue;

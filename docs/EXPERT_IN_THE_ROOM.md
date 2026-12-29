@@ -8,6 +8,9 @@ It is fully generic. Anything company-specific is a company detail written as a 
 filled in once in **Admin › Company details** (see `ADMIN_CONSOLE.md`). Live placeholders like `{{reason_1}}` or
 `{{top_pain}}` are filled from what the rep captures during the visit.
 
+The Whole-Home Visit is built on this template: a change to a step, capture, question or finish line they share reaches it
+too (see `VISIT_TEMPLATE.md`).
+
 ## The three questions
 
 Every customer is asking: **1. Are you the right company? 2. Do you have the right solution? 3. Is the price fair?**

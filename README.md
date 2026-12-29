@@ -56,6 +56,17 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 - Company values, approved facts and the don't-say list, the question library and Home Health pricing moved here from Settings.
 - Two levels: platform defaults for every company, and each company's own copy. The don't-say list combines both. Platform admins are added once in the SQL editor. See docs/ADMIN_CONSOLE.md.
 
+## The Whole-Home Visit template (new in 0.50.0)
+
+- **Two new built-in templates** with the 12 steps: one for salespeople, one for technicians, plumbers and electricians. Both are built on The Expert in the Room. Neither is on until a leader picks **Use on phones**. The older templates work as before.
+- **Lead cards:** in step 1 the rep picks why the homeowner called (the booking suggests one). It sets the first question, the bridge to the whole home and what to check first. Managers and admins edit them in **Admin > Lead cards**.
+- **The health check** is asked for in step 4. A no keeps the visit on what they called about; a later yes brings the rest back.
+- **Each person sees their part:** the full tune-up for heating and cooling technicians, the water test only for salespeople approved for water, look-only checks everywhere else. There is a new Plumbing area.
+- **No price before step 10,** and only after both check-in questions are a yes. Technicians, plumbers and electricians never see a replacement price.
+- **The table close:** in step 10 a salesperson can ask for a small, real change (at most 3% of the total). A manager answers on the console's Live monitor. Without a yes, the price stays the same.
+- **Company details** has the trades you offer, how long the health check takes, and the table close's limit and approver.
+- Migration `20261229000035_visit_template.sql`. See docs/VISIT_TEMPLATE.md. Tests: `tests/browser/visit-template-e2e.mjs`, `backend/tests/visit_template_test.sql`.
+
 ## Trades for each person (new in 0.49.0)
 
 - **Team page:** each technician has one trade (heating and cooling, plumbing or electrical). Each salesperson has a list of the trades they are approved to sell (heating and cooling, plumbing, water, electrical, insulation). Only managers and admins change them, and never their own. Technicians start as heating and cooling. Salespeople start with none picked, and the page asks for them; until then nothing is held back.

@@ -399,6 +399,8 @@ const VS = (() => {
             scored_by: 'rule',
           });
         }
+      }
+      if (tr === 'tech' || P.visit) {
         const pr = proposal();
         const tier = pr.tiers.find(t => t.key === F.chosen);
         Backend.put(

@@ -455,6 +455,7 @@ function renderMonitor() {
   if (!cs.length) {
     // signed in and no phone on the live link yet
     $('#app').innerHTML =
+      TABLEREQ.html() +
       `<div class="rec-top" style="margin-bottom:12px"><div><span class="eyebrow">Pod leader · ${esc(LEAD)}'s pod · live</span><h2 style="font-size:var(--fs-3xl)">Live monitor</h2></div></div>
     <div class="card" style="display:grid;gap:8px;max-width:720px"><h3>No visits live right now</h3><p class="muted" style="margin:0">Each visit shows here as soon as a tech starts it on an iPad linked to your pod code${window.Relay && Relay.code && Relay.code() ? ` (<span class="mono">${esc(Relay.code())}</span>)` : ''}: the live conversation, the step they are on, missed-step alerts and questions waiting on you.</p><p class="muted" style="margin:0">Nothing showing during a visit? Check the iPad's pod code in Settings matches yours.</p></div>`;
     return;
@@ -479,7 +480,7 @@ function renderMonitor() {
   const c = cs.find(x => x.id === V.mon);
   V.monShown = c.id;
   keepFocus(() => {
-    $('#app').innerHTML = `
+    $('#app').innerHTML = `${TABLEREQ.html()}
   <div class="rec-top" style="margin-bottom:12px"><div><button class="btn ghost backlink" data-act="monback">‹ Live monitor</button><h2 style="font-size:var(--fs-2xl)">${esc(c.name)} · ${esc(c.home)}</h2></div><span class="muted" style="font-size:var(--fs-s)">Every tech's conversation and process step, updating as they talk</span></div>
   <div class="mon-stats">
     <div class="stat"><b>${cs.filter(x => x.started).length}</b><span>visits live now</span></div>
@@ -536,6 +537,7 @@ function monOverviewHTML(cs, st) {
   return `<div class="mon-over">
     <div class="mon-main">
       <div class="pagetitle"><div><h1>Live monitor</h1><p>${summary}</p></div></div>
+      ${TABLEREQ.html()}
       ${needs.length ? `<section class="mon-sec"><h2 class="sect">Needs you</h2>${needs.map(monNeedHTML).join('')}</section>` : ''}
       ${demoInvite}
       <section class="mon-sec"><h2 class="sect">On a visit now</h2><div class="mon-list">${cs.map(monRowHTML).join('')}</div></section>

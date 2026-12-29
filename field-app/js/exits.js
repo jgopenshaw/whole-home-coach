@@ -32,13 +32,15 @@ const EXIT = (() => {
       d = data || {},
       fields = (step && step.fields) || [];
     const label = id => (fields.find(f => f.id === id) || {}).label || id;
-    const out = [];
-    for (const id of e.done || []) if (d[id] !== 'done') out.push({ id, label: label(id), kind: 'done' });
-    for (const id of e.filled || [])
+    const out = [],
+      asked = id => !fields.some(f => f.id === id && !itemOn(f, d)); // an item that isn't asked can't hold them up
+    for (const id of (e.done || []).filter(asked))
+      if (d[id] !== 'done') out.push({ id, label: label(id), kind: 'done' });
+    for (const id of (e.filled || []).filter(asked))
       if (blank(d[id]) || (typeof d[id] === 'string' && !d[id].trim()))
         out.push({ id, label: label(id), kind: 'filled' });
     for (const [id, want] of Object.entries(e.equals || {}))
-      if (d[id] !== want) out.push({ id, label: label(id), kind: 'equals', want });
+      if (asked(id) && d[id] !== want) out.push({ id, label: label(id), kind: 'equals', want });
     return out;
   }
   const met = (step, data) => !open(step, data).length;

@@ -30,6 +30,12 @@ function bTrig(tid) {
   for (const s of B.steps) for (const t of s.triggers || []) if (t.id === tid) return { s, t };
   return null;
 }
+/** The built-in templates that came after the first one of each track, by id. */
+const ADDED_BUILTINS = {
+  [EXPERT_ID]: expertSeed,
+  [VISIT_IDS.tech]: () => visitSeed('tech'),
+  [VISIT_IDS.sales]: () => visitSeed('sales'),
+};
 function libInit() {
   let lib = Services.templates.load();
   if (!lib || !Array.isArray(lib.list) || !lib.list.length) {
@@ -39,17 +45,18 @@ function libInit() {
     const pub = Services.process.currentPublished('tech');
     if (pub && pub.publishedAt && d) tune.publishedAt = pub.publishedAt;
     lib = {
-      list: [tune, salesSeed(), expertSeed(), csrSeed(), outboundSeed()],
-      seen: [EXPERT_ID],
+      list: [tune, salesSeed(), csrSeed(), outboundSeed()],
+      seen: [],
       active: { tech: 'tpl_tune', sales: 'tpl_sales', csr: 'tpl_csr', outbound: 'tpl_outbound' },
       editing: 'tpl_tune',
     };
   }
   // a built-in template added after this library was made shows up once; deleting it keeps it gone
   lib.seen = Array.isArray(lib.seen) ? lib.seen : [];
-  if (!lib.seen.includes(EXPERT_ID)) {
-    if (!lib.list.some(t => t.id === EXPERT_ID)) lib.list.push(expertSeed());
-    lib.seen.push(EXPERT_ID);
+  for (const [id, make] of Object.entries(ADDED_BUILTINS)) {
+    if (lib.seen.includes(id)) continue;
+    if (!lib.list.some(t => t.id === id)) lib.list.push(make());
+    lib.seen.push(id);
   }
   lib.list.forEach(t => {
     t.id = t.id || nid('tpl');
@@ -70,9 +77,9 @@ function libInit() {
   LIB.editing = B.id;
   libSave();
 }
-/** The built-in a template came from: the Expert in the Room by its id, else its track's built-in. */
+/** The built-in a template came from: by its id, else its track's first one. */
 function builtinSeed(t) {
-  return t && t.id === EXPERT_ID ? expertSeed() : seedFor(trackOf(t));
+  return t && ADDED_BUILTINS[t.id] ? ADDED_BUILTINS[t.id]() : seedFor(trackOf(t));
 }
 function tplState(t) {
   const live = LIB.active[t.track] === t.id;
@@ -85,6 +92,41 @@ function tplState(t) {
       : ['info', 'Active · built-in on phones']
     : null;
 }
+/** The steps the iPad counts: the tune-up inside The Whole-Home Visit's step 6 is part of that step. */
+const mainSteps = t => t.steps.filter(s => !s.sub);
+const stepNo = s => (s.sub ? '·' : String(mainSteps(B).indexOf(s) + 1).padStart(2, '0'));
+/** What the iPad draws by itself on a step. */
+const SPECIAL_STEPS = {
+  proposal: [
+    'Builds options',
+    'The app builds three options on this step from every failed check, using each item\'s "if failed, recommend" line and price.',
+  ],
+  findings: [
+    'Shows findings',
+    'The app shows every failed check with its photo and reading on this step, ordered safety first.',
+  ],
+  v_areas: [
+    'Health check',
+    'The app lists the areas of the home here, what they called about first. Heating and cooling technicians do the full tune-up; everyone else looks, photographs and writes it down. The checks for each area are in Admin › Home Health.',
+  ],
+  v_score: ['Ratings', 'The app shows the rating of every area that was checked.'],
+  v_options: [
+    'Three options',
+    'The app builds three options from what they called about and what the health check supports, without prices. Set them up in Admin › Bundles and bonuses.',
+  ],
+  v_repair: [
+    'Repair and turnover',
+    'The app shows repairs in the person’s own trade and helps them turn over anything bigger. It never shows a replacement price.',
+  ],
+  v_close: [
+    'Estimate',
+    'The app shows the estimate for the options they kept, once both check-in questions are a yes. The table close is here, for salespeople only.',
+  ],
+  v_fix: [
+    'Repair price',
+    'The app shows the price of the repair once both check-in questions are a yes. It never shows a replacement price.',
+  ],
+};
 function templatesHTML() {
   const col =
     tr => `<div class="tpl-col"><div class="tpl-colh"><b>${TRACKS[tr].name}</b><span class="muted">${TRACKS[tr].sub}</span></div>
@@ -93,7 +135,7 @@ function templatesHTML() {
       .map(t => {
         const st = tplState(t);
         return `<div class="tpl ${t.id === B.id ? 'cur' : ''}">
-      <button class="tpl-main" data-act="tedit" data-id="${t.id}"><b>${esc(t.name)}</b><small>v${t.version} · ${t.steps.length} steps · ${t.steps.reduce((n, x) => n + x.fields.length, 0)} items${t.steps.some(x => (x.triggers || []).length) ? ` · ${t.steps.reduce((n, x) => n + (x.triggers || []).length, 0)} live triggers` : ''}${window.DRAFTS && DRAFTS.byText(t) ? ` · ${esc(DRAFTS.byText(t))}` : ''}</small></button>
+      <button class="tpl-main" data-act="tedit" data-id="${t.id}"><b>${esc(t.name)}</b><small>v${t.version} · ${mainSteps(t).length} steps · ${t.steps.reduce((n, x) => n + x.fields.length, 0)} items${t.steps.some(x => (x.triggers || []).length) ? ` · ${t.steps.reduce((n, x) => n + (x.triggers || []).length, 0)} live triggers` : ''}${window.DRAFTS && DRAFTS.byText(t) ? ` · ${esc(DRAFTS.byText(t))}` : ''}</small></button>
       <span class="tpl-side">${st ? `<span class="pill ${st[0]}">${st[1]}</span>` : `<button class="btn small" data-act="tuse" data-id="${t.id}" title="Make this the ${TRACKS[tr].name.toLowerCase()}' process on every phone">Use on phones</button>`}${t.id === B.id ? '<span class="pill plain">Editing</span>' : ''}</span></div>`;
       })
       .join('')}</div>
@@ -184,7 +226,7 @@ function guidanceBuilderHTML(s, who) {
       <div class="g-ins"><button class="btn small" data-act="gkladd">+ Add line</button>
         <label class="g-insl"><span>Insert their words</span><select class="select" id="gIns-words" data-gins="1"><option value="">Choose…</option>${tk.words.map(t => opt(t.key, t.label, '')).join('')}</select></label>
         <label class="g-insl"><span>Insert a company detail</span><select class="select" id="gIns-company" data-gins="1"><option value="">Choose…</option>${tk.company.map(t => opt(t.key, t.label, '')).join('')}</select></label></div>
-      <div class="tip">Their words show in blue once the ${esc(who)} captures them; until then the line waits. Write “If they say “…”: …” for a reply to something the homeowner says.</div></div>
+      <div class="tip">Their words show in blue once the ${esc(who)} captures them; until then the line waits. Write “If they say “…”: …” for a reply to something the homeowner says.${B.visit ? ' Start a line with “If they said yes to the health check:” to hold it until they do.' : ''}</div></div>
     <div class="lbl"><span>Check-in: what a yes to each question looks like on this step</span>
       ${qs.map(q => `<label class="g-ci"><span>${esc(q.short || q.text)}</span><input class="input" id="gci-${esc(q.id)}" data-gci="${esc(q.id)}" value="${esc(c[q.id] || '')}"></label>`).join('')}</div>
     <div class="grid2">
@@ -215,7 +257,7 @@ function exitBuilderHTML(s, who) {
     return `<div class="x-row"><label><input type="checkbox" id="xf-${f.id}" data-xf="${f.id}" ${checked(f) ? 'checked' : ''}> <span>${esc(f.label)}</span></label>${pickSel}</div>`;
   };
   const idx = B.steps.indexOf(s),
-    earlier = B.steps.slice(0, idx);
+    earlier = B.steps.slice(0, idx).filter(x => !x.sub);
   const sbRows = Object.entries(e.equals || {}).flatMap(([fid, want]) => {
     const f = s.fields.find(x => x.id === fid);
     return f
@@ -223,7 +265,7 @@ function exitBuilderHTML(s, who) {
           .filter(o => o !== want)
           .map(
             o =>
-              `<span>“${esc(o)}”</span><select class="select" id="xsb-${f.id}-${(f.options || []).indexOf(o)}" data-xsb="${f.id}" data-o="${esc(o)}"><option value="">Stays on this step</option>${earlier.map((x, i) => `<option value="${esc(x.id)}" ${((e.sendBack || {})[f.id] || {})[o] === x.id ? 'selected' : ''}>${String(i + 1).padStart(2, '0')} ${esc(x.title)}</option>`).join('')}</select>`
+              `<span>“${esc(o)}”</span><select class="select" id="xsb-${f.id}-${(f.options || []).indexOf(o)}" data-xsb="${f.id}" data-o="${esc(o)}"><option value="">Stays on this step</option>${earlier.map(x => `<option value="${esc(x.id)}" ${((e.sendBack || {})[f.id] || {})[o] === x.id ? 'selected' : ''}>${stepNo(x)} ${esc(x.title)}</option>`).join('')}</select>`
           )
       : [];
   });
@@ -253,10 +295,10 @@ function renderBuilder() {
     whos = TRACKS[B.track].people;
   const list = B.steps
     .map(
-      (x, i) => `<li><button data-act="sel" data-sid="${x.id}" aria-current="${x.id === s.id}">
-    <span class="num">${String(i + 1).padStart(2, '0')}</span>
+      x => `<li><button data-act="sel" data-sid="${x.id}" aria-current="${x.id === s.id}">
+    <span class="num">${stepNo(x)}</span>
     <span style="min-width:0"><span class="t" id="lt-${x.id}">${esc(x.title)}</span>
-    <span class="meta">${x.on === false ? '<span class="pill plain">Off</span>' : ''}${x.special === 'hh' ? '<span class="pill warn">Home Health</span>' : `<span>${x.fields.length} item${x.fields.length === 1 ? '' : 's'}</span>`}${(x.triggers || []).length ? `<span class="pill ai">${x.triggers.length} trigger${x.triggers.length > 1 ? 's' : ''}</span>` : ''}${x.cond && x.cond.length ? '<span class="pill warn">Conditional</span>' : ''}${x.special && x.special !== 'hh' ? `<span class="pill ai">${x.special === 'proposal' ? 'Builds options' : 'Shows findings'}</span>` : ''}</span></span></button></li>`
+    <span class="meta">${x.on === false ? '<span class="pill plain">Off</span>' : ''}${x.special === 'hh' ? '<span class="pill warn">Home Health</span>' : `<span>${x.fields.length} item${x.fields.length === 1 ? '' : 's'}</span>`}${(x.triggers || []).length ? `<span class="pill ai">${x.triggers.length} trigger${x.triggers.length > 1 ? 's' : ''}</span>` : ''}${x.cond && x.cond.length ? '<span class="pill warn">Conditional</span>' : ''}${SPECIAL_STEPS[x.special] ? `<span class="pill ai">${SPECIAL_STEPS[x.special][0]}</span>` : ''}${x.sub ? '<span class="pill plain">Part of step 6</span>' : ''}</span></span></button></li>`
     )
     .join('');
   const condOn = !!(s.cond && s.cond.length);
@@ -268,14 +310,14 @@ function renderBuilder() {
     `<div class="builder">
    <aside class="rail">
     <div class="rail-head"><span class="eyebrow">${TRACKS[B.track].name} · ${TRACKS[B.track].sub}</span><h2>${esc(B.name)}</h2>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill info">Version ${B.version}</span><span class="pill plain">${B.steps.length} steps · ${B.steps.reduce((t, x) => t + x.fields.length, 0)} items</span></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill info">Version ${B.version}</span><span class="pill plain">${mainSteps(B).length} steps · ${B.steps.reduce((t, x) => t + x.fields.length, 0)} items</span></div></div>
     <ol class="steplist">${list}</ol>
     <div class="rail-foot"><button class="btn small" data-act="addstep">+ Add step</button>${typeof buyerBuilderButton === 'function' ? buyerBuilderButton(B.steps) : ''}${window.HH ? HH.libraryHTML(B.steps) : ''}</div>
    </aside>
    <section class="editor">
     ${pubChecksHTML()}
     <div class="card" style="display:grid;gap:14px">
-      <div class="edhead"><div><span class="eyebrow">Step ${B.steps.indexOf(s) + 1} of ${B.steps.length}</span></div>
+      <div class="edhead"><div><span class="eyebrow">${s.sub ? 'Part of step 6, the full tune-up' : `Step ${mainSteps(B).indexOf(s) + 1} of ${mainSteps(B).length}`}</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn small" data-act="mvstep" data-d="-1" ${B.steps.indexOf(s) === 0 ? 'disabled' : ''}>Move up</button>
           <button class="btn small" data-act="mvstep" data-d="1" ${B.steps.indexOf(s) === B.steps.length - 1 ? 'disabled' : ''}>Move down</button>
@@ -302,13 +344,13 @@ function renderBuilder() {
       </div>`
       }
       ${s.on === false ? '<div class="banner fail">This step is off. The field app skips it until you turn it on and publish.</div>' : ''}
-      ${s.special && s.special !== 'hh' ? `<div class="banner ai">${s.special === 'proposal' ? 'The app builds three options on this step from every failed check, using each item\'s "if failed, recommend" line and price.' : 'The app shows every failed check with its photo and reading on this step, ordered safety first.'}</div>` : ''}
+      ${SPECIAL_STEPS[s.special] ? `<div class="banner ai">${SPECIAL_STEPS[s.special][1]}</div>` : ''}
     </div>
     ${qeBuilderHTML(s, who)}
     ${guidanceBuilderHTML(s, who)}
     ${exitBuilderHTML(s, who)}
     ${s.special === 'hh' && window.HH ? HH.builderHTML(s) : ''}
-    ${s.special === 'proposal' ? pricebookHTML(B) : ''}
+    ${s.special === 'proposal' ? pricebookHTML(B) : s.special === 'v_fix' ? pricebookHTML(B, true) : ''}
     <div class="card" style="display:${s.special === 'hh' ? 'none' : 'grid'};gap:12px">
       <div class="edhead"><div><h3>${sales ? who.charAt(0).toUpperCase() + who.slice(1) + ' checklist and info to capture' : 'Info to capture'}</h3><div class="tip">Each item becomes a ${sales ? 'checklist tick or question' : 'question'} in the app and a value sent to ServiceTitan. Required items that are left open raise a missed-step alert.</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${(sales ? ['task', 'pick', 'text', 'longtext', 'photo'] : ['check', 'reading', 'task', 'pick', 'text', 'photo']).map(t => `<button class="btn small" data-act="addfield" data-t="${t}">+ ${TYPES[t]}</button>`).join('')}</div></div>
@@ -369,7 +411,9 @@ function trigRow(s, t, i) {
     <div style="padding:0 10px 10px"><label class="lbl"><span>Prompt for the ${TRACKS[B.track].person}</span><textarea class="textarea" id="tgp-${t.id}" data-tb="prompt" data-tid="${t.id}" rows="2">${esc(t.prompt || '')}</textarea></label></div>${detail}</div>`;
 }
 function fieldRow(s, f, i) {
-  const open = V.open === f.id;
+  // answers The Whole-Home Visit's own screens and rules read: the wording can change, the choices can't
+  const fixed = !!(f.own || f.auto || f.big),
+    open = V.open === f.id && !fixed;
   const types = Object.keys(TYPES)
     .map(t => `<option value="${t}" ${t === f.type ? 'selected' : ''}>${TYPES[t]}</option>`)
     .join('');
@@ -402,9 +446,9 @@ function fieldRow(s, f, i) {
     <div class="fr-top">
       <div class="movers"><button data-act="mvfield" data-fid="${f.id}" data-d="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>▲</button><button data-act="mvfield" data-fid="${f.id}" data-d="1" aria-label="Move down" ${i === s.fields.length - 1 ? 'disabled' : ''}>▼</button></div>
       <input class="input" id="fl-${f.id}" data-fb="label" data-fid="${f.id}" value="${esc(f.label)}" aria-label="Item name">
-      <select class="select" id="ft-${f.id}" data-fb="type" data-fid="${f.id}" aria-label="Item type">${types}</select>
-      <label class="req"><input type="checkbox" id="frq-${f.id}" data-fb="required" data-fid="${f.id}" ${f.required ? 'checked' : ''}> Required</label>
-      <div style="display:flex;gap:2px"><button class="btn small ghost" data-act="openfield" data-fid="${f.id}">${open ? 'Close' : 'Details'}</button><button class="btn small ghost danger" data-act="delfield" data-fid="${f.id}" aria-label="Delete item">✕</button></div>
+      ${fixed ? '<span class="pill plain">Built in</span>' : `<select class="select" id="ft-${f.id}" data-fb="type" data-fid="${f.id}" aria-label="Item type">${types}</select>`}
+      <label class="req"><input type="checkbox" id="frq-${f.id}" data-fb="required" data-fid="${f.id}" ${f.required ? 'checked' : ''} ${fixed ? 'disabled' : ''}> Required</label>
+      ${fixed ? '<span></span>' : `<div style="display:flex;gap:2px"><button class="btn small ghost" data-act="openfield" data-fid="${f.id}">${open ? 'Close' : 'Details'}</button><button class="btn small ghost danger" data-act="delfield" data-fid="${f.id}" aria-label="Delete item">✕</button></div>`}
     </div>${detail}</div>`;
 }
 function setPath(obj, path, val) {
@@ -882,16 +926,20 @@ function pbEnsure(t) {
   t.pricebook = pbOf(t);
   return t.pricebook;
 }
-function pricebookHTML(t) {
+/** repairsOnly: The Whole-Home Visit's technician copy prices repairs and nothing else. */
+function pricebookHTML(t, repairsOnly) {
   const pb = pbEnsure(t);
   const checks = t.steps.flatMap(s => (s.fields || []).filter(f => f.type === 'check').map(f => ({ s, f })));
   const inp = (path, label, val, type, extra) =>
     `<label class="lbl"><span>${label}</span><input class="input" ${type === 'number' ? 'type="number" inputmode="decimal" step="any"' : ''} data-pb="${path}" value="${esc(val == null ? '' : val)}" ${extra || ''}></label>`;
   return `<div class="card" id="pricebookCard" style="display:grid;gap:12px">
-    <div class="edhead"><div><h3>Price book</h3><div class="tip">The options screen uses these names and prices. They go to the phones when you publish. Until you tick the box below, signed-in phones show "Quote on site" for every price, so sample prices never reach a customer.</div></div>
+    <div class="edhead"><div><h3>Price book</h3><div class="tip">${repairsOnly ? 'The repairs in step 10 use these names and prices.' : 'The options screen uses these names and prices.'} They go to the phones when you publish. Until you tick the box below, signed-in phones show "Quote on site" for every price, so sample prices never reach a customer.</div></div>
       <label class="toggle" style="align-items:center;gap:8px;display:flex"><input type="checkbox" data-pbset ${pb.set ? 'checked' : ''}> <b>These are our real prices</b></label></div>
     ${pb.set ? '' : '<div class="banner warn">Not marked as real yet: phones show "Quote on site".</div>'}
-    <div class="grid2">${inp('names.essential', 'Option 1 name', pb.names.essential)}${inp('names.recommended', 'Option 2 name', pb.names.recommended)}</div>
+    ${
+      repairsOnly
+        ? ''
+        : `<div class="grid2">${inp('names.essential', 'Option 1 name', pb.names.essential)}${inp('names.recommended', 'Option 2 name', pb.names.recommended)}</div>
     <div class="grid2">${inp('names.replace', 'Replacement option name', pb.names.replace)}${inp('replace.fromAge', 'Offer replacement from system age (years)', pb.replace.fromAge, 'number')}</div>
     <b>Membership plan</b>
     <div class="grid2">${inp('plan.name', 'Plan as it appears on the option', pb.plan.name)}${inp('plan.short', 'Short name', pb.plan.short)}</div>
@@ -905,7 +953,8 @@ function pricebookHTML(t) {
         .join('\n')
     )}</textarea></label>
     <div class="grid2">${inp('replace.total', 'Total ($)', pb.replace.total, 'number')}${inp('replace.monthly', 'Monthly payment ($)', pb.replace.monthly, 'number')}</div>
-    <div class="grid2">${inp('replace.months', 'Months', pb.replace.months, 'number')}${inp('replace.apr', 'APR (%)', pb.replace.apr, 'number')}</div>
+    <div class="grid2">${inp('replace.months', 'Months', pb.replace.months, 'number')}${inp('replace.apr', 'APR (%)', pb.replace.apr, 'number')}</div>`
+    }
     <b>Repair price for every check</b>
     <div class="tbl-wrap"><table><thead><tr><th>Check</th><th>Step</th><th>If failed, recommend</th><th>Price ($)</th><th>Quote on site</th></tr></thead><tbody>
     ${checks.map(({ s, f }) => `<tr><td>${esc(f.label)}</td><td class="muted">${esc(s.title)}</td><td><input class="input" data-pbci="${f.id}" value="${esc((f.rec && f.rec.item) || '')}" placeholder="Repair: ${esc(f.label)}"></td><td><input class="input" type="number" inputmode="decimal" step="any" data-pbc="${f.id}" value="${esc(f.rec && f.rec.price != null ? f.rec.price : '')}" style="max-width:120px" ${f.rec && f.rec.quote ? 'disabled' : ''}></td><td><input type="checkbox" data-pbq="${f.id}" aria-label="Quote ${esc(f.label)} on site" ${f.rec && f.rec.quote ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No checks in this process.</td></tr>'}
@@ -971,7 +1020,7 @@ function publishChecks(t) {
     W = [];
   const seen = {};
   const isTech = t.track === 'tech',
-    hasOptions = t.steps.some(s => s.special === 'proposal' && s.on !== false);
+    hasOptions = t.steps.some(s => ['proposal', 'v_fix'].includes(s.special) && s.on !== false);
   for (const s of t.steps) {
     if (!String(s.title || '').trim()) P_.push({ text: 'A step has no name.', sid: s.id });
     for (const f of s.fields || []) {
@@ -1030,7 +1079,7 @@ function publishChecks(t) {
   if (isTech && hasOptions && !pbOf(t).set)
     W.push({
       text: 'The price book is not marked as your real prices: phones will show "Quote on site".',
-      sid: (t.steps.find(s => s.special === 'proposal') || {}).id,
+      sid: (t.steps.find(s => ['proposal', 'v_fix'].includes(s.special)) || {}).id,
       pb: true,
     });
   return { problems: P_, warnings: W };
