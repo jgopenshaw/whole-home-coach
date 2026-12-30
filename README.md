@@ -33,6 +33,7 @@ This is a separate product from Pod Coach. It runs side by side with it and shar
 | `field-app/` | The app techs and reps use on the job: runs the leader's process step by step, records the whole conversation (with consent), live coach, checklist, options, ServiceTitan wrap-up | iPhone and Android (via `mobile/`), or a browser |
 | `mobile/` | The field app as a native iOS and Android app, with the native recorder that keeps recording with the screen off | iOS 16+, Android 8+ |
 | `leader-console/` | The pod leader's console: live monitor, Visits (recordings, transcripts, consent, scores, notes), Team, process builder, coaching, dashboards | Any computer browser (static site, e.g. Netlify) |
+| [`website/`](website/README.md) | The marketing website: separate from the product, no sign-in, no database | Any browser (its own Netlify site) |
 | `backend/` | Supabase: Postgres database with per-company security, sign-in, audio storage, recording and transcription function, de-identified learning store | Supabase (hosted) |
 | `docs/` | [The Whole-Home Visit](docs/WHOLE_HOME_VISIT.md), [Question Engine](docs/QUESTION_ENGINE.md), [Admin console](docs/ADMIN_CONSOLE.md), [AI integration](docs/AI_INTEGRATION.md), [customer data and AI training](docs/DATA_PRIVACY.md), [recording and consent](docs/RECORDING_AND_CONSENT.md) | |
 | `tests/browser/` | End-to-end browser checks of both apps against a recording fake backend, plus `homehealth-e2e.mjs` for the Home Health sections | |
